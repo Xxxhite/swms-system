@@ -81,7 +81,10 @@ function suggestCategories(keyword: string, done: (items: { value: string }[]) =
     const term = keyword.trim().toLowerCase()
     done(
         categories.value
-            .filter((name) => name.toLowerCase().includes(term))
+            .filter(
+                (name) =>
+                    !['全部指标', '未分类'].includes(name) && name.toLowerCase().includes(term),
+            )
             .map((value) => ({ value })),
     )
 }
@@ -123,9 +126,12 @@ const contractRules: FormRules = {
 }
 const indicatorRules: FormRules = {
     category: [
-        fieldRule((value) =>
-            String(value ?? '').trim().length > 50 ? '指标分类最多 50 个字符' : undefined,
-        ),
+        fieldRule((value) => {
+            const category = String(value ?? '').trim()
+            if (category.length > 50) return '指标分类最多 50 个字符'
+            if (category !== selected.value?.category && ['全部指标', '未分类'].includes(category))
+                return '该名称为系统分组，请更换分类名称或留空'
+        }),
     ],
     name: [fieldRule((value) => textIssue(value, '指标名称', 150))],
     unit: [fieldRule((value) => textIssue(value, '单位', 20))],

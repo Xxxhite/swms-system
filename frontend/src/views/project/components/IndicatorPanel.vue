@@ -51,7 +51,7 @@ const groups = computed(() => {
         { key: '', name: '全部指标', count: props.project.indicators.length },
         ...[...props.categories, '未分类'].map((name) => ({
             key: name,
-            name,
+            name: name === '全部指标' ? '全部指标（已有分类）' : name,
             count: counts.get(name) ?? 0,
         })),
     ]
@@ -161,7 +161,9 @@ async function remove(row: Indicator) {
                     v-if="canManage"
                     type="primary"
                     :disabled="busy"
-                    @click="emit('create', category === '未分类' ? '' : category)"
+                    @click="
+                        emit('create', ['未分类', '全部指标'].includes(category) ? '' : category)
+                    "
                 >
                     新增指标
                 </el-button>

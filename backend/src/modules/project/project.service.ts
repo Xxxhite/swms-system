@@ -542,7 +542,9 @@ export class ProjectService {
       if (id && !old) throw AppError.notFound()
       const category =
         input.category === undefined ? (old?.category ?? null) : input.category?.trim() || null
-      const values = { ...input, category: category === "未分类" ? null : category }
+      if (category && category !== old?.category && ["全部指标", "未分类"].includes(category))
+        throw AppError.badRequest("该名称为系统分组，请更换分类名称或留空")
+      const values = { ...input, category }
       if (old) {
         assertVersion(old.version, version!)
         if (

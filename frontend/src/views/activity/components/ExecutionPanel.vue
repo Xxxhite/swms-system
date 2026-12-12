@@ -25,7 +25,7 @@ import AttendanceDialog from './AttendanceDialog.vue'
 import PolicyDialog from './PolicyDialog.vue'
 import ParticipantDialog from './ParticipantDialog.vue'
 import EvidencePicker from './EvidencePicker.vue'
-const props = defineProps<{ taskId: number; mobile?: boolean }>(),
+const props = defineProps<{ taskId: number; mobile?: boolean; embedded?: boolean }>(),
     emit = defineEmits<{ changed: [] }>(),
     store = useUserStore()
 const { isMobile } = useViewport()
@@ -378,6 +378,7 @@ onMounted(load)
         <ExecutionRegistration
             v-if="data?.task.executionMode === 'SIMPLE'"
             :task-id="taskId"
+            :embedded="embedded"
             @changed="refresh"
         />
         <template v-else-if="data">

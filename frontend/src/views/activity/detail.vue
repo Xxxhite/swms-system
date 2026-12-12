@@ -126,68 +126,66 @@ const { isMobile } = useViewport()
                 type="warning"
                 :closable="false"
             />
-            <el-descriptions :column="isMobile ? 1 : 2" border>
-                <el-descriptions-item label="合同包">{{ task.projectName }}</el-descriptions-item>
-                <el-descriptions-item label="团队">{{ task.teamName }}</el-descriptions-item>
-                <el-descriptions-item label="服务形式">
-                    {{ taskForms[task.form] }}
-                </el-descriptions-item>
-                <el-descriptions-item label="任务进度">
-                    {{ taskStatusLabel(task) }}
-                </el-descriptions-item>
-                <el-descriptions-item label="开始时间">
-                    {{ formatDateTime(task.startAt) }}
-                </el-descriptions-item>
-                <el-descriptions-item label="结束时间">
-                    {{ formatDateTime(task.endAt) }}
-                </el-descriptions-item>
-                <el-descriptions-item label="地点">
-                    {{ task.location }} {{ regionText(task) }} {{ task.address }}
-                </el-descriptions-item>
-                <el-descriptions-item label="预计人数">
-                    {{ task.expectedPeople }}
-                </el-descriptions-item>
-                <el-descriptions-item label="负责人">{{ task.leaderName }}</el-descriptions-item>
-                <el-descriptions-item label="工作人员">
-                    {{ task.staff.map((s) => s.name).join('、') }}
-                </el-descriptions-item>
-                <el-descriptions-item label="服务说明" :span="isMobile ? 1 : 2">
-                    {{ task.description || '—' }}
-                </el-descriptions-item>
-                <el-descriptions-item label="凭证要求" :span="isMobile ? 1 : 2">
-                    {{ task.evidence || '—' }}
-                </el-descriptions-item>
-                <el-descriptions-item v-if="task.sourceTaskId" label="复制来源">
-                    任务 #{{ task.sourceTaskId }}
-                </el-descriptions-item>
-            </el-descriptions>
-            <h3>指标计划</h3>
-            <ResponsiveTable :data="task.indicators">
-                <el-table-column prop="indicatorName" label="指标" />
-                <el-table-column prop="plannedValue" label="计划量" />
-                <el-table-column prop="unit" label="单位" />
-                <el-table-column label="阶段基线">
-                    <template #default="{ row }">
-                        <el-link
-                            v-if="store.hasPermission(PERM.PLAN_VIEW)"
-                            type="primary"
-                            @click="router.push(`/service/plans/${row.planId}`)"
-                        >
-                            查看引用版本 #{{ row.planId }}
-                        </el-link>
-                        <span v-else>#{{ row.planId }}</span>
-                    </template>
-                </el-table-column>
-            </ResponsiveTable>
+            <p>
+                {{ task.projectName }} · {{ task.teamName }} · 负责人 {{ task.leaderName }}
+                <el-tag>{{ taskStatusLabel(task) }}</el-tag>
+            </p>
+            <p>计划时间 {{ formatDateTime(task.startAt) }} 至 {{ formatDateTime(task.endAt) }}</p>
+            <p>{{ task.location }} · {{ regionText(task) }} {{ task.address }}</p>
+            <p v-if="task.evidence">凭证要求 {{ task.evidence }}</p>
+            <details
+                :key="`schedule-${task.id}`"
+                :open="task.executionMode !== 'SIMPLE' || !store.hasPermission(PERM.EXECUTION_VIEW)"
+            >
+                <summary>任务安排与指标计划</summary>
+                <el-descriptions :column="isMobile ? 1 : 2" border>
+                    <el-descriptions-item label="服务形式">
+                        {{ taskForms[task.form] }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="预计人数">
+                        {{ task.expectedPeople }}
+                    </el-descriptions-item>
+
+                    <el-descriptions-item label="工作人员">
+                        {{ task.staff.map((s) => s.name).join('、') }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="服务说明" :span="isMobile ? 1 : 2">
+                        {{ task.description || '—' }}
+                    </el-descriptions-item>
+
+                    <el-descriptions-item v-if="task.sourceTaskId" label="复制来源">
+                        任务 #{{ task.sourceTaskId }}
+                    </el-descriptions-item>
+                </el-descriptions>
+                <h3 v-if="task.indicators.length">指标计划</h3>
+                <ResponsiveTable v-if="task.indicators.length" :data="task.indicators">
+                    <el-table-column prop="indicatorName" label="指标" />
+                    <el-table-column prop="plannedValue" label="计划量" />
+                    <el-table-column prop="unit" label="单位" />
+                    <el-table-column label="阶段基线">
+                        <template #default="{ row }">
+                            <el-link
+                                v-if="store.hasPermission(PERM.PLAN_VIEW)"
+                                type="primary"
+                                @click="router.push(`/service/plans/${row.planId}`)"
+                            >
+                                查看引用版本 #{{ row.planId }}
+                            </el-link>
+                            <span v-else>#{{ row.planId }}</span>
+                        </template>
+                    </el-table-column>
+                </ResponsiveTable>
+            </details>
             <ExecutionPanel
                 v-if="store.hasPermission(PERM.EXECUTION_VIEW)"
                 :key="task.id"
+                embedded
                 :task-id="task.id"
                 :mobile="isMobile"
                 @changed="load"
             />
-            <h3>协作资源</h3>
-            <ResponsiveTable :data="task.resources">
+            <h3 v-if="task.resources.length">协作资源</h3>
+            <ResponsiveTable v-if="task.resources.length" :data="task.resources">
                 <el-table-column label="单位">
                     <template #default="{ row }">
                         <el-link
@@ -214,35 +212,42 @@ const { isMobile } = useViewport()
                     </template>
                 </el-table-column>
             </ResponsiveTable>
-            <h3>安排变更记录</h3>
-            <ResponsiveTable :data="task.events">
-                <el-table-column label="时间" width="180">
-                    <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-                </el-table-column>
-                <el-table-column prop="actorName" label="操作人" width="130" />
-                <el-table-column label="动作" width="100">
-                    <template #default="{ row }">
-                        {{ eventLabels[row.action] ?? row.action }}
-                    </template>
-                </el-table-column>
-                <el-table-column prop="reason" label="原因" />
-                <el-table-column type="expand">
-                    <template #default="{ row }">
-                        <pre class="task-detail__snapshot">
+            <details>
+                <summary>安排变更记录</summary>
+                <ResponsiveTable :data="task.events">
+                    <el-table-column label="时间" width="180">
+                        <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+                    </el-table-column>
+                    <el-table-column prop="actorName" label="操作人" width="130" />
+                    <el-table-column label="动作" width="100">
+                        <template #default="{ row }">
+                            {{ eventLabels[row.action] ?? row.action }}
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="reason" label="原因" />
+                    <el-table-column type="expand">
+                        <template #default="{ row }">
+                            <pre class="task-detail__snapshot">
 变更前：
 {{ snapshotText(row.beforeData) }}
 
 变更后：
 {{ snapshotText(row.afterData) }}</pre>
-                    </template>
-                </el-table-column>
-            </ResponsiveTable>
+                        </template>
+                    </el-table-column>
+                </ResponsiveTable>
+            </details>
             <TaskDialog v-model="dialog" :task="task" :copy="copy" @saved="saved" />
         </template>
         <el-empty v-else-if="!loading" description="任务不存在或无权访问" />
     </section>
 </template>
 <style scoped>
+summary {
+    color: var(--el-color-primary);
+    cursor: pointer;
+    margin: 16px 0;
+}
 .task-detail__header {
     display: flex;
     justify-content: space-between;

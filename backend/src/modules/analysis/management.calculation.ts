@@ -37,6 +37,7 @@ export const taskLabels: Record<string, string> = {
   TO_SUBMIT: "待提交",
   REJECTED: "已退回",
   TO_CORRECT: "待更正",
+  NEEDS_CORRECTION: "待更正",
   IN_REVIEW: "待审批",
   COMPLETED: "已完成",
   CANCELED: "已取消",
@@ -308,7 +309,7 @@ export function calculateReport(
           regionMatches(data.regions, q.regionCode, t),
       )
       .map((t) => {
-        const state = outcomeTaskState(data, t.id),
+        const state = outcomeTaskState(data, t.id, now),
           code = state.registrationState ?? state.state
         return {
           key: `task-${t.id}`,
@@ -326,7 +327,10 @@ export function calculateReport(
           version: t.version,
         }
       })
-      .filter((t) => !q.status || t.stateCode === q.status)
+      .filter(
+        (t) =>
+          !q.status || t.stateCode === (q.status === "TO_CORRECT" ? "NEEDS_CORRECTION" : q.status),
+      )
   }
   if (kind === "approvals") {
     columns = [

@@ -1,4 +1,4 @@
-import { pendingRegistrationStates } from "@/modules/outcome/outcome.status"
+import { registrationPriority } from "@/modules/outcome/outcome.status"
 import { canReadResource } from "@/modules/resource/resource.service"
 import { sourceReadable } from "@/modules/management/management.authorization"
 import type { Actor } from "@/utils/authorization"
@@ -52,20 +52,27 @@ export class DashboardService {
           "service:monthly:create",
           "service:monthly:update",
         ].every(has)
+        const ends = new Map(data.scheduling.tasks.map((t) => [`task-${t.id}`, t.endAt.getTime()]))
+        const priority = (row: (typeof visibleTasks)[number]) =>
+          registrationPriority(
+            String(row.stateCode),
+            (ends.get(row.key) ?? Infinity) < now.getTime(),
+          )
         const taskItems = (needsAction: boolean) =>
           visibleTasks
             .filter((row) => {
               const state = String(row.stateCode)
               const ownerCanAct =
-                canRegister &&
-                row.ownerId === current.user.id &&
-                pendingRegistrationStates.has(state)
+                canRegister && row.ownerId === current.user.id && priority(row) > 0
               return (
                 taskIds.has(Number(row.key.slice(5))) &&
                 !["COMPLETED", "CANCELED"].includes(state) &&
                 ownerCanAct === needsAction
               )
             })
+            .sort((a, b) =>
+              needsAction ? priority(a) - priority(b) || ends.get(a.key)! - ends.get(b.key)! : 0,
+            )
             .map((row) => ({
               key: row.key,
               title: String(row.title),

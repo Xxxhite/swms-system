@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { executionApi } from '@/api/modules/execution'
 import { outcomeApi } from '@/api/modules/outcome'
 import { useUserStore } from '@/stores/user'
 import { regionText } from '@/api/region-types'
 import { taskStatusLabel, toBusinessInput } from '@/api/task-types'
+import { businessStatus } from '@/api/business-types'
 import { calculationLabels } from '@/api/outcome-types'
 import { formatDateTime } from '@/utils/dateTime'
 import type {
@@ -15,7 +16,7 @@ import type {
     Evidence,
 } from '@/api/execution-types'
 import OutcomePanel from './OutcomePanel.vue'
-const props = defineProps<{ taskId: number }>(),
+const props = defineProps<{ taskId: number; embedded?: boolean }>(),
     emit = defineEmits<{ changed: [] }>(),
     store = useUserStore()
 const data = ref<RegistrationDetail>(),
@@ -39,6 +40,18 @@ const personOpen = ref(false),
 const rulesBusy = ref(false),
     rulesFailed = ref(false),
     loadFailed = ref(false)
+const needsEvidence = computed(() =>
+    data.value?.rules.some(
+        (rule) =>
+            rule.mode === 'MANUAL' &&
+            (!rule.status || rule.status === 'DRAFT' || rule.status === 'REJECTED'),
+    ),
+)
+const missingEvidence = computed(() => needsEvidence.value && !evidenceIds.value.length)
+const attachment = ref<HTMLElement>()
+const staleIds = computed(
+    () => data.value?.rules.filter((r) => r.needsReview).map((r) => r.indicatorId) ?? [],
+)
 let generation = 0,
     ruleGeneration = 0
 async function changed() {
@@ -189,6 +202,15 @@ async function persist() {
     return true
 }
 async function save(submit = false) {
+    if (submit && !pendingSubmit.value && missingEvidence.value) {
+        attachment.value?.scrollIntoView({ block: 'center' })
+        ElMessage.warning('人工申报须上传并选择至少一份业务附件，可先保存登记')
+        return
+    }
+    if (!pendingSubmit.value && data.value?.needsCorrection && !reason.value.trim()) {
+        ElMessage.warning('已有生效档案，请填写登记更正原因')
+        return
+    }
     busy.value = true
     let saved = false
     try {
@@ -303,20 +325,25 @@ async function addPerson() {
             :closable="false"
         />
         <template v-if="data">
-            <h3>{{ data.task.title }}</h3>
-            <el-descriptions :column="1" border>
-                <el-descriptions-item label="项目／团队">
-                    {{ data.task.projectName }}／{{ data.task.teamName }}
-                </el-descriptions-item>
-                <el-descriptions-item label="负责人">
-                    {{ data.task.leaderName }}
-                </el-descriptions-item>
-                <el-descriptions-item label="服务地点">
-                    {{ regionText(data.task) }} {{ data.task.address }}
-                </el-descriptions-item>
-                <el-descriptions-item label="计划时间">
-                    {{ formatDateTime(data.task.startAt) }} 至 {{ formatDateTime(data.task.endAt) }}
-                </el-descriptions-item>
+            <template v-if="!embedded">
+                <h3>{{ data.task.title }}</h3>
+                <el-descriptions :column="1" border>
+                    <el-descriptions-item label="项目／团队">
+                        {{ data.task.projectName }}／{{ data.task.teamName }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="负责人">
+                        {{ data.task.leaderName }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="服务地点">
+                        {{ regionText(data.task) }} {{ data.task.address }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="计划时间">
+                        {{ formatDateTime(data.task.startAt) }} 至
+                        {{ formatDateTime(data.task.endAt) }}
+                    </el-descriptions-item>
+                </el-descriptions>
+            </template>
+            <el-descriptions v-if="data.registered" :column="1" border>
                 <el-descriptions-item label="实际执行">
                     {{
                         data.registered
@@ -337,7 +364,7 @@ async function addPerson() {
             </el-descriptions>
             <el-alert
                 v-if="data.inReview"
-                title="等待直接主管审批。已生效档案在更正批准前继续按原值统计。"
+                title="等待直接主管审批。"
                 type="info"
                 :closable="false"
             />
@@ -348,7 +375,12 @@ async function addPerson() {
                 :closable="false"
             />
             <p v-else-if="data.registrationState === 'REJECTED'">请按退回意见修改并重新提交。</p>
-            <p v-else-if="data.canSubmit">核实实际时间和成果后提交审批。任务档案随登记生成。</p>
+            <p v-else-if="data.registrationState === 'NEEDS_CORRECTION'">
+                请在档案与审批状态中查看需要更正的指标。
+            </p>
+            <p v-else-if="data.registrationState === 'SCHEDULED'">
+                计划尚未开始，请在实际服务结束后登记。
+            </p>
             <el-alert
                 v-for="note in data.returnNotes"
                 :key="note"
@@ -356,198 +388,245 @@ async function addPerson() {
                 type="warning"
                 :closable="false"
             />
-            <el-form
-                label-position="top"
-                :disabled="busy || rulesBusy || !data.canEdit || !!pendingSubmit"
+            <details
+                :key="`entry-${revision}`"
+                :open="
+                    data.canEdit &&
+                    data.registrationState !== 'COMPLETED' &&
+                    data.registrationState !== 'SCHEDULED'
+                "
             >
-                <div class="registration-times">
-                    <el-form-item label="实际开始时间" required>
-                        <el-date-picker
-                            v-model="startAt"
-                            @change="rulesChanged"
-                            type="datetime"
-                            value-format="YYYY-MM-DDTHH:mm:ss"
-                        />
-                    </el-form-item>
-                    <el-form-item label="实际结束时间" required>
-                        <el-date-picker
-                            v-model="endAt"
-                            type="datetime"
-                            value-format="YYYY-MM-DDTHH:mm:ss"
-                        />
-                    </el-form-item>
-                </div>
-                <el-card
-                    v-for="(rule, index) in data.rules"
-                    :key="rule.indicatorId"
-                    class="registration-metric"
-                    shadow="never"
+                <summary>
+                    {{
+                        data.canEdit
+                            ? data.registrationState === 'COMPLETED'
+                                ? '查看登记或发起更正'
+                                : '填写执行记录'
+                            : '查看执行记录'
+                    }}
+                </summary>
+                <p v-if="data.canEdit && data.needsCorrection && !data.canSubmit">
+                    修改后先保存登记，再对依据变化的档案申请更正。
+                </p>
+                <el-form
+                    label-position="top"
+                    :disabled="busy || rulesBusy || !data.canEdit || !!pendingSubmit"
                 >
-                    <h4>{{ rule.indicatorName }}（{{ rule.unit }}）</h4>
-                    <p>计划量：{{ rule.plannedValue }} · {{ calculationLabels[rule.mode] }}</p>
-                    <p v-if="rule.mode === 'SCENES'">
-                        正常完成本任务计1场；取消或中止不计正常场次。
-                    </p>
-                    <el-form-item
-                        v-if="rule.mode === 'VISITS' || rule.mode === 'MANUAL'"
-                        :label="rule.mode === 'VISITS' ? '实际服务人次' : '实际完成量'"
-                        required
-                    >
-                        <el-input
-                            v-model="metrics[index]!.value"
-                            :inputmode="rule.mode === 'VISITS' ? 'numeric' : 'decimal'"
-                            :placeholder="
-                                rule.mode === 'VISITS' ? '填写非负整数' : '非负数，最多两位小数'
-                            "
-                        />
-                    </el-form-item>
-                    <template v-if="rule.mode === 'PEOPLE'">
-                        <el-form-item label="本指标实际服务对象" required>
-                            <el-select
-                                v-model="metrics[index]!.participantIds"
-                                multiple
-                                filterable
-                                clearable
-                                placeholder="按项目内编号选择，可登记0人"
-                            >
-                                <el-option
-                                    v-for="p in data.participants"
-                                    :key="p.id"
-                                    :label="`${p.name}（${p.code}）${p.status === 'ARCHIVED' ? '已归档' : ''}`"
-                                    :value="p.id"
-                                    :disabled="
-                                        p.status === 'ARCHIVED' &&
-                                        !metrics[index]!.participantIds.includes(p.id)
-                                    "
-                                />
-                            </el-select>
+                    <div class="registration-times">
+                        <el-form-item label="实际开始时间" required>
+                            <el-date-picker
+                                v-model="startAt"
+                                @change="rulesChanged"
+                                type="datetime"
+                                value-format="YYYY-MM-DDTHH:mm:ss"
+                            />
                         </el-form-item>
-                        <div class="page-actions">
-                            <el-button @click="copyPeople(metrics[index]!)">复用已选名单</el-button>
-                            <el-button
-                                v-if="store.hasPermission('service:participant:manage')"
-                                @click="newPerson"
+                        <el-form-item label="实际结束时间" required>
+                            <el-date-picker
+                                v-model="endAt"
+                                type="datetime"
+                                value-format="YYYY-MM-DDTHH:mm:ss"
+                            />
+                        </el-form-item>
+                    </div>
+                    <el-card
+                        v-for="(rule, index) in data.rules"
+                        :key="rule.indicatorId"
+                        class="registration-metric"
+                        shadow="never"
+                    >
+                        <h4>
+                            {{ rule.indicatorName }}（{{ rule.unit }}）
+                            <el-tag v-if="rule.needsReview" type="warning">待更正</el-tag>
+                            <el-tag
+                                v-else-if="rule.status"
+                                :type="rule.status === 'REJECTED' ? 'warning' : 'info'"
                             >
-                                新增服务对象
-                            </el-button>
-                        </div>
-                        <p>
-                            本次{{
-                                metrics[index]!.participantIds.length
-                            }}人，正式统计按对象编号去重。
+                                {{ businessStatus[rule.status] ?? rule.status }}
+                            </el-tag>
+                        </h4>
+                        <p v-if="rule.mode === 'MANUAL' && needsEvidence">提交审批须附业务凭证</p>
+                        <p>计划量：{{ rule.plannedValue }} · {{ calculationLabels[rule.mode] }}</p>
+                        <p v-if="rule.mode === 'SCENES'">
+                            正常完成本任务计1场；取消或中止不计正常场次。
                         </p>
-                    </template>
-                    <template v-if="rule.mode === 'STAFF_HOURS'">
-                        <div
-                            v-for="(interval, n) in metrics[index]!.intervals"
-                            :key="n"
-                            class="registration-interval"
+                        <el-form-item
+                            v-if="rule.mode === 'VISITS' || rule.mode === 'MANUAL'"
+                            :label="rule.mode === 'VISITS' ? '实际服务人次' : '实际完成量'"
+                            required
                         >
-                            <el-form-item label="实际工作人员" required>
-                                <el-select v-model="interval.userId">
+                            <el-input
+                                v-model="metrics[index]!.value"
+                                :inputmode="rule.mode === 'VISITS' ? 'numeric' : 'decimal'"
+                                :placeholder="
+                                    rule.mode === 'VISITS' ? '填写非负整数' : '非负数，最多两位小数'
+                                "
+                            />
+                        </el-form-item>
+                        <template v-if="rule.mode === 'PEOPLE'">
+                            <el-form-item label="本指标实际服务对象" required>
+                                <el-select
+                                    v-model="metrics[index]!.participantIds"
+                                    multiple
+                                    filterable
+                                    clearable
+                                    placeholder="按项目内编号选择，可登记0人"
+                                >
                                     <el-option
-                                        v-for="person in data.staff"
-                                        :key="person.userId"
-                                        :label="person.name"
-                                        :value="person.userId"
+                                        v-for="p in data.participants"
+                                        :key="p.id"
+                                        :label="`${p.name}（${p.code}）${p.status === 'ARCHIVED' ? '已归档' : ''}`"
+                                        :value="p.id"
+                                        :disabled="
+                                            p.status === 'ARCHIVED' &&
+                                            !metrics[index]!.participantIds.includes(p.id)
+                                        "
                                     />
                                 </el-select>
                             </el-form-item>
-                            <el-form-item label="服务开始" required>
-                                <el-date-picker
-                                    :model-value="toBusinessInput(interval.startAt)"
-                                    type="datetime"
-                                    value-format="YYYY-MM-DDTHH:mm:ss"
-                                    @update:model-value="
-                                        interval.startAt = $event ? String($event) + '+08:00' : ''
-                                    "
-                                />
-                            </el-form-item>
-                            <el-form-item label="服务结束" required>
-                                <el-date-picker
-                                    :model-value="toBusinessInput(interval.endAt)"
-                                    type="datetime"
-                                    value-format="YYYY-MM-DDTHH:mm:ss"
-                                    @update:model-value="
-                                        interval.endAt = $event ? String($event) + '+08:00' : ''
-                                    "
-                                />
-                            </el-form-item>
-                            <el-button @click="metrics[index]!.intervals.splice(n, 1)">
-                                移除时段
+                            <div class="page-actions">
+                                <el-button @click="copyPeople(metrics[index]!)">
+                                    复用已选名单
+                                </el-button>
+                                <el-button
+                                    v-if="store.hasPermission('service:participant:manage')"
+                                    @click="newPerson"
+                                >
+                                    新增服务对象
+                                </el-button>
+                            </div>
+                            <p>
+                                本次{{
+                                    metrics[index]!.participantIds.length
+                                }}人，正式统计按对象编号去重。
+                            </p>
+                        </template>
+                        <template v-if="rule.mode === 'STAFF_HOURS'">
+                            <div
+                                v-for="(interval, n) in metrics[index]!.intervals"
+                                :key="n"
+                                class="registration-interval"
+                            >
+                                <el-form-item label="实际工作人员" required>
+                                    <el-select v-model="interval.userId">
+                                        <el-option
+                                            v-for="person in data.staff"
+                                            :key="person.userId"
+                                            :label="person.name"
+                                            :value="person.userId"
+                                        />
+                                    </el-select>
+                                </el-form-item>
+                                <el-form-item label="服务开始" required>
+                                    <el-date-picker
+                                        :model-value="toBusinessInput(interval.startAt)"
+                                        type="datetime"
+                                        value-format="YYYY-MM-DDTHH:mm:ss"
+                                        @update:model-value="
+                                            interval.startAt = $event
+                                                ? String($event) + '+08:00'
+                                                : ''
+                                        "
+                                    />
+                                </el-form-item>
+                                <el-form-item label="服务结束" required>
+                                    <el-date-picker
+                                        :model-value="toBusinessInput(interval.endAt)"
+                                        type="datetime"
+                                        value-format="YYYY-MM-DDTHH:mm:ss"
+                                        @update:model-value="
+                                            interval.endAt = $event ? String($event) + '+08:00' : ''
+                                        "
+                                    />
+                                </el-form-item>
+                                <el-button @click="metrics[index]!.intervals.splice(n, 1)">
+                                    移除时段
+                                </el-button>
+                            </div>
+                            <div class="page-actions">
+                                <el-button @click="addInterval(metrics[index]!)">
+                                    添加人员时段
+                                </el-button>
+                                <el-button @click="copyIntervals(metrics[index]!)">
+                                    复用已填时段
+                                </el-button>
+                            </div>
+                            <p>
+                                仅填写实际参与人员；同一人员重叠时段按并集合计，没有实际工时可保留0。
+                            </p>
+                        </template>
+                    </el-card>
+                    <el-form-item label="服务总结" required>
+                        <el-input
+                            v-model="summary"
+                            type="textarea"
+                            :rows="4"
+                            maxlength="4000"
+                            show-word-limit
+                        />
+                    </el-form-item>
+                    <el-form-item v-if="data.needsCorrection" label="登记更正原因" required>
+                        <el-input v-model="reason" type="textarea" maxlength="1000" />
+                    </el-form-item>
+                    <div ref="attachment">
+                        <el-form-item label="业务附件" :required="needsEvidence">
+                            <span v-if="missingEvidence">
+                                人工申报须上传并选择至少一份附件，保存草稿可暂不上传。
+                            </span>
+                            <el-checkbox-group v-model="evidenceIds">
+                                <el-checkbox
+                                    v-for="file in evidence"
+                                    :key="file.id"
+                                    :value="file.id"
+                                    :disabled="!!file.boundKind"
+                                >
+                                    {{ file.name }}
+                                </el-checkbox>
+                            </el-checkbox-group>
+                            <el-button
+                                v-if="store.hasPermission('service:evidence:upload')"
+                                @click="fileInput?.click()"
+                            >
+                                上传附件
                             </el-button>
-                        </div>
-                        <div class="page-actions">
-                            <el-button @click="addInterval(metrics[index]!)">
-                                添加人员时段
+                            <el-button v-if="pendingFiles.length" type="warning" @click="upload">
+                                重试上传（{{ pendingFiles.length }}）
                             </el-button>
-                            <el-button @click="copyIntervals(metrics[index]!)">
-                                复用已填时段
-                            </el-button>
-                        </div>
-                        <p>仅填写实际参与人员；同一人员重叠时段按并集合计，没有实际工时可保留0。</p>
-                    </template>
-                </el-card>
-                <el-form-item label="服务总结" required>
-                    <el-input
-                        v-model="summary"
-                        type="textarea"
-                        :rows="4"
-                        maxlength="4000"
-                        show-word-limit
-                    />
-                </el-form-item>
-                <el-form-item v-if="data.needsCorrection" label="登记更正原因" required>
-                    <el-input v-model="reason" type="textarea" maxlength="1000" />
-                </el-form-item>
-                <el-form-item label="业务附件">
-                    <el-checkbox-group v-model="evidenceIds">
-                        <el-checkbox
-                            v-for="file in evidence"
-                            :key="file.id"
-                            :value="file.id"
-                            :disabled="!!file.boundKind"
-                        >
-                            {{ file.name }}
-                        </el-checkbox>
-                    </el-checkbox-group>
+                        </el-form-item>
+                    </div>
+                </el-form>
+                <div v-if="data.canEdit" class="page-actions">
                     <el-button
-                        v-if="store.hasPermission('service:evidence:upload')"
-                        @click="fileInput?.click()"
+                        :loading="busy"
+                        :disabled="rulesBusy || !!pendingSubmit"
+                        @click="save()"
                     >
-                        上传附件
+                        保存登记
                     </el-button>
-                    <el-button v-if="pendingFiles.length" type="warning" @click="upload">
-                        重试上传（{{ pendingFiles.length }}）
+                    <el-button
+                        v-if="data.canSubmit || pendingSubmit"
+                        type="primary"
+                        :disabled="rulesBusy"
+                        :loading="busy"
+                        @click="save(true)"
+                    >
+                        {{ pendingSubmit ? '重试提交审批' : '提交审批' }}
                     </el-button>
-                </el-form-item>
-            </el-form>
-            <div v-if="data.canEdit" class="page-actions">
-                <el-button :loading="busy" :disabled="rulesBusy || !!pendingSubmit" @click="save()">
-                    保存登记
-                </el-button>
-                <el-button
-                    v-if="data.canSubmit || pendingSubmit"
-                    type="primary"
-                    :disabled="rulesBusy"
-                    :loading="busy"
-                    @click="save(true)"
-                >
-                    {{ pendingSubmit ? '重试提交审批' : '提交审批' }}
-                </el-button>
-                <el-button v-if="pendingSubmit" @click="pendingSubmit = undefined">
-                    返回编辑
-                </el-button>
-            </div>
-            <input
-                ref="fileInput"
-                type="file"
-                accept=".jpg,.jpeg,.png,.pdf"
-                multiple
-                hidden
-                @change="files"
-            />
+                    <el-button v-if="pendingSubmit" @click="pendingSubmit = undefined">
+                        返回编辑
+                    </el-button>
+                </div>
+                <input
+                    ref="fileInput"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.pdf"
+                    multiple
+                    hidden
+                    @change="files"
+                />
+            </details>
             <OutcomePanel
+                :stale-ids="staleIds"
                 v-if="data.registered"
                 :key="revision"
                 :task-id="taskId"
@@ -570,6 +649,11 @@ async function addPerson() {
     </section>
 </template>
 <style scoped>
+summary {
+    cursor: pointer;
+    color: var(--el-color-primary);
+    margin: 12px 0;
+}
 .execution-registration {
     min-width: 0;
     overflow-wrap: anywhere;

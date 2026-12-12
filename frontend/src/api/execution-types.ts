@@ -260,6 +260,8 @@ export interface RegistrationDetail {
     endAt: string
     summary: string
     rules: Array<{
+        status?: string
+        needsReview: boolean
         indicatorId: number
         indicatorName: string
         unit: string

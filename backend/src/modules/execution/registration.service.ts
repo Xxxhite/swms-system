@@ -150,7 +150,11 @@ export class RegistrationService {
         startAt: session?.startedAt ?? t.startAt,
         endAt: session?.endedAt ?? t.endAt,
         summary: outcome?.summary ?? "",
-        rules,
+        rules: rules.map((rule) => ({
+          ...rule,
+          status: records.find((r) => r.indicatorId === rule.indicatorId)?.status,
+          needsReview: taskState.staleIndicatorIds.includes(rule.indicatorId),
+        })),
         source: session?.registration
           ? sourceView(outcomeSource(data, id, outcome?.summary ?? ""), current)
           : null,

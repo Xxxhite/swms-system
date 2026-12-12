@@ -48,27 +48,43 @@ const view = computed({
         void router.replace({ query: { ...route.query, view: value } })
     },
 })
-function openTask(id: number) {
-    void router.push({ path: `/activity/${id}`, query: route.query })
-}
 const rows = ref<Task[]>([]),
     total = ref(0),
     loading = ref(false),
-    month = ref(new Date()),
+    month = ref(
+        route.query.day &&
+            /^\d{4}-\d{2}-\d{2}$/.test(String(route.query.day)) &&
+            Number.isFinite(Date.parse(String(route.query.day)))
+            ? new Date(String(route.query.day) + 'T00:00:00')
+            : new Date(),
+    ),
     candidates = ref(emptyCandidates()),
     dialog = ref(false)
 const query = reactive({
-    page: 1,
-    pageSize: 20,
-    projectId: Number(route.query.projectId) || (undefined as number | undefined),
-    teamId: undefined as number | undefined,
-    leaderId: undefined as number | undefined,
-    keyword: '',
-    form: '',
-    status: '',
-    from: '',
-    to: '',
+    page: Number(route.query.page) || 1,
+    pageSize: Number(route.query.pageSize) || 20,
+    projectId: Number(route.query.projectId) || undefined,
+    teamId: Number(route.query.teamId) || undefined,
+    leaderId: view.value === 'pending' ? undefined : Number(route.query.leaderId) || undefined,
+    keyword: String(route.query.keyword ?? ''),
+    form: String(route.query.form ?? ''),
+    status: view.value === 'pending' ? '' : String(route.query.status ?? ''),
+    from: String(route.query.from ?? ''),
+    to: String(route.query.to ?? ''),
 })
+function taskLink(id: number) {
+    const filters = Object.fromEntries(
+        Object.entries(query).filter(([, v]) => v !== '' && v != null),
+    )
+    return {
+        path: `/activity/${id}`,
+        query: {
+            ...filters,
+            view: view.value,
+            day: view.value === 'calendar' ? businessDay(month.value) : undefined,
+        },
+    }
+}
 let generation = 0
 function calendarRange() {
     const y = month.value.getFullYear(),
@@ -261,10 +277,11 @@ onMounted(async () => {
                 <ResponsiveTable v-if="view !== 'calendar'" :data="rows" stripe>
                     <el-table-column label="任务标题" min-width="210">
                         <template #default="{ row }">
-                            <el-link type="primary" @click="openTask(row.id)">
+                            <RouterLink class="task-title" :to="taskLink(row.id)">
                                 {{ row.title }}
-                            </el-link>
+                            </RouterLink>
                             <div>
+                                <span class="task-state">{{ taskStatusLabel(row as Task) }}</span>
                                 <el-tag v-if="row.needsRearrangement" type="danger">
                                     需重新安排
                                 </el-tag>
@@ -284,9 +301,6 @@ onMounted(async () => {
                     <el-table-column label="结束时间" width="170">
                         <template #default="{ row }">{{ formatDateTime(row.endAt) }}</template>
                     </el-table-column>
-                    <el-table-column label="状态" width="100">
-                        <template #default="{ row }">{{ taskStatusLabel(row as Task) }}</template>
-                    </el-table-column>
                 </ResponsiveTable>
                 <template v-else>
                     <div v-if="isMobile" class="task-page__mobile-calendar">
@@ -303,9 +317,9 @@ onMounted(async () => {
                         </p>
                         <el-card v-for="t in daily(businessDay(month))" :key="t.id" shadow="never">
                             <h3>
-                                <el-link type="primary" @click="openTask(t.id)">
+                                <RouterLink class="task-title" :to="taskLink(t.id)">
                                     {{ t.title }}
-                                </el-link>
+                                </RouterLink>
                             </h3>
                             <p>{{ formatDateTime(t.startAt) }} 至 {{ formatDateTime(t.endAt) }}</p>
                             <p>{{ t.projectName }} · {{ t.location }}</p>
@@ -320,15 +334,16 @@ onMounted(async () => {
                         <template #date-cell="{ data }">
                             <div v-if="data.type === 'current-month'" class="task-page__day">
                                 <span>{{ data.day.slice(-2) }}</span>
-                                <button
+                                <RouterLink
                                     v-for="t in daily(data.day)"
                                     :key="t.id"
                                     class="task-page__calendar-task"
                                     :class="{ 'is-canceled': t.status === 'CANCELED' }"
-                                    @click.stop="openTask(t.id)"
+                                    :to="taskLink(t.id)"
+                                    @click.stop
                                 >
                                     {{ t.title }} · {{ taskStatusLabel(t) }}
-                                </button>
+                                </RouterLink>
                             </div>
                             <span v-else>{{ data.day.slice(-2) }}</span>
                         </template>
@@ -350,6 +365,20 @@ onMounted(async () => {
     </section>
 </template>
 <style scoped>
+.task-title {
+    color: var(--el-color-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.task-title:hover,
+.task-title:focus-visible {
+    text-decoration: underline;
+}
+.task-state {
+    margin-right: 8px;
+    color: var(--el-text-color-regular);
+}
+
 .task-page__views {
     margin: 12px 0;
     max-width: 100%;

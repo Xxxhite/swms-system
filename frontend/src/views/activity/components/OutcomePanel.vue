@@ -8,7 +8,12 @@ import { calculationLabels, type OutcomeDetail, type OutcomeRecord } from '@/api
 import { useUserStore } from '@/stores/user'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import OutcomeReview from './OutcomeReview.vue'
-const props = defineProps<{ taskId: number; ended?: boolean; simple?: boolean }>(),
+const props = defineProps<{
+        taskId: number
+        ended?: boolean
+        simple?: boolean
+        staleIds?: number[]
+    }>(),
     emit = defineEmits<{ changed: [] }>(),
     store = useUserStore()
 const data = ref<OutcomeDetail>(),
@@ -167,7 +172,7 @@ onMounted(load)
     <section v-loading="busy" class="outcome-panel">
         <div class="page-actions">
             <h3>{{ simple ? '档案与审批状态' : '服务档案整理' }}</h3>
-            <el-button @click="load">刷新整理</el-button>
+            <el-button @click="load">{{ simple ? '刷新档案' : '刷新整理' }}</el-button>
         </div>
         <el-alert
             v-if="!ended"
@@ -274,12 +279,9 @@ onMounted(load)
                 hidden
                 @change="files"
             />
-            <p>
-                {{
-                    simple
-                        ? '更正数量前先保存上方登记，再在对应档案申请更正；原批准量保留至更正批准。'
-                        : '保存保留一份来源快照；提交后由直接主管核验，批准后计入正式量。'
-                }}
+            <p v-if="!simple">提交后由直接主管核验，批准后计入统计。</p>
+            <p v-else-if="staleIds?.length">
+                登记依据有变化，请对标记的指标申请更正。批准前保留原值。
             </p>
             <ResponsiveTable :data="data.records">
                 <el-table-column label="成果指标">
@@ -305,7 +307,15 @@ onMounted(load)
                 </el-table-column>
                 <el-table-column label="状态">
                     <template #default="{ row }">
-                        {{ businessStatus[row.record.status] ?? row.record.status }}
+                        <el-tag
+                            v-if="staleIds?.includes(row.indicatorId) && !row.pendingChange"
+                            type="warning"
+                        >
+                            待更正
+                        </el-tag>
+                        <span v-else>
+                            {{ businessStatus[row.record.status] ?? row.record.status }}
+                        </span>
                     </template>
                 </el-table-column>
                 <el-table-column label="操作">

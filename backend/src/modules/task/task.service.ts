@@ -1,5 +1,5 @@
 import { regionAddress } from "@/modules/region/region.shared"
-import { outcomeTaskState, pendingRegistrationStates } from "@/modules/outcome/outcome.status"
+import { outcomeTaskState, registrationPriority } from "@/modules/outcome/outcome.status"
 import {
   projectRepository,
   type ProjectRepository,
@@ -474,13 +474,21 @@ export class TaskService {
             ((!query.pendingRegistration && query.mine !== "true") ||
               data.scheduling.staff.some((s) => s.taskId === t.id && s.userId === current.user.id)),
         )
-        .sort((a, b) => b.startAt.getTime() - a.startAt.getTime() || b.id - a.id)
         .map((t) => taskDto(data, current, t))
-        .filter(
-          (task) =>
-            !query.pendingRegistration ||
-            pendingRegistrationStates.has(task.registrationState ?? ""),
+      const priority = (task: (typeof rows)[number]) =>
+        registrationPriority(task.registrationState, task.overdue)
+      if (query.pendingRegistration) {
+        return pageResult(
+          rows
+            .filter(priority)
+            .sort(
+              (a, b) =>
+                priority(a) - priority(b) || a.endAt.getTime() - b.endAt.getTime() || a.id - b.id,
+            ),
+          query,
         )
+      }
+      rows.sort((a, b) => b.startAt.getTime() - a.startAt.getTime() || b.id - a.id)
       return calendar ? { list: rows, total: rows.length } : pageResult(rows, query)
     })
   }

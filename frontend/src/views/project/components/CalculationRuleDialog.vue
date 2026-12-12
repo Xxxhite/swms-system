@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { outcomeApi } from '@/api/modules/outcome'
 import { calculationLabels, type CalculationMode, type CalculationRule } from '@/api/outcome-types'
 import { businessDay } from '@/api/task-types'
+const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>({ required: true }),
     props = defineProps<{ indicator?: { id: number; name: string; unit: string } }>()
 const rows = ref<CalculationRule[]>([]),
@@ -36,6 +37,7 @@ async function save() {
             revision: rows.value[0]?.revision ?? 0,
             reason: reason.value,
         })
+        emit('saved')
         ElMessage.success('计算口径已保存')
         open.value = false
     } catch {
@@ -46,7 +48,12 @@ async function save() {
 }
 </script>
 <template>
-    <el-dialog v-model="open" title="成果计算口径" width="680px" :close-on-click-modal="false">
+    <el-dialog
+        v-model="open"
+        title="成果计算口径"
+        width="min(680px, 94vw)"
+        :close-on-click-modal="false"
+    >
         <p>{{ indicator?.name }}（{{ indicator?.unit }}）</p>
         <el-alert
             title="旧指标默认人工口径。无身份或时间明细的旧档案不能直接切换为人数去重或工作人员小时。新规则保留版本与生效日期。"

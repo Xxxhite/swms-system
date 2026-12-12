@@ -1,3 +1,5 @@
+import { calculationRule } from "@/modules/outcome/outcome.source"
+import { businessDate } from "@/modules/task/task-calendar"
 import { regionAddress, regionMatches, validateRegionQuery } from "@/modules/region/region.shared"
 import { contractResource, syncContractCooperation } from "@/modules/resource/resource.service"
 import * as s from "@/db/schema"
@@ -88,6 +90,7 @@ export async function bumpProject(tx: BusinessConnection, p: Project) {
 }
 /** 输出项目详情时再裁剪团队及合同目标，防止从总量推算其他团队。 */
 export function projectDto(data: BusinessState, actor: Actor, p: Project) {
+  const today = businessDate()
   const teams = visibleTeams(data, actor, p.id),
     full = fullProject(data, actor, p)
   return {
@@ -135,6 +138,7 @@ export function projectDto(data: BusinessState, actor: Actor, p: Project) {
         const { targetValue, ...safe } = i
         return {
           ...safe,
+          calculationMode: calculationRule(data, i.id, today)?.mode ?? "MANUAL",
           ...(full ? { targetValue } : {}),
           allocations: data.targets.filter(
             (t) => t.indicatorId === i.id && teams.some((team) => team.teamId === t.teamId),
@@ -536,6 +540,9 @@ export class ProjectService {
         ? data.indicators.find((i) => i.id === id && i.projectId === projectId && !i.deletedAt)
         : undefined
       if (id && !old) throw AppError.notFound()
+      const category =
+        input.category === undefined ? (old?.category ?? null) : input.category?.trim() || null
+      const values = { ...input, category: category === "未分类" ? null : category }
       if (old) {
         assertVersion(old.version, version!)
         if (
@@ -548,9 +555,9 @@ export class ProjectService {
           (old.unit !== input.unit || old.definition !== input.definition)
         )
           throw AppError.conflict("已提交指标的单位和统计口径已锁定")
-        await tx.projectIndicators.update(id!, { ...input, version: old.version + 1 })
+        await tx.projectIndicators.update(id!, { ...values, version: old.version + 1 })
       } else {
-        const [result] = await tx.projectIndicators.insert({ ...input, projectId })
+        const [result] = await tx.projectIndicators.insert({ ...values, projectId })
         id = result.insertId
       }
       await businessAudit(
@@ -560,7 +567,7 @@ export class ProjectService {
         "indicator",
         id!,
         old ?? null,
-        input,
+        values,
       )
       return { id: id! }
     })

@@ -1,0 +1,1 @@
+ALTER TABLE `contract_indicators` ADD `category` varchar(50);

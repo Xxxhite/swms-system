@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import RegionSelect from '@/components/RegionSelect.vue'
 import CalculationRuleDialog from './components/CalculationRuleDialog.vue'
-import ResponsiveTable from '@/components/ResponsiveTable.vue'
-import ResponsivePagination from '@/components/ResponsivePagination.vue'
+import IndicatorPanel from './components/IndicatorPanel.vue'
 import { useViewport } from '@/composables/useViewport'
-import { useTableSort, sortTableRows, type SortQuery } from '@/utils/tableSort'
-import { formatDateTime } from '@/utils/dateTime'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -75,34 +72,31 @@ const contract = reactive<ContractInput>({
 const members = ref<Project['members']>([])
 const teams = ref<Array<{ teamId?: number; reporterId?: number }>>([]),
     points = ref<Project['servicePoints']>([])
-const indicatorPage = ref(1),
-    indicatorPageSize = ref(20)
-const sortQuery = reactive<SortQuery>({})
-const { setTableRef, defaultSort, onSortChange } = useTableSort(
-    sortQuery,
-    'createdAt',
-    'descending',
-    () => {
-        indicatorPage.value = 1
-    },
+const categories = computed(() =>
+    Array.from(
+        new Set(project.value?.indicators.flatMap((row) => (row.category ? [row.category] : []))),
+    ).sort((a, b) => a.localeCompare(b, 'zh-CN')),
 )
-const indicatorRows = computed(() =>
-    sortTableRows(
-        project.value?.indicators ?? [],
-        sortQuery,
-        [
-            ['createdAt', 'desc'],
-            ['id', 'desc'],
-        ],
-        ['targetValue'],
-    ),
-)
+function suggestCategories(keyword: string, done: (items: { value: string }[]) => void) {
+    const term = keyword.trim().toLowerCase()
+    done(
+        categories.value
+            .filter((name) => name.toLowerCase().includes(term))
+            .map((value) => ({ value })),
+    )
+}
 const canManage = computed(() => project.value?.canManage ?? false)
 const has = (permission: string) => canManage.value && store.hasPermission(permission)
 const indicatorDialog = ref(false),
     allocationDialog = ref(false),
     selected = ref<Indicator>()
-const indicator = reactive({ name: '', unit: '人次', definition: '', targetValue: '0.00' })
+const indicator = reactive({
+    category: '',
+    name: '',
+    unit: '人次',
+    definition: '',
+    targetValue: '0.00',
+})
 const allocations = ref<
     Array<{ teamId: number; teamName: string; targetValue: string; selected: boolean }>
 >([])
@@ -128,6 +122,11 @@ const contractRules: FormRules = {
     serviceArea: [fieldRule((value) => textIssue(value, '服务区域', 100))],
 }
 const indicatorRules: FormRules = {
+    category: [
+        fieldRule((value) =>
+            String(value ?? '').trim().length > 50 ? '指标分类最多 50 个字符' : undefined,
+        ),
+    ],
     name: [fieldRule((value) => textIssue(value, '指标名称', 150))],
     unit: [fieldRule((value) => textIssue(value, '单位', 20))],
     definition: [fieldRule((value) => textIssue(value, '统计口径', 5000))],
@@ -202,18 +201,19 @@ async function operate(work: () => Promise<unknown>, validate?: () => Promise<bo
     }
 }
 /** 打开指标资料副本；修改目标的完整分配在独立操作中提交。 */
-function editIndicator(row?: Indicator) {
+function editIndicator(row?: Indicator, category = '') {
     selected.value = row
     Object.assign(
         indicator,
         row
             ? {
+                  category: row.category ?? '',
                   name: row.name,
                   unit: row.unit,
                   definition: row.definition,
                   targetValue: row.targetValue ?? '0.00',
               }
-            : { name: '', unit: '人次', definition: '', targetValue: '0.00' },
+            : { category, name: '', unit: '人次', definition: '', targetValue: '0.00' },
     )
     indicatorDialog.value = true
 }
@@ -279,7 +279,12 @@ function savePoints() {
 }
 function saveIndicator() {
     void operate(
-        () => projectApi.indicator(project.value!.id, indicator, selected.value),
+        () =>
+            projectApi.indicator(
+                project.value!.id,
+                { ...indicator, category: indicator.category?.trim() || null },
+                selected.value,
+            ),
         () => validateForm(indicatorRef.value),
     )
 }
@@ -663,126 +668,26 @@ const { isMobile } = useViewport()
                 </div>
             </el-tab-pane>
             <el-tab-pane label="指标及目标">
-                <el-button
-                    v-if="has('service:indicator:manage')"
-                    type="primary"
-                    class="notice"
-                    @click="editIndicator()"
-                >
-                    新增指标
-                </el-button>
-                <ResponsiveTable
-                    :ref="setTableRef"
-                    :data="
-                        indicatorRows.slice(
-                            (indicatorPage - 1) * indicatorPageSize,
-                            indicatorPage * indicatorPageSize,
-                        )
-                    "
-                    :default-sort="defaultSort"
-                    @sort-change="onSortChange"
-                >
-                    <!-- @vue-generic {Indicator} -->
-                    <el-table-column prop="name" sortable="custom" label="指标" min-width="160" />
-                    <!-- @vue-generic {Indicator} -->
-                    <el-table-column prop="unit" sortable="custom" label="单位" width="80" />
-                    <!-- @vue-generic {Indicator} -->
-                    <el-table-column
-                        prop="definition"
-                        label="统计口径"
-                        min-width="180"
-                        show-overflow-tooltip
-                    />
-                    <!-- @vue-generic {Indicator} -->
-                    <el-table-column
-                        v-if="project.statisticsScope === 'PROJECT'"
-                        prop="targetValue"
-                        sortable="custom"
-                        label="合同目标"
-                        width="110"
-                    />
-                    <!-- @vue-generic {Indicator} -->
-                    <el-table-column label="状态" width="90">
-                        <template #default="{ row }">{{ businessStatus[row.status] }}</template>
-                    </el-table-column>
-                    <!-- @vue-generic {Indicator} -->
-                    <el-table-column
-                        prop="createdAt"
-                        label="创建时间"
-                        min-width="180"
-                        sortable="custom"
-                    >
-                        <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-                    </el-table-column>
-                    <!-- @vue-generic {Indicator} -->
-                    <el-table-column label="操作" min-width="280" fixed="right">
-                        <template #default="{ row }">
-                            <el-button
-                                v-if="has('service:indicator:manage')"
-                                link
-                                type="primary"
-                                @click="editIndicator(row)"
-                            >
-                                编辑
-                            </el-button>
-                            <el-button
-                                v-if="has('service:indicator:manage')"
-                                link
-                                type="primary"
-                                @click="openCalculationRule(row)"
-                            >
-                                计算口径
-                            </el-button>
-                            <el-button
-                                v-if="has('service:indicator:allocate')"
-                                link
-                                type="primary"
-                                @click="editAllocations(row)"
-                            >
-                                {{ row.status === 'ACTIVE' ? '调整目标' : '分配目标' }}
-                            </el-button>
-                            <el-button
-                                v-if="row.status === 'DRAFT' && has('service:indicator:manage')"
-                                link
-                                type="primary"
-                                @click="activateIndicator(row)"
-                            >
-                                启用
-                            </el-button>
-                            <el-button
-                                v-if="row.status === 'DRAFT' && has('service:indicator:manage')"
-                                link
-                                type="danger"
-                                @click="removeIndicator(row)"
-                            >
-                                删除
-                            </el-button>
-                        </template>
-                    </el-table-column>
-                </ResponsiveTable>
-                <ResponsivePagination
-                    v-model:current-page="indicatorPage"
-                    v-model:page-size="indicatorPageSize"
-                    :page-sizes="[10, 20, 50, 100]"
-                    :total="indicatorRows.length"
-                    layout="total, sizes, prev, pager, next"
-                    class="table-pagination"
-                    @size-change="indicatorPage = 1"
+                <IndicatorPanel
+                    :project="project"
+                    :categories="categories"
+                    :can-manage="has('service:indicator:manage')"
+                    :can-allocate="has('service:indicator:allocate')"
+                    :busy="busy"
+                    @create="editIndicator(undefined, $event)"
+                    @edit="editIndicator"
+                    @allocate="editAllocations"
+                    @rules="openCalculationRule"
+                    @activate="activateIndicator"
+                    @remove="removeIndicator"
                 />
-                <p v-for="i in project.indicators" :key="i.id">
-                    {{ i.name }}：
-                    <span v-for="a in i.allocations" :key="a.teamId">
-                        {{ project.teams.find((t) => t.teamId === a.teamId)?.teamName }}
-                        {{ a.targetValue }}{{ i.unit }}；
-                    </span>
-                </p>
             </el-tab-pane>
         </el-tabs>
-        <CalculationRuleDialog v-model="ruleOpen" :indicator="ruleIndicator" />
+        <CalculationRuleDialog @saved="load" v-model="ruleOpen" :indicator="ruleIndicator" />
         <el-dialog
             v-model="indicatorDialog"
             :title="selected ? '编辑指标' : '新增指标'"
-            width="580px"
+            width="min(580px, 94vw)"
             destroy-on-close
         >
             <el-form
@@ -795,6 +700,15 @@ const { isMobile } = useViewport()
             >
                 <el-form-item label="名称" prop="name" required>
                     <el-input v-model="indicator.name" maxlength="150" />
+                </el-form-item>
+                <el-form-item label="指标分类" prop="category">
+                    <el-autocomplete
+                        v-model="indicator.category"
+                        :fetch-suggestions="suggestCategories"
+                        clearable
+                        maxlength="50"
+                        placeholder="选择或输入分类，留空归入未分类"
+                    />
                 </el-form-item>
                 <el-form-item label="单位" prop="unit" required>
                     <el-input v-model="indicator.unit" maxlength="20" />
@@ -814,7 +728,12 @@ const { isMobile } = useViewport()
                 <el-button type="primary" :loading="busy" @click="saveIndicator()">保存</el-button>
             </template>
         </el-dialog>
-        <el-dialog v-model="allocationDialog" destroy-on-close title="团队目标方案" width="620px">
+        <el-dialog
+            v-model="allocationDialog"
+            destroy-on-close
+            :title="selected ? selected.name + ' · 团队目标分配' : '团队目标分配'"
+            width="min(620px, 94vw)"
+        >
             <el-alert
                 title="启用时团队目标总和须等于合同目标；已有月报的团队不可取消分配。"
                 type="info"

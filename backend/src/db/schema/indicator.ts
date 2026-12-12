@@ -23,6 +23,7 @@ export const projectIndicators = mysqlTable(
       .notNull()
       .references(() => projects.id),
     name: varchar("name", { length: 150 }).notNull(),
+    category: varchar("category", { length: 50 }),
     unit: varchar("unit", { length: 20 }).notNull(),
     definition: text("definition").notNull(),
     targetValue: decimal("target_value", { precision: 12, scale: 2 }).notNull(),

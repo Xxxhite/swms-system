@@ -92,6 +92,13 @@
       "when": 1794186405760,
       "tag": "0012_curved_landau",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1797098997323,
+      "tag": "0013_indicator_category",
+      "breakpoints": true
     }
   ]
 }

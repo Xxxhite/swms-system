@@ -66,7 +66,13 @@ export const projectApi = {
         }),
     indicator: (
         projectId: number,
-        body: { name: string; unit: string; definition: string; targetValue: string },
+        body: {
+            name: string
+            category: string | null
+            unit: string
+            definition: string
+            targetValue: string
+        },
         indicator?: Indicator,
     ) =>
         indicator

@@ -66,6 +66,8 @@ export interface Allocation {
     targetValue: string
 }
 export interface Indicator {
+    category: string | null
+    calculationMode: import('./outcome-types').CalculationMode
     createdAt: string
     id: number
     projectId: number

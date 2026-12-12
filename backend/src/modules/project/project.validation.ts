@@ -76,6 +76,7 @@ export const pointBody = t.Array(
   { maxItems: 100 },
 )
 export const indicatorBody = t.Object({
+  category: t.Optional(t.Union([t.String({ maxLength: 50 }), t.Null()])),
   name: shortText(150, "指标名称"),
   unit: shortText(20, "单位"),
   definition: shortText(5000, "统计口径"),

@@ -12,6 +12,12 @@ import { formatDateTime } from '@/utils/dateTime'
 import { serviceApi } from '@/api/modules/service'
 import { analysisApi } from '@/api/modules/analysis'
 import type { Progress } from '@/api/business-types'
+const selected = ref<Progress>()
+const detailsOpen = ref(false)
+function showDetails(row: Progress) {
+    selected.value = row
+    detailsOpen.value = true
+}
 const props = defineProps<{ analysis?: boolean }>()
 const store = useUserStore(),
     rows = ref<Progress[]>([]),
@@ -219,7 +225,7 @@ onMounted(async () => {
                     prop="projectName"
                     sortable="custom"
                     label="项目"
-                    min-width="180"
+                    min-width="140"
                     show-overflow-tooltip
                 />
                 <!-- @vue-generic {Progress} -->
@@ -227,16 +233,19 @@ onMounted(async () => {
                     prop="indicatorName"
                     sortable="custom"
                     label="指标"
-                    min-width="150"
-                    show-overflow-tooltip
-                />
-                <!-- @vue-generic {Progress} -->
-                <el-table-column
-                    prop="definition"
-                    label="统计口径"
-                    min-width="160"
-                    show-overflow-tooltip
-                />
+                    min-width="145"
+                >
+                    <template #default="{ row }">
+                        <el-button
+                            link
+                            type="primary"
+                            class="indicator-name"
+                            @click="showDetails(row)"
+                        >
+                            {{ row.indicatorName }}（{{ row.unit }}）
+                        </el-button>
+                    </template>
+                </el-table-column>
                 <!-- @vue-generic {Progress} -->
                 <el-table-column
                     prop="teamName"
@@ -245,7 +254,7 @@ onMounted(async () => {
                     min-width="120"
                 />
                 <!-- @vue-generic {Progress} -->
-                <el-table-column prop="unit" label="单位" width="70" />
+
                 <!-- @vue-generic {Progress} -->
                 <el-table-column prop="targetValue" sortable="custom" label="目标" width="100" />
                 <!-- @vue-generic {Progress} -->
@@ -257,7 +266,7 @@ onMounted(async () => {
                 />
                 <!-- @vue-generic {Progress} -->
                 <el-table-column prop="cumulative" sortable="custom" label="累计完成" width="110" />
-                <el-table-column prop="calculationNote" label="计算说明" min-width="210" />
+
                 <!-- @vue-generic {Progress} -->
                 <el-table-column prop="completionRate" sortable="custom" label="完成率" width="100">
                     <template #default="{ row }">
@@ -269,13 +278,13 @@ onMounted(async () => {
                     </template>
                 </el-table-column>
                 <!-- @vue-generic {Progress} -->
-                <el-table-column prop="endDate" sortable="custom" label="到期日" width="120" />
+
                 <!-- @vue-generic {Progress} -->
                 <el-table-column
                     prop="warningLevel"
                     sortable="custom"
                     label="预警"
-                    width="180"
+                    width="155"
                     fixed="right"
                 >
                     <template #default="{ row }">
@@ -305,9 +314,36 @@ onMounted(async () => {
                 @current-change="load(analysis)"
             />
         </template>
+        <el-dialog
+            v-model="detailsOpen"
+            title="指标统计详情"
+            width="min(540px, calc(100vw - 24px))"
+        >
+            <el-descriptions v-if="selected" :column="1" border>
+                <el-descriptions-item label="项目">{{ selected.projectName }}</el-descriptions-item>
+                <el-descriptions-item label="指标">
+                    {{ selected.indicatorName }}（{{ selected.unit }}）
+                </el-descriptions-item>
+                <el-descriptions-item label="统计范围">
+                    {{ selected.teamName }}
+                </el-descriptions-item>
+                <el-descriptions-item label="到期日">{{ selected.endDate }}</el-descriptions-item>
+                <el-descriptions-item label="统计口径">
+                    {{ selected.definition }}
+                </el-descriptions-item>
+                <el-descriptions-item label="计算说明">
+                    {{ selected.calculationNote }}
+                </el-descriptions-item>
+            </el-descriptions>
+        </el-dialog>
     </el-card>
 </template>
 <style scoped>
+.indicator-name {
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
 .notice {
     margin-bottom: 20px;
 }

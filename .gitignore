@@ -33,3 +33,4 @@ coverage/
 
 # Local contract file storage
 backend/storage/
+.alma-snapshots

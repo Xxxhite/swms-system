@@ -178,7 +178,7 @@ onMounted(async () => {
 </script>
 <template>
     <section v-loading="loading">
-        <FilterPanel @submit.prevent="search">
+        <FilterPanel :regional="has('regionCode')" @submit.prevent="search">
             <el-form-item v-if="has('projectId')" label="项目">
                 <el-select v-model="query.projectId" clearable filterable>
                     <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
@@ -202,7 +202,14 @@ onMounted(async () => {
             <el-form-item label="关键词">
                 <el-input v-model="query.keyword" clearable />
             </el-form-item>
-            <el-form-item v-if="has('regionCode')" label="地区">
+            <el-form-item v-if="has('form')" label="服务形式">
+                <el-select v-model="query.form" clearable>
+                    <el-option label="集体服务" value="COLLECTIVE" />
+                    <el-option label="入户走访" value="HOME_VISIT" />
+                    <el-option label="驻点服务" value="STATIONED" />
+                </el-select>
+            </el-form-item>
+            <el-form-item v-if="has('regionCode')" label="地区" class="filter-form__region">
                 <RegionSelect v-model="query.regionCode" />
             </el-form-item>
             <el-form-item v-if="has('asOfDate')" label="业务截至日">
@@ -211,6 +218,17 @@ onMounted(async () => {
                     value-format="YYYY-MM-DD"
                     placeholder="默认今天"
                 />
+            </el-form-item>
+            <el-form-item v-if="has('ownerId')" label="责任范围">
+                <el-select v-model="query.ownerId" clearable placeholder="全部授权人员">
+                    <el-option label="我负责的" :value="store.profile?.id ?? 0" />
+                    <el-option
+                        v-for="u in owners.filter((u) => u.id !== store.profile?.id)"
+                        :key="u.id"
+                        :label="u.name"
+                        :value="u.id"
+                    />
+                </el-select>
             </el-form-item>
             <el-form-item
                 v-if="has('dateFrom')"
@@ -256,13 +274,6 @@ onMounted(async () => {
                     />
                 </el-select>
             </el-form-item>
-            <el-form-item v-if="has('form')" label="服务形式">
-                <el-select v-model="query.form" clearable>
-                    <el-option label="集体服务" value="COLLECTIVE" />
-                    <el-option label="入户走访" value="HOME_VISIT" />
-                    <el-option label="驻点服务" value="STATIONED" />
-                </el-select>
-            </el-form-item>
             <el-form-item v-if="has('relationship')" label="合作关系">
                 <el-select v-model="query.relationship" clearable>
                     <el-option label="正在合作" value="CURRENT" />
@@ -273,18 +284,7 @@ onMounted(async () => {
             <el-form-item v-if="has('unitType')" label="单位类型">
                 <el-input v-model="query.unitType" clearable />
             </el-form-item>
-            <el-form-item v-if="has('ownerId')" label="责任范围">
-                <el-select v-model="query.ownerId" clearable placeholder="全部授权人员">
-                    <el-option label="我负责的" :value="store.profile?.id ?? 0" />
-                    <el-option
-                        v-for="u in owners.filter((u) => u.id !== store.profile?.id)"
-                        :key="u.id"
-                        :label="u.name"
-                        :value="u.id"
-                    />
-                </el-select>
-            </el-form-item>
-            <el-form-item class="filter-actions">
+            <el-form-item class="filter-form__actions">
                 <el-button type="primary" native-type="submit">查询</el-button>
                 <el-button @click="reset">重置</el-button>
             </el-form-item>

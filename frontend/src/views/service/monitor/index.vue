@@ -148,14 +148,34 @@ onMounted(async () => {
                 :closable="false"
                 class="notice"
             />
-            <FilterPanel class="filter-form" @submit.prevent="search(analysis)">
+            <FilterPanel regional @submit.prevent="search(analysis)">
                 <el-form-item label="项目／指标">
                     <el-input v-model="query.keyword" clearable />
                 </el-form-item>
                 <el-form-item label="服务领域">
                     <el-input v-model="query.serviceFieldCode" clearable />
                 </el-form-item>
-                <el-form-item label="区域">
+                <el-form-item label="项目">
+                    <el-select v-model="query.projectId" clearable filterable>
+                        <el-option
+                            v-for="p in filterProjects"
+                            :key="p.id"
+                            :label="p.name"
+                            :value="p.id"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="团队">
+                    <el-select v-model="query.teamId" clearable filterable>
+                        <el-option
+                            v-for="t in filterTeams"
+                            :key="t.id"
+                            :label="t.name"
+                            :value="t.id"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="区域" class="filter-form__region">
                     <RegionSelect
                         v-model="query.regionCode"
                         @change="query.regionUnmapped = undefined"
@@ -185,26 +205,6 @@ onMounted(async () => {
                             :key="value"
                             :label="label"
                             :value="value"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="项目">
-                    <el-select v-model="query.projectId" clearable filterable>
-                        <el-option
-                            v-for="p in filterProjects"
-                            :key="p.id"
-                            :label="p.name"
-                            :value="p.id"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="团队">
-                    <el-select v-model="query.teamId" clearable filterable>
-                        <el-option
-                            v-for="t in filterTeams"
-                            :key="t.id"
-                            :label="t.name"
-                            :value="t.id"
                         />
                     </el-select>
                 </el-form-item>

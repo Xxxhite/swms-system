@@ -202,7 +202,7 @@ onMounted(async () => {
             :closable="false"
         />
         <template v-else>
-            <FilterPanel class="filter-form" @submit.prevent="search">
+            <FilterPanel regional @submit.prevent="search">
                 <el-form-item label="项目名称／编码">
                     <el-input v-model="query.keyword" clearable />
                 </el-form-item>
@@ -232,7 +232,7 @@ onMounted(async () => {
                         />
                     </el-select>
                 </el-form-item>
-                <el-form-item label="区域">
+                <el-form-item label="区域" class="filter-form__region">
                     <RegionSelect
                         v-model="query.regionCode"
                         @change="query.regionUnmapped = undefined"

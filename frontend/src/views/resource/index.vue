@@ -165,25 +165,9 @@ onMounted(async () => {
             type="info"
             :closable="false"
         />
-        <FilterPanel :model="query" inline class="filter-form" @submit.prevent="search">
+        <FilterPanel regional :model="query" inline label-width="5em" @submit.prevent="search">
             <el-form-item label="单位名称">
                 <el-input v-model="query.keyword" clearable />
-            </el-form-item>
-            <el-form-item label="区域">
-                <RegionSelect
-                    v-model="query.regionCode"
-                    @change="query.regionUnmapped = undefined"
-                />
-            </el-form-item>
-            <el-form-item label="区域核对">
-                <el-select
-                    v-model="query.regionUnmapped"
-                    clearable
-                    placeholder="全部"
-                    @change="query.regionCode = undefined"
-                >
-                    <el-option label="历史区域待核对" value="1" />
-                </el-select>
             </el-form-item>
             <el-form-item label="单位类型">
                 <el-input v-model="query.unitType" clearable />
@@ -199,6 +183,22 @@ onMounted(async () => {
                         :label="label"
                         :value="value"
                     />
+                </el-select>
+            </el-form-item>
+            <el-form-item label="区域" class="filter-form__region">
+                <RegionSelect
+                    v-model="query.regionCode"
+                    @change="query.regionUnmapped = undefined"
+                />
+            </el-form-item>
+            <el-form-item label="区域核对">
+                <el-select
+                    v-model="query.regionUnmapped"
+                    clearable
+                    placeholder="全部"
+                    @change="query.regionCode = undefined"
+                >
+                    <el-option label="历史区域待核对" value="1" />
                 </el-select>
             </el-form-item>
             <el-form-item label="档案状态">
@@ -341,18 +341,12 @@ onMounted(async () => {
 .el-pagination {
     margin-top: 16px;
 }
-.filter-form :deep(.el-select) {
-    width: 170px;
-}
 @media (max-width: 767px) {
     .resource-page {
         padding: 0;
     }
     .resource-actions {
         flex-wrap: wrap;
-    }
-    .filter-form :deep(.el-select) {
-        width: 100%;
     }
 }
 </style>

@@ -79,6 +79,35 @@ body {
 .filter-form__actions .el-button + .el-button {
     margin-left: 0;
 }
+/* 地区联动按筛选区实际可用宽度排版，避免侧栏和卡片内边距挤压下拉框。 */
+.filter-panel--regional {
+    container-type: inline-size;
+}
+.filter-panel--regional .filter-form .el-form-item {
+    margin: 0;
+}
+@media (min-width: 768px) {
+    .filter-panel--regional .filter-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .filter-form__region {
+        grid-column: 1 / -1;
+    }
+    @container (min-width: 960px) {
+        .filter-panel--regional .filter-form {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .filter-form__region {
+            grid-column: span 3;
+        }
+    }
+    @container (max-width: 519px) {
+        .filter-panel--regional .filter-form,
+        .filter-form__region .region-select__fields {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+}
 .table-pagination {
     display: flex;
     justify-content: flex-end;

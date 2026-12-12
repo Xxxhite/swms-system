@@ -54,7 +54,18 @@ const { setTableRef, defaultSort, onSortChange, resetSort } = useTableSort(
 async function load() {
     if (!useMock) return taskList.load()
 }
-/** 状态查询与重置均从第一页加载，重置展示本人全部任务。 */
+// 同页相邻、同次登记的指标共用一个任务标题，各自保留审批动作。
+function taskSpan({ rowIndex, columnIndex }: { rowIndex: number; columnIndex: number }) {
+    if (columnIndex !== 0) return
+    const key = rows.value[rowIndex]?.instance?.businessSnapshot.outcomeSnapshotId
+    if (!key) return
+    const same = (index: number) =>
+        rows.value[index]?.instance?.businessSnapshot.outcomeSnapshotId === key
+    if (same(rowIndex - 1)) return [0, 0]
+    let count = 1
+    while (same(rowIndex + count)) count++
+    return [count, 1]
+}
 function search() {
     query.page = 1
     void load()
@@ -76,11 +87,11 @@ async function open(row: ApprovalTask) {
         /* 请求层提示 */
     }
 }
-/** 决策提交当前任务版本，前后端均防止重复操作，驳回必须有意见。 */
+/** 决策提交当前任务版本，前后端均防止重复操作，退回必须有意见。 */
 async function decide(approved: boolean) {
     if (busy.value || !selected.value) return
     if (!approved && !comment.value.trim()) {
-        ElMessage.warning('请填写驳回意见')
+        ElMessage.warning('请填写退回意见')
         return
     }
     const task = selected.value
@@ -172,13 +183,21 @@ const { isMobile } = useViewport()
                 :ref="setTableRef"
                 v-loading="loading"
                 :data="rows"
+                :span-method="taskSpan"
                 :default-sort="defaultSort"
                 @sort-change="onSortChange"
             >
                 <!-- @vue-generic {ApprovalTask} -->
-                <el-table-column prop="projectName" sortable="custom" label="项目" min-width="170">
+                <el-table-column
+                    prop="projectName"
+                    sortable="custom"
+                    label="项目与任务"
+                    min-width="180"
+                >
                     <template #default="{ row }">
-                        {{ row.instance?.businessSnapshot.projectName }}
+                        <strong v-if="row.taskTitle">{{ row.taskTitle }}</strong>
+                        <div>{{ row.instance?.businessSnapshot.projectName }}</div>
+                        <div v-if="row.applicantName">申请人 {{ row.applicantName }}</div>
                     </template>
                 </el-table-column>
                 <!-- @vue-generic {ApprovalTask} -->
@@ -193,7 +212,7 @@ const { isMobile } = useViewport()
                     </template>
                 </el-table-column>
                 <!-- @vue-generic {ApprovalTask} -->
-                <el-table-column prop="month" sortable="custom" label="服务日期" width="150">
+                <el-table-column prop="month" sortable="custom" label="服务日期" width="130">
                     <template #default="{ row }">
                         {{
                             row.instance?.businessSnapshot.serviceDate ||
@@ -202,15 +221,17 @@ const { isMobile } = useViewport()
                     </template>
                 </el-table-column>
                 <!-- @vue-generic {ApprovalTask} -->
-                <el-table-column label="申请内容" min-width="150">
+                <el-table-column label="申请内容" min-width="175">
                     <template #default="{ row }">
                         {{ businessStatus[String(row.instance?.businessSnapshot.operation)] }}
                         {{ row.instance?.businessSnapshot.beforeValue }} →
-                        {{ row.instance?.businessSnapshot.proposedValue }}
+                        <span class="quantity">
+                            {{ row.instance?.businessSnapshot.proposedValue }} {{ row.unit }}
+                        </span>
                     </template>
                 </el-table-column>
                 <!-- @vue-generic {ApprovalTask} -->
-                <el-table-column label="状态" width="100">
+                <el-table-column label="状态" width="85">
                     <template #default="{ row }">{{ businessStatus[row.status] }}</template>
                 </el-table-column>
                 <!-- @vue-generic {ApprovalTask} -->
@@ -246,14 +267,16 @@ const { isMobile } = useViewport()
                 @current-change="load"
             />
         </template>
-        <el-dialog v-model="dialog" title="服务档案审批详情" width="700px">
+        <el-dialog v-model="dialog" title="服务档案审批详情" width="min(760px, calc(100vw - 24px))">
             <template v-if="detail">
                 <el-descriptions :column="isMobile ? 1 : 2" border>
                     <el-descriptions-item label="项目">
                         {{ detail.businessSnapshot.projectName }}
                     </el-descriptions-item>
                     <el-descriptions-item label="指标">
-                        {{ detail.businessSnapshot.indicatorName }}
+                        <strong>
+                            {{ detail.businessSnapshot.indicatorName }} {{ selected?.unit }}
+                        </strong>
                     </el-descriptions-item>
                     <el-descriptions-item label="团队">
                         {{ detail.businessSnapshot.teamName }}
@@ -269,7 +292,11 @@ const { isMobile } = useViewport()
                             detail.businessSnapshot.proposedValue
                         }}
                     </el-descriptions-item>
-                    <el-descriptions-item label="原因" :span="isMobile ? 1 : 2">
+                    <el-descriptions-item
+                        v-if="detail.businessSnapshot.reason"
+                        label="原因"
+                        :span="isMobile ? 1 : 2"
+                    >
                         {{ detail.businessSnapshot.reason }}
                     </el-descriptions-item>
                 </el-descriptions>
@@ -284,19 +311,6 @@ const { isMobile } = useViewport()
                         }}
                     </el-timeline-item>
                 </el-timeline>
-                <el-form
-                    v-if="selected?.status === 'PENDING' && selected.canDecide !== false"
-                    label-width="80px"
-                >
-                    <el-form-item label="审批意见">
-                        <el-input
-                            v-model="comment"
-                            type="textarea"
-                            maxlength="1000"
-                            placeholder="驳回须填写意见"
-                        />
-                    </el-form-item>
-                </el-form>
                 <OutcomeReview
                     v-if="detail.outcome"
                     ref="outcomeReview"
@@ -311,21 +325,49 @@ const { isMobile } = useViewport()
                     :closable="false"
                     :type="preview.difference ? 'warning' : 'success'"
                 />
+                <el-form
+                    v-if="selected?.status === 'PENDING' && selected.canDecide !== false"
+                    label-width="80px"
+                >
+                    <el-form-item label="审批意见">
+                        <el-input
+                            v-model="comment"
+                            type="textarea"
+                            maxlength="1000"
+                            placeholder="退回须填写意见"
+                        />
+                    </el-form-item>
+                </el-form>
             </template>
             <template #footer>
                 <el-button @click="dialog = false">关闭</el-button>
                 <template v-if="selected?.status === 'PENDING' && selected.canDecide !== false">
-                    <el-button v-if="detail?.outcome" :loading="busy" @click="previewOutcome">
+                    <el-button
+                        v-if="detail?.outcome"
+                        :type="preview ? 'default' : 'primary'"
+                        :loading="busy"
+                        @click="previewOutcome"
+                    >
                         预览核定量
                     </el-button>
-                    <el-button type="danger" :loading="busy" @click="decide(false)">驳回</el-button>
-                    <el-button type="primary" :loading="busy" @click="decide(true)">通过</el-button>
+                    <el-button type="danger" :loading="busy" @click="decide(false)">退回</el-button>
+                    <el-button
+                        type="primary"
+                        :disabled="!!detail?.outcome && !preview"
+                        :loading="busy"
+                        @click="decide(true)"
+                    >
+                        通过
+                    </el-button>
                 </template>
             </template>
         </el-dialog>
     </el-card>
 </template>
 <style scoped>
+.quantity {
+    white-space: nowrap;
+}
 .history {
     margin-top: 24px;
 }

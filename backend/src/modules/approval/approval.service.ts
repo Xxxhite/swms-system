@@ -34,13 +34,22 @@ export class ApprovalService {
                 ) &&
                 (!q.status || t.status === q.status),
             )
-            .map((t) => ({
-              ...t,
-              canDecide:
-                t.approverId === actor.user.id &&
-                !!data.instances.find((i) => i.id === t.instanceId && isHandledApproval(data, i)),
-              instance: data.instances.find((i) => i.id === t.instanceId),
-            })),
+            .map((t) => {
+              const instance = data.instances.find((i) => i.id === t.instanceId)!
+              const ref = instance.businessSnapshot as Record<string, unknown>
+              const source = data.outcomes.snapshots.find(
+                (s) => s.id === ref.outcomeSnapshotId && s.outcomeId === ref.outcomeId,
+              )?.data
+              const rule = source?.rules.find((r) => r.indicatorId === ref.indicatorId)
+              return {
+                ...t,
+                instance,
+                taskTitle: source?.title,
+                applicantName: data.identity.users.find((u) => u.id === instance.applicantId)?.name,
+                unit: rule?.unit ?? data.indicators.find((i) => i.id === ref.indicatorId)?.unit,
+                canDecide: t.approverId === actor.user.id && isHandledApproval(data, instance),
+              }
+            }),
           q,
           {
             id: (r) => r.id,

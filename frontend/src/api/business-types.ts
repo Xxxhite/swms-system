@@ -154,6 +154,9 @@ export interface ApprovalInstance {
     }>
 }
 export interface ApprovalTask {
+    taskTitle?: string
+    applicantName?: string
+    unit?: string
     createdAt: string
     id: number
     instanceId: number
@@ -234,13 +237,13 @@ export const businessStatus: Record<string, string> = {
     PENDING: '待审批',
     IN_REVIEW: '审批中',
     APPROVED: '已通过',
-    REJECTED: '已驳回',
+    REJECTED: '已退回',
     CANCELLED: '已撤回',
     CORRECT: '更正',
     DELETE: '撤销',
     RESTORE: '恢复',
     SUBMIT: '提交',
     APPROVE: '通过',
-    REJECT: '驳回',
+    REJECT: '退回',
     WITHDRAW: '撤回',
 }

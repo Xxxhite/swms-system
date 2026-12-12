@@ -8,7 +8,7 @@ describe('菜单权限', () => {
         const menu = filterMenuTree(menuTree, [PERM.MONTHLY_VIEW, PERM.KNOWLEDGE])
         expect(menu.map((item) => item.path)).toEqual(['/service', '/knowledge'])
         expect(menu[0]?.children?.map((item) => item.path)).toEqual(['/service/records'])
-        expect(menu[0]?.children?.[0]?.title).toBe('服务档案填报')
+        expect(menu[0]?.children?.[0]?.title).toBe('服务档案')
         const paths = menuToRoutes(menu).map((route) => route.path)
         expect(paths).not.toContain('/service/archive/case')
         expect(paths).not.toContain('/service/archive/group')

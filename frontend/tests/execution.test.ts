@@ -3,8 +3,8 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { captureLocation } from '../src/utils/geolocation'
 import { createParticipationClient } from '../src/api/participation-client'
 import {
-    fieldRoutes,
-    FIELD_LAYOUT_NAME,
+    executionRoutes,
+    LAYOUT_NAME,
     filterMenuTree,
     menuTree,
     menuToRoutes,
@@ -71,21 +71,29 @@ describe('执行登记与原公开确认', () => {
         expect(authorization).toBeUndefined()
         expect(message).toBe('参与卡已过期')
     })
-    test('手机布局随权限装配与清理，桌面不重复注册，公开页独立', () => {
-        expect(fieldRoutes([])).toEqual([])
+    test('执行任务使用统一布局，旧地址和核验入口按权限装配并清理', () => {
+        expect(executionRoutes([])).toEqual([])
         const permissions = [PERM.EXECUTION_VIEW, PERM.EXCEPTION_VIEW]
         const menus = filterMenuTree(menuTree, permissions)
-        expect(menus[0]?.children?.[0]?.path).toBe('/field/tasks')
-        expect(menus[0]?.children?.[0]?.title).toBe('执行登记')
-        expect(menuToRoutes(menus).some((r) => r.path === '/field/tasks')).toBe(false)
+        expect(menus[0]?.children?.map((item) => item.title)).toEqual(['服务任务'])
         const router = createRouter({
             history: createMemoryHistory(),
-            routes: [...publicRoutes, ...fieldRoutes(permissions)],
+            routes: [
+                ...publicRoutes,
+                {
+                    path: '/',
+                    name: LAYOUT_NAME,
+                    children: [...menuToRoutes(menus), ...executionRoutes(permissions)],
+                },
+            ],
         })
-        expect(router.resolve('/field/tasks/12').name).toBe('FieldTaskDetail')
+        expect(router.resolve('/activity/12').name).toBe('TaskDetail')
+        expect(router.resolve('/field/tasks/12').matched.some((record) => record.redirect)).toBe(
+            true,
+        )
         expect(router.resolve('/field/exceptions').name).toBe('FieldExceptions')
-        router.removeRoute(FIELD_LAYOUT_NAME)
-        expect(router.hasRoute('FieldTaskDetail')).toBe(false)
+        router.removeRoute(LAYOUT_NAME)
+        expect(router.hasRoute('TaskDetail')).toBe(false)
         expect(router.hasRoute('FieldExceptions')).toBe(false)
         expect(router.resolve('/participation').meta.public).toBe(true)
     })

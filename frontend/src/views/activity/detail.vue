@@ -21,8 +21,9 @@ const route = useRoute(),
     loading = ref(false),
     dialog = ref(false),
     copy = ref(false)
+const canBrowse = store.hasPermission(PERM.ACTIVITY)
 async function load() {
-    if (useMock) return
+    if (useMock || !canBrowse) return
     loading.value = true
     try {
         task.value = await taskApi.detail(Number(route.params.id))
@@ -92,7 +93,9 @@ const { isMobile } = useViewport()
 <template>
     <section v-loading="loading">
         <div class="task-detail__header">
-            <el-button @click="router.push('/activity')">返回服务任务</el-button>
+            <el-button @click="router.push({ path: '/activity', query: route.query })">
+                返回服务任务
+            </el-button>
             <div v-if="task">
                 <el-button v-if="store.hasPermission(PERM.TASK_CREATE)" @click="edit(true)">
                     复制任务
@@ -103,7 +106,13 @@ const { isMobile } = useViewport()
                 </el-button>
             </div>
         </div>
-        <template v-if="task">
+        <ExecutionPanel
+            v-if="!canBrowse"
+            :key="route.path"
+            :task-id="Number(route.params.id)"
+            :mobile="isMobile"
+        />
+        <template v-else-if="task">
             <h2>{{ task.title }}</h2>
             <el-alert
                 v-if="task.needsRearrangement"
@@ -123,7 +132,7 @@ const { isMobile } = useViewport()
                 <el-descriptions-item label="服务形式">
                     {{ taskForms[task.form] }}
                 </el-descriptions-item>
-                <el-descriptions-item label="状态">
+                <el-descriptions-item label="任务进度">
                     {{ taskStatusLabel(task) }}
                 </el-descriptions-item>
                 <el-descriptions-item label="开始时间">
@@ -152,17 +161,6 @@ const { isMobile } = useViewport()
                     任务 #{{ task.sourceTaskId }}
                 </el-descriptions-item>
             </el-descriptions>
-            <el-button
-                v-if="store.hasPermission(PERM.EXECUTION_VIEW)"
-                @click="router.push(`/field/tasks/${task.id}`)"
-            >
-                打开执行登记
-            </el-button>
-            <ExecutionPanel
-                v-if="store.hasPermission(PERM.EXECUTION_VIEW)"
-                :task-id="task.id"
-                @changed="load"
-            />
             <h3>指标计划</h3>
             <ResponsiveTable :data="task.indicators">
                 <el-table-column prop="indicatorName" label="指标" />
@@ -181,6 +179,13 @@ const { isMobile } = useViewport()
                     </template>
                 </el-table-column>
             </ResponsiveTable>
+            <ExecutionPanel
+                v-if="store.hasPermission(PERM.EXECUTION_VIEW)"
+                :key="task.id"
+                :task-id="task.id"
+                :mobile="isMobile"
+                @changed="load"
+            />
             <h3>协作资源</h3>
             <ResponsiveTable :data="task.resources">
                 <el-table-column label="单位">

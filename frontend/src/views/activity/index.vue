@@ -17,15 +17,43 @@ import {
     type Task,
 } from '@/api/task-types'
 import { formatDateTime } from '@/utils/dateTime'
+import AssignedTasks from '@/views/field/index.vue'
 import TaskDialog from './components/TaskDialog.vue'
 const { isMobile } = useViewport()
 const store = useUserStore(),
     route = useRoute(),
     router = useRouter()
+const canBrowse = store.hasPermission(PERM.ACTIVITY)
+const canRegister = [
+    PERM.EXECUTION_VIEW,
+    PERM.EXECUTION_MANAGE,
+    PERM.MONTHLY_CREATE,
+    PERM.MONTHLY_UPDATE,
+].every((permission) => store.hasPermission(permission))
+const defaultView =
+    store.profile?.teamId &&
+    store.profile.positionCode !== 'position-4' &&
+    !store.profile.isDevSuperadmin
+        ? 'mine'
+        : 'all'
+const view = computed({
+    get() {
+        const requested = route.query.view
+        if (requested === 'all' || requested === 'mine' || requested === 'calendar')
+            return requested
+        if (requested === 'pending' && canRegister) return requested
+        return defaultView
+    },
+    set(value: string) {
+        void router.replace({ query: { ...route.query, view: value } })
+    },
+})
+function openTask(id: number) {
+    void router.push({ path: `/activity/${id}`, query: route.query })
+}
 const rows = ref<Task[]>([]),
     total = ref(0),
     loading = ref(false),
-    view = ref('list'),
     month = ref(new Date()),
     candidates = ref(emptyCandidates()),
     dialog = ref(false)
@@ -40,12 +68,6 @@ const query = reactive({
     status: '',
     from: '',
     to: '',
-    mine:
-        store.profile?.teamId &&
-        store.profile?.positionCode !== 'position-4' &&
-        !store.profile?.isDevSuperadmin
-            ? 'true'
-            : '',
 })
 let generation = 0
 function calendarRange() {
@@ -58,12 +80,14 @@ function calendarRange() {
 }
 async function load() {
     const seq = ++generation
-    if (useMock) return
+    if (useMock || !canBrowse) return
     loading.value = true
     try {
         const q = Object.fromEntries(
             Object.entries({
                 ...query,
+                mine: view.value === 'mine' ? 'true' : undefined,
+                pendingRegistration: view.value === 'pending' ? 'true' : undefined,
                 ...(view.value === 'calendar' ? calendarRange() : {}),
             }).filter(([, v]) => v !== '' && v !== undefined),
         )
@@ -93,7 +117,6 @@ function reset() {
         status: '',
         from: '',
         to: '',
-        mine: '',
     })
     month.value = new Date()
     search()
@@ -109,7 +132,14 @@ const teams = computed(() =>
     candidates.value.teams.filter((t) => !query.projectId || t.projectId === query.projectId),
 )
 const leaders = computed(() => candidates.value.leaders)
-watch([view, month], search)
+watch(view, () => {
+    rows.value = []
+    total.value = 0
+    query.leaderId = undefined
+    query.status = ''
+    search()
+})
+watch(month, search)
 watch(
     () => route.query.projectId,
     (value) => {
@@ -119,7 +149,7 @@ watch(
 )
 onMounted(async () => {
     void load()
-    if (!useMock)
+    if (!useMock && canBrowse)
         try {
             candidates.value = await taskApi.candidates()
         } catch {
@@ -131,173 +161,205 @@ onMounted(async () => {
     <section class="task-page">
         <div class="task-page__header">
             <h2>服务任务</h2>
-            <el-button
-                v-if="store.hasPermission(PERM.TASK_CREATE)"
-                type="primary"
-                :disabled="useMock"
-                @click="dialog = true"
-            >
-                新增服务任务
-            </el-button>
-        </div>
-        <el-alert
-            v-if="useMock"
-            title="演示模式展示任务入口；服务任务使用真实接口维护。"
-            type="info"
-            :closable="false"
-        />
-        <FilterPanel :inline="true" class="filter-form" @submit.prevent="search">
-            <el-form-item label="任务标题">
-                <el-input v-model="query.keyword" clearable />
-            </el-form-item>
-            <el-form-item label="合同包">
-                <el-select v-model="query.projectId" clearable @change="query.teamId = undefined">
-                    <el-option
-                        v-for="p in candidates.projects"
-                        :key="p.id"
-                        :label="p.name"
-                        :value="p.id"
-                    />
-                </el-select>
-            </el-form-item>
-            <el-form-item label="团队">
-                <el-select v-model="query.teamId" clearable>
-                    <el-option
-                        v-for="t in teams"
-                        :key="`${t.projectId}-${t.teamId}`"
-                        :label="t.name"
-                        :value="t.teamId"
-                    />
-                </el-select>
-            </el-form-item>
-            <el-form-item label="负责人">
-                <el-select v-model="query.leaderId" clearable>
-                    <el-option v-for="u in leaders" :key="u.id" :label="u.name" :value="u.id" />
-                </el-select>
-            </el-form-item>
-            <el-form-item label="服务形式">
-                <el-select v-model="query.form" clearable>
-                    <el-option
-                        v-for="(label, key) in taskForms"
-                        :key="key"
-                        :label="label"
-                        :value="key"
-                    />
-                </el-select>
-            </el-form-item>
-            <el-form-item label="安排状态">
-                <el-select v-model="query.status" clearable>
-                    <el-option label="待开展" value="SCHEDULED" />
-                    <el-option label="已取消" value="CANCELED" />
-                </el-select>
-            </el-form-item>
-            <template v-if="view === 'list'">
-                <el-form-item label="开始日期">
-                    <el-date-picker v-model="query.from" value-format="YYYY-MM-DD" />
-                </el-form-item>
-                <el-form-item label="结束日期">
-                    <el-date-picker v-model="query.to" value-format="YYYY-MM-DD" />
-                </el-form-item>
-            </template>
-            <el-form-item>
-                <el-checkbox
-                    :model-value="query.mine === 'true'"
-                    @update:model-value="query.mine = $event ? 'true' : ''"
+            <div>
+                <el-button
+                    v-if="
+                        store.hasPermission(PERM.EXECUTION_VIEW) &&
+                        store.hasPermission(PERM.EXCEPTION_VIEW)
+                    "
+                    @click="router.push('/activity/exceptions')"
                 >
-                    本人参与
-                </el-checkbox>
-            </el-form-item>
-            <el-form-item>
-                <el-button type="primary" native-type="submit">查询</el-button>
-                <el-button @click="reset">重置</el-button>
-            </el-form-item>
-        </FilterPanel>
-        <el-radio-group v-model="view">
-            <el-radio-button value="list">列表</el-radio-button>
-            <el-radio-button value="calendar">月历</el-radio-button>
-        </el-radio-group>
-        <div v-loading="loading">
-            <ResponsiveTable v-if="view === 'list'" :data="rows" stripe>
-                <el-table-column label="任务标题" min-width="210">
-                    <template #default="{ row }">
-                        <el-link type="primary" @click="router.push(`/activity/${row.id}`)">
-                            {{ row.title }}
-                        </el-link>
-                        <div>
-                            <el-tag v-if="row.needsRearrangement" type="danger">需重新安排</el-tag>
-                            <el-tag v-else-if="row.overdue" type="warning">已逾期</el-tag>
-                        </div>
-                    </template>
-                </el-table-column>
-                <el-table-column prop="projectName" label="合同包" min-width="170" />
-                <el-table-column prop="teamName" label="团队" min-width="130" />
-                <el-table-column label="形式" width="100">
-                    <template #default="{ row }">{{ taskForms[row.form] }}</template>
-                </el-table-column>
-                <el-table-column prop="leaderName" label="负责人" width="110" />
-                <el-table-column label="开始时间" width="170">
-                    <template #default="{ row }">{{ formatDateTime(row.startAt) }}</template>
-                </el-table-column>
-                <el-table-column label="结束时间" width="170">
-                    <template #default="{ row }">{{ formatDateTime(row.endAt) }}</template>
-                </el-table-column>
-                <el-table-column label="状态" width="100">
-                    <template #default="{ row }">{{ taskStatusLabel(row as Task) }}</template>
-                </el-table-column>
-            </ResponsiveTable>
-            <template v-else>
-                <div v-if="isMobile" class="task-page__mobile-calendar">
-                    <label>
-                        任务日期
-                        <el-date-picker v-model="month" :clearable="false" aria-label="任务日期" />
-                    </label>
-                    <p>{{ businessDay(month) }} · {{ daily(businessDay(month)).length }}项任务</p>
-                    <el-card v-for="t in daily(businessDay(month))" :key="t.id" shadow="never">
-                        <h3>
-                            <el-link type="primary" @click="router.push(`/activity/${t.id}`)">
-                                {{ t.title }}
-                            </el-link>
-                        </h3>
-                        <p>{{ formatDateTime(t.startAt) }} 至 {{ formatDateTime(t.endAt) }}</p>
-                        <p>{{ t.projectName }} · {{ t.location }}</p>
-                        <el-tag>{{ taskStatusLabel(t) }}</el-tag>
-                    </el-card>
-                    <el-empty v-if="!daily(businessDay(month)).length" description="当天暂无任务" />
-                </div>
-                <el-calendar v-else v-model="month">
-                    <template #date-cell="{ data }">
-                        <div v-if="data.type === 'current-month'" class="task-page__day">
-                            <span>{{ data.day.slice(-2) }}</span>
-                            <button
-                                v-for="t in daily(data.day)"
-                                :key="t.id"
-                                class="task-page__calendar-task"
-                                :class="{ 'is-canceled': t.status === 'CANCELED' }"
-                                @click.stop="router.push(`/activity/${t.id}`)"
-                            >
-                                {{ t.title }} · {{ taskStatusLabel(t) }}
-                            </button>
-                        </div>
-                        <span v-else>{{ data.day.slice(-2) }}</span>
-                    </template>
-                </el-calendar>
-            </template>
-            <ResponsivePagination
-                v-if="view === 'list'"
-                v-model:current-page="query.page"
-                v-model:page-size="query.pageSize"
-                :total="total"
-                :page-sizes="[10, 20, 50, 100]"
-                layout="total, sizes, prev, pager, next"
-                @size-change="search"
-                @current-change="load"
-            />
+                    异常与核验
+                </el-button>
+                <el-button
+                    v-if="canBrowse && store.hasPermission(PERM.TASK_CREATE)"
+                    type="primary"
+                    :disabled="useMock"
+                    @click="dialog = true"
+                >
+                    新增服务任务
+                </el-button>
+            </div>
         </div>
-        <TaskDialog v-model="dialog" :project-id="query.projectId" @saved="load" />
+        <AssignedTasks v-if="!canBrowse" />
+        <template v-else>
+            <el-radio-group v-model="view" class="task-page__views" aria-label="任务视图">
+                <el-radio-button value="all">全部任务</el-radio-button>
+                <el-radio-button value="mine">我的任务</el-radio-button>
+                <el-radio-button v-if="canRegister" value="pending">待我登记</el-radio-button>
+                <el-radio-button value="calendar">任务日历</el-radio-button>
+            </el-radio-group>
+            <el-alert
+                v-if="useMock"
+                title="演示模式仅展示任务入口，任务数据需连接业务系统。"
+                type="info"
+                :closable="false"
+            />
+            <FilterPanel :inline="true" class="filter-form" @submit.prevent="search">
+                <el-form-item label="任务标题">
+                    <el-input v-model="query.keyword" clearable />
+                </el-form-item>
+                <el-form-item label="合同包">
+                    <el-select
+                        v-model="query.projectId"
+                        clearable
+                        @change="query.teamId = undefined"
+                    >
+                        <el-option
+                            v-for="p in candidates.projects"
+                            :key="p.id"
+                            :label="p.name"
+                            :value="p.id"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="团队">
+                    <el-select v-model="query.teamId" clearable>
+                        <el-option
+                            v-for="t in teams"
+                            :key="`${t.projectId}-${t.teamId}`"
+                            :label="t.name"
+                            :value="t.teamId"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item v-if="view !== 'pending'" label="负责人">
+                    <el-select v-model="query.leaderId" clearable>
+                        <el-option v-for="u in leaders" :key="u.id" :label="u.name" :value="u.id" />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="服务形式">
+                    <el-select v-model="query.form" clearable>
+                        <el-option
+                            v-for="(label, key) in taskForms"
+                            :key="key"
+                            :label="label"
+                            :value="key"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item v-if="view !== 'pending'" label="安排状态">
+                    <el-select v-model="query.status" clearable>
+                        <el-option label="待开展" value="SCHEDULED" />
+                        <el-option label="已取消" value="CANCELED" />
+                    </el-select>
+                </el-form-item>
+                <template v-if="view !== 'calendar'">
+                    <el-form-item label="开始日期">
+                        <el-date-picker v-model="query.from" value-format="YYYY-MM-DD" />
+                    </el-form-item>
+                    <el-form-item label="结束日期">
+                        <el-date-picker v-model="query.to" value-format="YYYY-MM-DD" />
+                    </el-form-item>
+                </template>
+                <el-form-item>
+                    <el-button type="primary" native-type="submit">查询</el-button>
+                    <el-button @click="reset">重置</el-button>
+                </el-form-item>
+            </FilterPanel>
+            <div v-loading="loading">
+                <ResponsiveTable v-if="view !== 'calendar'" :data="rows" stripe>
+                    <el-table-column label="任务标题" min-width="210">
+                        <template #default="{ row }">
+                            <el-link type="primary" @click="openTask(row.id)">
+                                {{ row.title }}
+                            </el-link>
+                            <div>
+                                <el-tag v-if="row.needsRearrangement" type="danger">
+                                    需重新安排
+                                </el-tag>
+                                <el-tag v-else-if="row.overdue" type="warning">已逾期</el-tag>
+                            </div>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="projectName" label="合同包" min-width="170" />
+                    <el-table-column prop="teamName" label="团队" min-width="130" />
+                    <el-table-column label="形式" width="100">
+                        <template #default="{ row }">{{ taskForms[row.form] }}</template>
+                    </el-table-column>
+                    <el-table-column prop="leaderName" label="负责人" width="110" />
+                    <el-table-column label="开始时间" width="170">
+                        <template #default="{ row }">{{ formatDateTime(row.startAt) }}</template>
+                    </el-table-column>
+                    <el-table-column label="结束时间" width="170">
+                        <template #default="{ row }">{{ formatDateTime(row.endAt) }}</template>
+                    </el-table-column>
+                    <el-table-column label="状态" width="100">
+                        <template #default="{ row }">{{ taskStatusLabel(row as Task) }}</template>
+                    </el-table-column>
+                </ResponsiveTable>
+                <template v-else>
+                    <div v-if="isMobile" class="task-page__mobile-calendar">
+                        <label>
+                            任务日期
+                            <el-date-picker
+                                v-model="month"
+                                :clearable="false"
+                                aria-label="任务日期"
+                            />
+                        </label>
+                        <p>
+                            {{ businessDay(month) }} · {{ daily(businessDay(month)).length }}项任务
+                        </p>
+                        <el-card v-for="t in daily(businessDay(month))" :key="t.id" shadow="never">
+                            <h3>
+                                <el-link type="primary" @click="openTask(t.id)">
+                                    {{ t.title }}
+                                </el-link>
+                            </h3>
+                            <p>{{ formatDateTime(t.startAt) }} 至 {{ formatDateTime(t.endAt) }}</p>
+                            <p>{{ t.projectName }} · {{ t.location }}</p>
+                            <el-tag>{{ taskStatusLabel(t) }}</el-tag>
+                        </el-card>
+                        <el-empty
+                            v-if="!daily(businessDay(month)).length"
+                            description="当天暂无任务"
+                        />
+                    </div>
+                    <el-calendar v-else v-model="month">
+                        <template #date-cell="{ data }">
+                            <div v-if="data.type === 'current-month'" class="task-page__day">
+                                <span>{{ data.day.slice(-2) }}</span>
+                                <button
+                                    v-for="t in daily(data.day)"
+                                    :key="t.id"
+                                    class="task-page__calendar-task"
+                                    :class="{ 'is-canceled': t.status === 'CANCELED' }"
+                                    @click.stop="openTask(t.id)"
+                                >
+                                    {{ t.title }} · {{ taskStatusLabel(t) }}
+                                </button>
+                            </div>
+                            <span v-else>{{ data.day.slice(-2) }}</span>
+                        </template>
+                    </el-calendar>
+                </template>
+                <ResponsivePagination
+                    v-if="view !== 'calendar'"
+                    v-model:current-page="query.page"
+                    v-model:page-size="query.pageSize"
+                    :total="total"
+                    :page-sizes="[10, 20, 50, 100]"
+                    layout="total, sizes, prev, pager, next"
+                    @size-change="search"
+                    @current-change="load"
+                />
+            </div>
+            <TaskDialog v-model="dialog" :project-id="query.projectId" @saved="load" />
+        </template>
     </section>
 </template>
 <style scoped>
-.task-page__header {
+.task-page__views {
+    margin: 12px 0;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+}
+.task-page__header,
+.task-page__header > div {
+    flex-wrap: wrap;
+    gap: 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;

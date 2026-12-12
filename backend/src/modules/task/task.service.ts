@@ -1,5 +1,5 @@
 import { regionAddress } from "@/modules/region/region.shared"
-import { outcomeTaskState } from "@/modules/outcome/outcome.status"
+import { outcomeTaskState, pendingRegistrationStates } from "@/modules/outcome/outcome.status"
 import {
   projectRepository,
   type ProjectRepository,
@@ -413,12 +413,13 @@ function taskDto(data: BusinessState, actor: Actor, t: Task) {
       return false
     }
   }
+  const progress = outcomeTaskState(data, t.id)
   return {
     ...t,
     requestKey: undefined,
     batchFingerprint: undefined,
-    ...outcomeTaskState(data, t.id),
-    overdue: outcomeTaskState(data, t.id).state === "SCHEDULED" && t.endAt < new Date(),
+    ...progress,
+    overdue: progress.state === "SCHEDULED" && t.endAt < new Date(),
     needsRearrangement,
     staffIds: staffRows.map((s) => s.userId),
     staff: staffRows.map((s) => ({
@@ -469,11 +470,17 @@ export class TaskService {
             (!query.status || t.status === query.status) &&
             (!query.from || businessDate(new Date(t.endAt.getTime() - 1)) >= query.from) &&
             (!query.to || businessDate(t.startAt) <= query.to) &&
-            (query.mine !== "true" ||
+            (!query.pendingRegistration || t.leaderId === current.user.id) &&
+            ((!query.pendingRegistration && query.mine !== "true") ||
               data.scheduling.staff.some((s) => s.taskId === t.id && s.userId === current.user.id)),
         )
         .sort((a, b) => b.startAt.getTime() - a.startAt.getTime() || b.id - a.id)
         .map((t) => taskDto(data, current, t))
+        .filter(
+          (task) =>
+            !query.pendingRegistration ||
+            pendingRegistrationStates.has(task.registrationState ?? ""),
+        )
       return calendar ? { list: rows, total: rows.length } : pageResult(rows, query)
     })
   }

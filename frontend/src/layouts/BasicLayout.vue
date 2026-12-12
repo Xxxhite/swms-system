@@ -25,7 +25,7 @@ watch(isNarrow, () => {
 })
 
 const activeMenu = computed(() =>
-    route.name === 'TaskDetail'
+    route.name === 'TaskDetail' || route.name === 'FieldExceptions'
         ? '/activity'
         : route.name === 'PlanDetail'
           ? '/service/plans'
@@ -104,7 +104,8 @@ async function handleCommand(command: string): Promise<void> {
                         v-for="(item, index) in breadcrumb"
                         :key="index"
                         :to="
-                            route.name === 'TaskDetail' && item === '服务任务'
+                            (route.name === 'TaskDetail' || route.name === 'FieldExceptions') &&
+                            item === '服务任务'
                                 ? '/activity'
                                 : route.name === 'PlanDetail' && item === '阶段计划'
                                   ? '/service/plans'

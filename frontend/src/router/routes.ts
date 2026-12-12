@@ -8,7 +8,7 @@ export interface MenuNode {
     title: string
     /** 功能权限码；不填表示任何登录用户都能看到 */
     permission?: string
-    layout?: 'field'
+    alternatePermission?: string
     children?: MenuNode[]
 }
 
@@ -21,30 +21,29 @@ export const menuTree: MenuNode[] = [
         path: '/service',
         title: '服务管理',
         children: [
-            { path: '/service/monitor', title: '指标监测', permission: PERM.SERVICE_MONITOR },
             {
                 path: '/service/contract-package-projects',
                 title: '合同包项目管理',
                 permission: PERM.PROJECT_RECORD_VIEW,
             },
-            {
-                path: '/field/tasks',
-                title: '执行登记',
-                permission: PERM.EXECUTION_VIEW,
-                layout: 'field',
-            },
             { path: '/service/plans', title: '阶段计划', permission: PERM.PLAN_VIEW },
+            {
+                path: '/activity',
+                title: '服务任务',
+                permission: PERM.ACTIVITY,
+                alternatePermission: PERM.EXECUTION_VIEW,
+            },
+            { path: '/service/records', title: '服务档案', permission: PERM.MONTHLY_VIEW },
+            { path: '/service/approvals', title: '档案审批', permission: PERM.MONTHLY_APPROVE },
+            { path: '/service/monitor', title: '指标监测', permission: PERM.SERVICE_MONITOR },
             {
                 path: '/service/management-followups',
                 title: '管理跟进',
                 permission: PERM.MANAGEMENT_VIEW,
             },
-            { path: '/service/records', title: '服务档案填报', permission: PERM.MONTHLY_VIEW },
-            { path: '/service/approvals', title: '服务档案审批', permission: PERM.MONTHLY_APPROVE },
         ],
     },
     { path: '/project', title: '总部项目管理', permission: PERM.PROJECT },
-    { path: '/activity', title: '服务任务', permission: PERM.ACTIVITY },
     { path: '/resource', title: '资源管理', permission: PERM.RESOURCE },
     { path: '/analysis', title: '数据分析', permission: PERM.ANALYSIS },
     { path: '/knowledge', title: '知识管理', permission: PERM.KNOWLEDGE },
@@ -70,7 +69,12 @@ export const menuTree: MenuNode[] = [
 export function filterMenuTree(nodes: MenuNode[], permissions: string[]): MenuNode[] {
     const result: MenuNode[] = []
     for (const node of nodes) {
-        if (node.permission && !permissions.includes(node.permission)) continue
+        if (
+            node.permission &&
+            !permissions.includes(node.permission) &&
+            !(node.alternatePermission && permissions.includes(node.alternatePermission))
+        )
+            continue
 
         if (node.children?.length) {
             const children = filterMenuTree(node.children, permissions)
@@ -121,15 +125,12 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
         '/system/roles': () => import('@/views/system/roles/index.vue'),
         '/system/logs': () => import('@/views/system/audit/index.vue'),
     }
-    const routes: RouteRecordRaw[] = flattenMenu(nodes)
-        .filter(({ node }) => node.layout !== 'field')
-        .map(({ node, parents }) => ({
-            path: node.path,
-            name: `menu:${node.path}`,
-            component:
-                pages[node.path] ?? (() => import('@/views/placeholder/ModulePlaceholder.vue')),
-            meta: { title: node.title, parents },
-        }))
+    const routes: RouteRecordRaw[] = flattenMenu(nodes).map(({ node, parents }) => ({
+        path: node.path,
+        name: `menu:${node.path}`,
+        component: pages[node.path] ?? (() => import('@/views/placeholder/ModulePlaceholder.vue')),
+        meta: { title: node.title, parents },
+    }))
     if (routes.some((route) => route.path === '/service/contract-package-projects'))
         routes.push({
             path: '/service/contract-package-projects/:id',
@@ -149,7 +150,7 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
             path: '/activity/:id',
             name: 'TaskDetail',
             component: () => import('@/views/activity/detail.vue'),
-            meta: { title: '任务详情', parents: ['服务任务'] },
+            meta: { title: '任务详情', parents: ['服务管理', '服务任务'] },
         })
     if (routes.some((r) => r.path === '/service/plans'))
         routes.push({
@@ -212,37 +213,25 @@ export const publicRoutes: RouteRecordRaw[] = [
 ]
 
 export const LAYOUT_NAME = 'Layout'
-export const FIELD_LAYOUT_NAME = 'FieldLayout'
-export function fieldRoutes(permissions: string[]): RouteRecordRaw[] {
+
+/** 旧现场地址沿用原权限，统一进入服务任务。 */
+export function executionRoutes(permissions: string[]): RouteRecordRaw[] {
     if (!permissions.includes(PERM.EXECUTION_VIEW)) return []
-    const children: RouteRecordRaw[] = [
+    const routes: RouteRecordRaw[] = [
+        { path: '/field', redirect: '/field/tasks' },
+        { path: '/field/tasks', redirect: { path: '/activity', query: { view: 'mine' } } },
         {
-            path: 'tasks',
-            name: 'FieldTasks',
-            component: () => import('@/views/field/index.vue'),
-            meta: { title: '我的执行任务' },
-        },
-        {
-            path: 'tasks/:id',
-            name: 'FieldTaskDetail',
-            component: () => import('@/views/field/detail.vue'),
-            meta: { title: '执行任务' },
+            path: '/field/tasks/:id',
+            redirect: (to) => ({ path: `/activity/${to.params.id}`, query: { view: 'mine' } }),
         },
     ]
     if (permissions.includes(PERM.EXCEPTION_VIEW))
-        children.push({
-            path: 'exceptions',
+        routes.push({
+            path: '/activity/exceptions',
+            alias: '/field/exceptions',
             name: 'FieldExceptions',
             component: () => import('@/views/field/exceptions.vue'),
-            meta: { title: '异常与核验' },
+            meta: { title: '异常与核验', parents: ['服务管理', '服务任务'] },
         })
-    return [
-        {
-            path: '/field',
-            name: FIELD_LAYOUT_NAME,
-            component: () => import('@/layouts/FieldLayout.vue'),
-            redirect: '/field/tasks',
-            children,
-        },
-    ]
+    return routes
 }

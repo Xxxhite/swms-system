@@ -64,6 +64,7 @@ export const taskQuery = t.Object({
   status: t.Optional(t.String({ maxLength: 20 })),
   from: t.Optional(t.String({ maxLength: 10 })),
   to: t.Optional(t.String({ maxLength: 10 })),
+  pendingRegistration: t.Optional(t.Literal("true")),
   mine: t.Optional(t.String({ maxLength: 5 })),
 })
 export type TaskInput = Static<typeof taskBody>

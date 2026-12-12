@@ -37,7 +37,10 @@ onMounted(load)
     <section v-loading="loading">
         <div class="field-exceptions__header">
             <h2>异常与核验来源</h2>
-            <el-button @click="load">刷新</el-button>
+            <div>
+                <el-button @click="$router.push('/activity')">返回服务任务</el-button>
+                <el-button @click="load">刷新</el-button>
+            </div>
         </div>
         <p>查看本人、所负责任务及实际主管关系授权的来源。最终核验随档案审批处理。</p>
         <el-card v-for="e in rows" :key="e.id" shadow="never" class="field-exceptions__card">

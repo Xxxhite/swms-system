@@ -270,13 +270,13 @@ onMounted(async () => {
     <el-card>
         <template #header>
             <div class="page-header">
-                <span>服务档案填报</span>
+                <span>服务档案</span>
                 <el-button
                     v-if="!useMock && store.hasPermission('service:monthly:create')"
                     type="primary"
                     @click="edit()"
                 >
-                    新增服务档案
+                    手工填报服务档案
                 </el-button>
             </div>
         </template>
@@ -288,7 +288,7 @@ onMounted(async () => {
         />
         <template v-else>
             <el-alert
-                title="每次完成服务后填写本次完成量；首次及更正均由直接主管审批，通过后计入累计。"
+                title="已有服务任务时，从任务登记并提交。未关联任务的服务可在此手工填报。档案经直接主管批准后计入统计。"
                 type="info"
                 :closable="false"
                 class="notice"
@@ -401,7 +401,7 @@ onMounted(async () => {
                             type="primary"
                             @click="router.push(`/activity/${row.outcome.taskId}`)"
                         >
-                            来源整理
+                            查看任务来源
                         </el-button>
                         <template
                             v-if="

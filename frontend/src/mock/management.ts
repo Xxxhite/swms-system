@@ -46,7 +46,8 @@ export async function mockDashboard(): Promise<DashboardOverview> {
     const user = actor(),
         has = (p: string) => user.permissions.includes(p)
     const groups = [
-        ['tasks', '我的执行任务', 'activity:view'],
+        ['tasks', '我负责的登记与提交', 'service:execution:manage'],
+        ['task-progress', '我参与的任务进度', 'activity:view'],
         ['approvals', '我的待审批', 'service:monthly:approve'],
         ['resources', '我的资源跟进', 'resource:view'],
         ['management', '我的管理问题', 'management:followup:view'],

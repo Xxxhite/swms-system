@@ -1,3 +1,4 @@
+import { pendingRegistrationStates } from "@/modules/outcome/outcome.status"
 import { canReadResource } from "@/modules/resource/resource.service"
 import { sourceReadable } from "@/modules/management/management.authorization"
 import type { Actor } from "@/utils/authorization"
@@ -30,6 +31,9 @@ export class DashboardService {
         has = (p: string) => current.profile.permissions.includes(p),
         groups: DutyGroup[] = [],
         now = new Date()
+      const visibleTasks = has("activity:view")
+        ? calculateReport(data, current, "tasks", {}, now, "dashboard").rows
+        : []
       const add = (key: string, title: string, work: () => DutyItem[]) => {
         try {
           const all = work()
@@ -38,28 +42,40 @@ export class DashboardService {
           groups.push({ key, title, total: 0, list: [], error: "暂时无法读取，请重试" })
         }
       }
-      if (has("activity:view"))
-        add("tasks", "我的执行任务", () =>
-          calculateReport(data, current, "tasks", {}, now, "dashboard")
-            .rows.filter((r) => {
-              const id = Number(r.key.slice(5)),
-                task = data.scheduling.tasks.find((t) => t.id === id)
+      if (has("activity:view")) {
+        const taskIds = new Set(
+          data.scheduling.staff.filter((s) => s.userId === current.user.id).map((s) => s.taskId),
+        )
+        const canRegister = [
+          "service:execution:view",
+          "service:execution:manage",
+          "service:monthly:create",
+          "service:monthly:update",
+        ].every(has)
+        const taskItems = (needsAction: boolean) =>
+          visibleTasks
+            .filter((row) => {
+              const state = String(row.stateCode)
+              const ownerCanAct =
+                canRegister &&
+                row.ownerId === current.user.id &&
+                pendingRegistrationStates.has(state)
               return (
-                task &&
-                data.scheduling.staff.some(
-                  (s) => s.taskId === id && s.userId === current.user.id,
-                ) &&
-                !["COMPLETED", "CANCELED"].includes(String(r.stateCode))
+                taskIds.has(Number(row.key.slice(5))) &&
+                !["COMPLETED", "CANCELED"].includes(state) &&
+                ownerCanAct === needsAction
               )
             })
-            .map((r) => ({
-              key: r.key,
-              title: String(r.title),
-              detail: `${r.status} · ${r.projectName} · 负责人${r.ownerName}`,
-              href: r.href,
-              dueDate: String(r.endDate),
-            })),
-        )
+            .map((row) => ({
+              key: row.key,
+              title: String(row.title),
+              detail: `${row.status} · ${row.projectName} · 负责人${row.ownerName}`,
+              href: row.href,
+              dueDate: String(row.endDate),
+            }))
+        if (canRegister) add("tasks", "我负责的登记与提交", () => taskItems(true))
+        add("task-progress", "我参与的任务进度", () => taskItems(false))
+      }
       if (has("service:monthly:approve"))
         add("approvals", "我的待审批", () =>
           calculateReport(data, current, "approvals", { status: "PENDING" }, now, "dashboard")
@@ -136,9 +152,6 @@ export class DashboardService {
               dueDate: null,
             })),
         )
-      const visibleTasks = has("activity:view")
-        ? calculateReport(data, current, "tasks", {}, now, "dashboard").rows
-        : []
       const visibleManagement = data.management.filter((r) => canReadFollowup(data, current, r))
       const actions: Record<string, string> = {
         CREATE: "建立",

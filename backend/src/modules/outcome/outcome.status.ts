@@ -78,3 +78,10 @@ export function outcomeTaskState(data: BusinessState, taskId: number) {
       : {}),
   }
 }
+
+export const pendingRegistrationStates = new Set([
+  "TO_REGISTER",
+  "TO_SUBMIT",
+  "REJECTED",
+  "NEEDS_CORRECTION",
+])

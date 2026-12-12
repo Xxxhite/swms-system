@@ -74,13 +74,17 @@ export class RegistrationService {
       } catch {
         canEdit = false
       }
+      const records = data.outcomes.links
+        .filter((link) => link.taskId === id)
+        .map((link) => data.reports.find((record) => record.id === link.recordId))
+        .filter((record) => record !== undefined)
+      const taskState = outcomeTaskState(data, id)
       const inReview =
         outcome?.summaryStatus === "IN_REVIEW" ||
-        data.outcomes.links.some(
-          (l) =>
-            l.taskId === id &&
-            (data.reports.some((r) => r.id === l.recordId && r.status === "IN_REVIEW") ||
-              data.changes.some((c) => c.pendingReportId === l.recordId)),
+        records.some(
+          (record) =>
+            record.status === "IN_REVIEW" ||
+            data.changes.some((change) => change.pendingReportId === record.id),
         )
       const readPeople = current.profile.permissions.includes("service:participant:view")
       const rules = rulesFor(
@@ -88,7 +92,28 @@ export class RegistrationService {
         t,
         date ? businessDate(instant(date)) : businessDate(session?.startedAt ?? t.startAt),
       )
+      const returnNotes: string[] = []
+      function addReturnNote(type: string, businessId: number, label: string) {
+        const latest = data.instances
+          .filter((item) => item.businessType === type && item.businessId === businessId)
+          .sort((a, b) => b.round - a.round)[0]
+        if (latest?.status !== "REJECTED" || latest.applicantId !== current.user.id) return
+        const decision = data.records.find(
+          (record) => record.instanceId === latest.id && record.action === "REJECT",
+        )
+        if (decision?.comment) returnNotes.push(`${label}：${decision.comment}`)
+      }
+      if (canEdit) {
+        for (const record of records) {
+          if (record.status !== "REJECTED") continue
+          const rule = rules.find((item) => item.indicatorId === record.indicatorId)
+          addReturnNote("SERVICE_SUBMISSION", record.id, rule?.indicatorName ?? "服务档案")
+        }
+        if (outcome?.summaryStatus === "REJECTED")
+          addReturnNote("TASK_SUMMARY", outcome.id, "服务总结")
+      }
       return {
+        returnNotes,
         task: {
           id: t.id,
           projectId: t.projectId,
@@ -114,20 +139,14 @@ export class RegistrationService {
         canSubmit:
           !outcome ||
           (rules.length
-            ? data.outcomes.links.some(
-                (l) =>
-                  l.taskId === id &&
-                  data.reports.some(
-                    (r) =>
-                      r.id === l.recordId &&
-                      ["DRAFT", "REJECTED"].includes(r.status) &&
-                      !r.submittedAt,
-                  ),
+            ? records.some(
+                (record) => ["DRAFT", "REJECTED"].includes(record.status) && !record.submittedAt,
               )
-            : outcome.summaryStatus !== "SUBMITTED" || outcomeTaskState(data, id).sourceChanged),
-        state: outcomeTaskState(data, id).state,
-        registrationState: outcomeTaskState(data, id).registrationState,
+            : outcome.summaryStatus !== "SUBMITTED" || taskState.sourceChanged),
+        state: taskState.state,
+        registrationState: taskState.registrationState,
         registered: !!session?.registration,
+        effectiveIndicatorCount: records.filter((record) => record.status === "SUBMITTED").length,
         startAt: session?.startedAt ?? t.startAt,
         endAt: session?.endedAt ?? t.endAt,
         summary: outcome?.summary ?? "",
@@ -136,10 +155,7 @@ export class RegistrationService {
           ? sourceView(outcomeSource(data, id, outcome?.summary ?? ""), current)
           : null,
         needsCorrection:
-          data.outcomes.links.some(
-            (l) =>
-              l.taskId === id && data.reports.some((r) => r.id === l.recordId && !!r.submittedAt),
-          ) || !!outcome?.effectiveSummarySnapshotId,
+          records.some((record) => !!record.submittedAt) || !!outcome?.effectiveSummarySnapshotId,
         participants: readPeople
           ? data.executions.participants
               .filter((p) => p.projectId === t.projectId)

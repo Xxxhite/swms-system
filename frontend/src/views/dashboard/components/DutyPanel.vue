@@ -33,8 +33,8 @@ onActivated(() => {
 <template>
     <section v-loading="loading" aria-label="职责待办">
         <div class="page-header">
-            <h2>我的待办</h2>
-            <el-button :loading="loading" @click="load">刷新待办</el-button>
+            <h2>我的待办与进度</h2>
+            <el-button :loading="loading" @click="load">刷新</el-button>
         </div>
         <el-alert v-if="failed" title="待办读取失败，请刷新重试" type="error" :closable="false" />
         <template v-if="data">
@@ -45,7 +45,7 @@ onActivated(() => {
                         <span v-if="!g.error">· {{ g.total }}条</span>
                     </template>
                     <el-alert v-if="g.error" :title="g.error" type="error" :closable="false" />
-                    <el-empty v-else-if="!g.list.length" description="暂无待办" :image-size="48" />
+                    <el-empty v-else-if="!g.list.length" description="暂无事项" :image-size="48" />
                     <ul v-else>
                         <li v-for="item in g.list" :key="item.key">
                             <el-button

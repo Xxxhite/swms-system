@@ -252,6 +252,8 @@ export interface RegistrationDetail {
     inReview: boolean
     needsCorrection: boolean
     registered: boolean
+    effectiveIndicatorCount: number
+    returnNotes: string[]
     registrationState?: string
     state: string
     startAt: string

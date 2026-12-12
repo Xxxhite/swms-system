@@ -5,7 +5,7 @@ import { executionApi } from '@/api/modules/execution'
 import { outcomeApi } from '@/api/modules/outcome'
 import { useUserStore } from '@/stores/user'
 import { regionText } from '@/api/region-types'
-import { toBusinessInput } from '@/api/task-types'
+import { taskStatusLabel, toBusinessInput } from '@/api/task-types'
 import { calculationLabels } from '@/api/outcome-types'
 import { formatDateTime } from '@/utils/dateTime'
 import type {
@@ -41,18 +41,6 @@ const rulesBusy = ref(false),
     loadFailed = ref(false)
 let generation = 0,
     ruleGeneration = 0
-const stateLabels: Record<string, string> = {
-    SCHEDULED: '待登记',
-    TO_REGISTER: '待登记',
-    TO_SUBMIT: '待提交',
-    REJECTED: '已退回',
-    NEEDS_CORRECTION: '待更正',
-    TO_ORGANIZE: '待提交',
-    IN_REVIEW: '待审批',
-    COMPLETED: '已完成',
-    CANCELED: '已取消',
-    IN_PROGRESS: '进行中',
-}
 async function changed() {
     await load()
     emit('changed')
@@ -329,13 +317,27 @@ async function addPerson() {
                 <el-descriptions-item label="计划时间">
                     {{ formatDateTime(data.task.startAt) }} 至 {{ formatDateTime(data.task.endAt) }}
                 </el-descriptions-item>
-                <el-descriptions-item label="状态">
-                    {{ stateLabels[data.registrationState ?? data.state] ?? data.state }}
+                <el-descriptions-item label="实际执行">
+                    {{
+                        data.registered
+                            ? formatDateTime(data.startAt) + ' 至 ' + formatDateTime(data.endAt)
+                            : '暂无执行登记'
+                    }}
+                </el-descriptions-item>
+                <el-descriptions-item label="档案进度">
+                    {{ data.registrationState === 'COMPLETED' ? '已通过' : taskStatusLabel(data) }}
+                </el-descriptions-item>
+                <el-descriptions-item label="指标统计">
+                    {{
+                        data.rules.length
+                            ? `${data.effectiveIndicatorCount} 项指标有生效档案`
+                            : '本任务无关联指标'
+                    }}
                 </el-descriptions-item>
             </el-descriptions>
             <el-alert
                 v-if="data.inReview"
-                title="登记已提交审批，需修改时先撤回对应记录。"
+                title="等待直接主管审批。已生效档案在更正批准前继续按原值统计。"
                 type="info"
                 :closable="false"
             />
@@ -345,7 +347,15 @@ async function addPerson() {
                 type="info"
                 :closable="false"
             />
-            <p v-else>请核实实际时间及成果。普通执行无需定位、签到或参与卡，批准后计入正式量。</p>
+            <p v-else-if="data.registrationState === 'REJECTED'">请按退回意见修改并重新提交。</p>
+            <p v-else-if="data.canSubmit">核实实际时间和成果后提交审批。任务档案随登记生成。</p>
+            <el-alert
+                v-for="note in data.returnNotes"
+                :key="note"
+                :title="note"
+                type="warning"
+                :closable="false"
+            />
             <el-form
                 label-position="top"
                 :disabled="busy || rulesBusy || !data.canEdit || !!pendingSubmit"

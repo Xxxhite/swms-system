@@ -7,13 +7,19 @@ defineProps<{ node: MenuNode }>()
 
 <template>
     <div v-if="node.children?.length" class="shortcut-group">
-        <p class="shortcut-group__title">{{ node.title }}</p>
+        <p class="shortcut-group__title">
+            <el-icon v-if="node.icon"><component :is="node.icon" /></el-icon>
+            {{ node.title }}
+        </p>
         <div class="shortcut-group__items">
             <shortcut-item v-for="child in node.children" :key="child.path" :node="child" />
         </div>
     </div>
     <router-link v-else :to="node.path" class="shortcut-link">
-        <span>{{ node.title }}</span>
+        <span>
+            <el-icon v-if="node.icon"><component :is="node.icon" /></el-icon>
+            {{ node.title }}
+        </span>
         <span aria-hidden="true">→</span>
     </router-link>
 </template>
@@ -35,7 +41,9 @@ defineProps<{ node: MenuNode }>()
 .shortcut-link {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    transition:
+        background-color 0.18s,
+        border-color 0.18s;
     gap: 12px;
     padding: 12px 14px;
     border: 1px solid var(--el-border-color);
@@ -52,5 +60,12 @@ defineProps<{ node: MenuNode }>()
 .shortcut-link:focus-visible {
     outline: 2px solid var(--el-color-primary);
     outline-offset: 2px;
+}
+.shortcut-link .el-icon {
+    color: var(--el-color-primary);
+    font-size: var(--swms-font-size-section);
+}
+.shortcut-link span:last-child {
+    margin-left: auto;
 }
 </style>

@@ -13,16 +13,17 @@
     text-align: center;
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-light);
-    border-radius: 8px;
+    border-radius: var(--swms-radius-md);
+    box-shadow: var(--swms-shadow-card);
 }
 .not-found__code {
     margin: 0;
     color: var(--el-color-primary);
-    font-size: 64px;
+    font-size: var(--swms-font-size-page);
     font-weight: 700;
 }
 .not-found h1 {
-    font-size: 22px;
+    font-size: var(--swms-font-size-page);
     color: var(--el-text-color-primary);
 }
 .not-found__description {
@@ -32,7 +33,7 @@
 .not-found__link {
     display: inline-block;
     padding: 10px 20px;
-    border-radius: 4px;
+    border-radius: var(--swms-radius-sm);
     background: var(--el-color-primary);
     color: var(--el-color-white);
     text-decoration: none;
@@ -49,7 +50,7 @@
         padding: 32px 16px;
     }
     .not-found h1 {
-        font-size: 18px;
+        font-size: var(--swms-font-size-page);
     }
 }
 </style>

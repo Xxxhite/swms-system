@@ -167,7 +167,7 @@ const { isMobile } = useViewport()
     margin-top: 24px;
 }
 h2 {
-    font-size: 16px;
+    font-size: var(--swms-font-size-section);
     margin: 0 0 20px;
 }
 .notice {

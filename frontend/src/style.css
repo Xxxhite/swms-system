@@ -11,7 +11,7 @@
         'Segoe UI',
         'Microsoft YaHei',
         sans-serif;
-    line-height: 1.5;
+    line-height: 1.6;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -42,7 +42,7 @@ body {
     gap: 12px;
 }
 .el-card__header {
-    font-size: var(--swms-font-size-title);
+    font-size: var(--swms-font-size-card);
     font-weight: 600;
 }
 .page-actions {
@@ -614,4 +614,102 @@ body {
     body .el-tabs__item {
         flex-shrink: 0;
     }
+}
+
+:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+}
+body .el-card,
+body .el-card.is-always-shadow {
+    --el-card-border-radius: var(--swms-radius-md);
+    --el-card-padding: var(--swms-space-4);
+    box-shadow: var(--swms-shadow-card);
+}
+body .el-table {
+    --el-table-header-bg-color: var(--el-fill-color-light);
+    --el-table-header-text-color: var(--el-text-color-secondary);
+    --el-table-row-hover-bg-color: var(--el-color-primary-light-9);
+    font-variant-numeric: tabular-nums;
+}
+body .el-table .el-table__cell {
+    padding: 10px 0;
+}
+.el-table th.el-table__cell {
+    font-size: var(--swms-font-size-caption);
+    font-weight: 600;
+}
+.el-table .cell .el-button.is-link + .el-button.is-link {
+    margin-left: 6px;
+    padding-left: 8px;
+    border-left: 1px solid var(--el-border-color);
+    border-radius: 0;
+}
+.el-tag.el-tag--light {
+    border-radius: var(--swms-radius-lg);
+    font-weight: 500;
+}
+.el-tag.el-tag--light.el-tag--success {
+    --el-tag-text-color: var(--swms-success-text);
+    --el-tag-bg-color: var(--swms-success-bg);
+    --el-tag-border-color: var(--swms-success-bg);
+}
+.el-tag.el-tag--light.el-tag--danger {
+    --el-tag-text-color: var(--swms-danger-text);
+    --el-tag-bg-color: var(--swms-danger-bg);
+    --el-tag-border-color: var(--swms-danger-bg);
+}
+.el-tag.el-tag--light.el-tag--info {
+    --el-tag-text-color: var(--swms-info-text);
+    --el-tag-bg-color: var(--swms-info-bg);
+    --el-tag-border-color: var(--swms-info-bg);
+}
+
+.el-tag.el-tag--light.el-tag--warning:not(.warning-tag--yellow) {
+    --el-tag-text-color: var(--swms-warning-text);
+}
+.el-empty {
+    --el-empty-image-width: 64px;
+    --el-empty-padding: 24px 0;
+}
+@media (min-width: 768px) {
+    .filter-panel .filter-form {
+        gap: 12px 16px;
+        margin-bottom: 16px;
+    }
+    .filter-panel .filter-form > .el-form-item {
+        margin: 0;
+    }
+    .filter-panel .el-form-item__label {
+        font-size: var(--el-font-size-base);
+    }
+    .filter-panel.is-collapsed .filter-form > .el-form-item:nth-child(n + 5):not(:last-child) {
+        display: none;
+    }
+    .filter-panel .filter-form > .el-form-item:last-child .el-form-item__content {
+        gap: 8px;
+    }
+    .filter-panel .filter-form > .el-form-item:last-child .el-button + .el-button {
+        margin-left: 0;
+    }
+}
+
+@media (min-width: 768px) {
+    .filter-panel {
+        container-type: inline-size;
+    }
+    @container (min-width:1060px) {
+        .filter-panel.is-collapsed:has(.more-filters)
+            .filter-form:not(:has(.filter-form__region:nth-child(-n + 4))) {
+            grid-template-columns: repeat(4, minmax(0, 1fr)) max-content;
+            column-gap: 12px;
+        }
+    }
+}
+
+.list-note {
+    margin: 0 0 var(--swms-space-3);
+    color: var(--el-text-color-regular);
+    font-size: var(--swms-font-size-caption);
+    line-height: 1.5;
 }

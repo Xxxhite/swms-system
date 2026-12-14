@@ -118,7 +118,7 @@ onMounted(load)
 }
 h1 {
     margin: 0;
-    font-size: var(--swms-font-size-title);
+    font-size: var(--swms-font-size-page);
 }
 p {
     color: var(--el-text-color-regular);

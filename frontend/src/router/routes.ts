@@ -6,6 +6,7 @@ import { PERM } from '@/api/permissions'
 export interface MenuNode {
     path: string
     title: string
+    icon?: string
     /** 功能权限码；不填表示任何登录用户都能看到 */
     permission?: string
     alternatePermission?: string
@@ -20,47 +21,78 @@ export const menuTree: MenuNode[] = [
     {
         path: '/service',
         title: '服务管理',
+        icon: 'Briefcase',
         children: [
             {
                 path: '/service/contract-package-projects',
                 title: '合同包项目管理',
+                icon: 'FolderOpened',
                 permission: PERM.PROJECT_RECORD_VIEW,
             },
-            { path: '/service/plans', title: '阶段计划', permission: PERM.PLAN_VIEW },
+            {
+                path: '/service/plans',
+                title: '阶段计划',
+                icon: 'Calendar',
+                permission: PERM.PLAN_VIEW,
+            },
             {
                 path: '/activity',
                 title: '服务任务',
+                icon: 'List',
                 permission: PERM.ACTIVITY,
                 alternatePermission: PERM.EXECUTION_VIEW,
             },
-            { path: '/service/records', title: '服务档案', permission: PERM.MONTHLY_VIEW },
-            { path: '/service/approvals', title: '档案审批', permission: PERM.MONTHLY_APPROVE },
-            { path: '/service/monitor', title: '指标监测', permission: PERM.SERVICE_MONITOR },
+            {
+                path: '/service/records',
+                title: '服务档案',
+                icon: 'DocumentChecked',
+                permission: PERM.MONTHLY_VIEW,
+            },
+            {
+                path: '/service/approvals',
+                title: '档案审批',
+                icon: 'Finished',
+                permission: PERM.MONTHLY_APPROVE,
+            },
+            {
+                path: '/service/monitor',
+                title: '指标监测',
+                icon: 'DataLine',
+                permission: PERM.SERVICE_MONITOR,
+            },
             {
                 path: '/service/management-followups',
                 title: '管理跟进',
+                icon: 'Flag',
                 permission: PERM.MANAGEMENT_VIEW,
             },
         ],
     },
-    { path: '/project', title: '总部项目管理', permission: PERM.PROJECT },
-    { path: '/resource', title: '资源管理', permission: PERM.RESOURCE },
-    { path: '/analysis', title: '数据分析', permission: PERM.ANALYSIS },
-    { path: '/knowledge', title: '知识管理', permission: PERM.KNOWLEDGE },
+    { path: '/project', title: '总部项目管理', icon: 'OfficeBuilding', permission: PERM.PROJECT },
+    { path: '/resource', title: '资源管理', icon: 'Collection', permission: PERM.RESOURCE },
+    { path: '/analysis', title: '数据分析', icon: 'DataAnalysis', permission: PERM.ANALYSIS },
+    { path: '/knowledge', title: '知识管理', icon: 'Reading', permission: PERM.KNOWLEDGE },
     {
         path: '/system',
         title: '系统管理',
+        icon: 'Setting',
         permission: PERM.SYSTEM,
         children: [
-            { path: '/system/organizations', title: '组织管理', permission: PERM.ORG_MANAGE },
-            { path: '/system/users', title: '人员管理', permission: PERM.USER_VIEW },
+            {
+                path: '/system/organizations',
+                title: '组织管理',
+                icon: 'Connection',
+                permission: PERM.ORG_MANAGE,
+            },
+            { path: '/system/users', title: '人员管理', icon: 'User', permission: PERM.USER_VIEW },
             {
                 path: '/system/registrations',
                 title: '注册审核',
+                icon: 'Checked',
                 permission: PERM.REGISTRATION_VIEW,
             },
-            { path: '/system/roles', title: '角色权限', permission: PERM.ROLE_MANAGE },
-            { path: '/system/logs', title: '操作日志', permission: PERM.LOG_VIEW },
+            { path: '/system/roles', title: '角色权限', icon: 'Key', permission: PERM.ROLE_MANAGE },
+            { path: '/system/logs', title: '操作日志', icon: 'Tickets', permission: PERM.LOG_VIEW },
         ],
     },
 ]

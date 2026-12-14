@@ -206,6 +206,9 @@ const MobileRecords = defineComponent({
     <div class="responsive-table" :class="$attrs.class">
         <el-table
             ref="table"
+            :max-height="
+                !isMobile && props.data.length >= 15 ? 'max(320px, calc(100vh - 330px))' : undefined
+            "
             v-bind="{ ...$attrs, class: undefined }"
             v-show="!isMobile || !mobileCards"
             :data="props.data"

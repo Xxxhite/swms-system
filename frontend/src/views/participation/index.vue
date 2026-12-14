@@ -136,10 +136,10 @@ watch([role, relation], () => {
     box-sizing: border-box;
 }
 .participation-page h1 {
-    font-size: 20px;
+    font-size: var(--swms-font-size-page);
 }
 .participation-page h2 {
-    font-size: 18px;
+    font-size: var(--swms-font-size-section);
     overflow-wrap: anywhere;
 }
 .participation-page p {

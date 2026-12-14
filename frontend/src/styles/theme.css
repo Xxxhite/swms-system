@@ -5,8 +5,8 @@
  */
 html:root {
     /* 字号：页面／卡片及登录注册标题、工作台欢迎标题、正文与组件基础文字。 */
-    --swms-font-size-title: 18px;
-    --swms-font-size-welcome: 24px;
+    --swms-font-size-title: var(--swms-font-size-page);
+    --swms-font-size-welcome: var(--swms-font-size-page);
     --el-font-size-base: 14px;
 
     /* 主色：主要按钮、链接、选中项与焦点边框；RGB 形式供带透明度的效果使用。 */
@@ -21,7 +21,7 @@ html:root {
     --el-color-primary-dark-2: #196258;
 
     /* 指标监测和月度预警表的黄色 ElTag：依次为文字、浅底、边框；橙色沿用 warning。 */
-    --swms-warning-yellow-text: #dca42c;
+    --swms-warning-yellow-text: #8a5a00;
     --swms-warning-yellow-bg: #fffbe6;
     --swms-warning-yellow-border: #f5e6a3;
 
@@ -34,8 +34,8 @@ html:root {
     --el-text-color-primary: #1f2d2b;
     --el-text-color-regular: #4b5f5b;
     --el-text-color-secondary: #5f736e;
-    --el-text-color-placeholder: #8aa19b;
-    --el-text-color-disabled: #b3c3be;
+    --el-text-color-placeholder: #657c77;
+    --el-text-color-disabled: #758883;
 
     /* 边框由标准到更浅，供表单控件、卡片、表格分隔线等组件预设使用。 */
     --el-border-color: #cfdfda;
@@ -55,4 +55,32 @@ html:root {
     --swms-sidebar-text: #cfe3df;
     --swms-sidebar-active: #e9c46a;
     --swms-sidebar-hover: #1f4a4f;
+
+    --swms-font-size-page: 20px;
+    --swms-font-size-section: 16px;
+    --swms-font-size-card: 15px;
+    --swms-font-size-caption: 12px;
+    --swms-space-1: 4px;
+    --swms-space-2: 8px;
+    --swms-space-3: 12px;
+    --swms-space-4: 16px;
+    --swms-space-5: 24px;
+    --swms-space-6: 32px;
+    --swms-radius-sm: 6px;
+    --swms-radius-md: 8px;
+    --swms-radius-lg: 12px;
+    --el-border-radius-base: var(--swms-radius-sm);
+    --swms-shadow-card: 0 1px 2px rgba(16, 42, 40, 0.04), 0 1px 3px rgba(16, 42, 40, 0.06);
+    --swms-shadow-pop: 0 12px 36px rgba(16, 42, 40, 0.14);
+    --el-box-shadow-light: var(--swms-shadow-pop);
+    --swms-sidebar-selected: rgba(255, 255, 255, 0.09);
+    --swms-sidebar-indicator: var(--swms-sidebar-active);
+    --swms-sidebar-radius: var(--swms-radius-md);
+    --swms-success-bg: #e7f6ee;
+    --swms-success-text: #176642;
+    --swms-danger-bg: #fff0ef;
+    --swms-danger-text: #b32c34;
+    --swms-info-bg: #eef2f4;
+    --swms-info-text: #50616b;
+    --swms-warning-text: #a34b08;
 }

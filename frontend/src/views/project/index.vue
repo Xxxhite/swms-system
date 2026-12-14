@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { statusTag } from '@/utils/statusTag'
+import PageHeader from '@/components/PageHeader.vue'
 import RegionSelect from '@/components/RegionSelect.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsivePagination from '@/components/ResponsivePagination.vue'
@@ -175,10 +177,9 @@ onMounted(async () => {
 })
 </script>
 <template>
-    <el-card>
-        <template #header>
-            <div class="page-header">
-                <span>合同包项目管理</span>
+    <section>
+        <PageHeader title="合同包项目管理">
+            <template #actions>
                 <div v-if="!useMock" class="page-actions">
                     <el-button
                         v-if="
@@ -193,174 +194,189 @@ onMounted(async () => {
                     </el-button>
                     <el-button @click="load">刷新</el-button>
                 </div>
-            </div>
-        </template>
-        <el-alert
-            v-if="useMock"
-            title="项目业务请切换真实接口模式使用。"
-            type="info"
-            :closable="false"
-        />
-        <template v-else>
-            <FilterPanel regional @submit.prevent="search">
-                <el-form-item label="项目名称／编码">
-                    <el-input v-model="query.keyword" clearable />
-                </el-form-item>
-                <el-form-item label="分类">
-                    <el-select v-model="query.category" clearable>
-                        <el-option
-                            v-for="(label, value) in projectCategories"
-                            :key="value"
-                            :value="value"
-                            :label="label"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="状态">
-                    <el-select v-model="query.status" clearable>
-                        <el-option label="草稿" value="DRAFT" />
-                        <el-option label="已启用" value="ACTIVE" />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="服务领域">
-                    <el-select v-model="query.serviceFieldCode" clearable filterable>
-                        <el-option
-                            v-for="f in filterFields"
-                            :key="f.code"
-                            :value="f.code"
-                            :label="f.name"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="区域" class="filter-form__region">
-                    <RegionSelect
-                        v-model="query.regionCode"
-                        @change="query.regionUnmapped = undefined"
-                    />
-                </el-form-item>
-                <el-form-item label="区域核对">
-                    <el-select
-                        v-model="query.regionUnmapped"
-                        clearable
-                        placeholder="全部"
-                        @change="query.regionCode = undefined"
-                    >
-                        <el-option label="历史区域待核对" value="1" />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="合同区间起">
-                    <el-date-picker v-model="query.dateFrom" value-format="YYYY-MM-DD" />
-                </el-form-item>
-                <el-form-item label="合同区间止">
-                    <el-date-picker v-model="query.dateTo" value-format="YYYY-MM-DD" />
-                </el-form-item>
-                <el-form-item label="团队">
-                    <el-select v-model="query.teamId" clearable filterable>
-                        <el-option
-                            v-for="t in filterTeams"
-                            :key="t.id"
-                            :label="t.name"
-                            :value="t.id"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-form-item class="filter-form__actions">
-                    <el-button type="primary" native-type="submit">查询</el-button>
-                    <el-button @click="reset">重置</el-button>
-                </el-form-item>
-            </FilterPanel>
-            <ResponsiveTable
-                :ref="setTableRef"
-                v-loading="loading"
-                :data="rows"
-                :default-sort="defaultSort"
-                @sort-change="onSortChange"
-            >
-                <!-- @vue-generic {Project} -->
-                <el-table-column
-                    prop="code"
-                    sortable="custom"
-                    label="编码"
-                    min-width="140"
-                    show-overflow-tooltip
-                />
-                <!-- @vue-generic {Project} -->
-                <el-table-column
-                    prop="name"
-                    sortable="custom"
-                    label="项目名称"
-                    min-width="200"
-                    show-overflow-tooltip
-                />
-                <!-- @vue-generic {Project} -->
-                <el-table-column label="分类" width="110">
-                    <template #default="{ row }">{{ projectCategories[row.category] }}</template>
-                </el-table-column>
-                <!-- @vue-generic {Project} -->
-                <el-table-column prop="startDate" label="合同开始" width="130" sortable="custom">
-                    <template #default="{ row }">
-                        {{ row.contract?.startDate ?? '待补齐' }}
-                    </template>
-                </el-table-column>
-                <!-- @vue-generic {Project} -->
-                <el-table-column prop="endDate" label="合同结束" width="130" sortable="custom">
-                    <template #default="{ row }">{{ row.contract?.endDate ?? '待补齐' }}</template>
-                </el-table-column>
-                <!-- @vue-generic {Project} -->
-                <el-table-column label="状态" width="100">
-                    <template #default="{ row }">{{ businessStatus[row.status] }}</template>
-                </el-table-column>
-                <!-- @vue-generic {Project} -->
-                <el-table-column
-                    prop="createdAt"
-                    label="创建时间"
-                    min-width="180"
-                    sortable="custom"
-                >
-                    <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-                </el-table-column>
-                <!-- @vue-generic {Project} -->
-                <el-table-column label="操作" width="160" fixed="right">
-                    <template #default="{ row }">
-                        <el-button
-                            link
-                            type="primary"
-                            @click="router.push(`/service/contract-package-projects/${row.id}`)"
-                        >
-                            查看配置
-                        </el-button>
-                        <el-button
-                            v-if="
-                                row.canManage &&
-                                row.status === 'DRAFT' &&
-                                store.hasPermission('project:record:delete')
-                            "
-                            link
-                            type="danger"
-                            @click="remove(row)"
-                        >
-                            删除
-                        </el-button>
-                    </template>
-                </el-table-column>
-            </ResponsiveTable>
-            <ResponsivePagination
-                v-model:current-page="query.page"
-                class="table-pagination"
-                :total="total"
-                v-model:page-size="query.pageSize"
-                :page-sizes="[10, 20, 50, 100]"
-                layout="total, sizes, prev, pager, next"
-                @size-change="search"
-                @current-change="load"
-            />
-        </template>
-        <el-dialog v-model="dialog" title="登记项目" destroy-on-close width="660px">
-            <project-form ref="formRef" v-model="form" :candidates="candidates" />
-            <template #footer>
-                <el-button @click="dialog = false">取消</el-button>
-                <el-button type="primary" :loading="busy" @click="save">保存草稿</el-button>
             </template>
-        </el-dialog>
-    </el-card>
+        </PageHeader>
+        <el-card>
+            <el-alert
+                v-if="useMock"
+                title="项目业务请切换真实接口模式使用。"
+                type="info"
+                :closable="false"
+            />
+            <template v-else>
+                <FilterPanel regional @submit.prevent="search">
+                    <el-form-item label="项目名称／编码">
+                        <el-input v-model="query.keyword" clearable />
+                    </el-form-item>
+                    <el-form-item label="分类">
+                        <el-select v-model="query.category" clearable>
+                            <el-option
+                                v-for="(label, value) in projectCategories"
+                                :key="value"
+                                :value="value"
+                                :label="label"
+                            />
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item label="状态">
+                        <el-select v-model="query.status" clearable>
+                            <el-option label="草稿" value="DRAFT" />
+                            <el-option label="已启用" value="ACTIVE" />
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item label="服务领域">
+                        <el-select v-model="query.serviceFieldCode" clearable filterable>
+                            <el-option
+                                v-for="f in filterFields"
+                                :key="f.code"
+                                :value="f.code"
+                                :label="f.name"
+                            />
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item label="区域" class="filter-form__region">
+                        <RegionSelect
+                            v-model="query.regionCode"
+                            @change="query.regionUnmapped = undefined"
+                        />
+                    </el-form-item>
+                    <el-form-item label="区域核对">
+                        <el-select
+                            v-model="query.regionUnmapped"
+                            clearable
+                            placeholder="全部"
+                            @change="query.regionCode = undefined"
+                        >
+                            <el-option label="历史区域待核对" value="1" />
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item label="合同区间起">
+                        <el-date-picker v-model="query.dateFrom" value-format="YYYY-MM-DD" />
+                    </el-form-item>
+                    <el-form-item label="合同区间止">
+                        <el-date-picker v-model="query.dateTo" value-format="YYYY-MM-DD" />
+                    </el-form-item>
+                    <el-form-item label="团队">
+                        <el-select v-model="query.teamId" clearable filterable>
+                            <el-option
+                                v-for="t in filterTeams"
+                                :key="t.id"
+                                :label="t.name"
+                                :value="t.id"
+                            />
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item class="filter-form__actions">
+                        <el-button type="primary" native-type="submit">查询</el-button>
+                        <el-button @click="reset">重置</el-button>
+                    </el-form-item>
+                </FilterPanel>
+                <ResponsiveTable
+                    :ref="setTableRef"
+                    v-loading="loading"
+                    :data="rows"
+                    :default-sort="defaultSort"
+                    @sort-change="onSortChange"
+                >
+                    <!-- @vue-generic {Project} -->
+                    <el-table-column
+                        prop="code"
+                        sortable="custom"
+                        label="编码"
+                        min-width="140"
+                        show-overflow-tooltip
+                    />
+                    <!-- @vue-generic {Project} -->
+                    <el-table-column
+                        prop="name"
+                        sortable="custom"
+                        label="项目名称"
+                        min-width="200"
+                        show-overflow-tooltip
+                    />
+                    <!-- @vue-generic {Project} -->
+                    <el-table-column label="分类" width="110">
+                        <template #default="{ row }">
+                            {{ projectCategories[row.category] }}
+                        </template>
+                    </el-table-column>
+                    <!-- @vue-generic {Project} -->
+                    <el-table-column
+                        prop="startDate"
+                        label="合同开始"
+                        width="130"
+                        sortable="custom"
+                    >
+                        <template #default="{ row }">
+                            {{ row.contract?.startDate ?? '待补齐' }}
+                        </template>
+                    </el-table-column>
+                    <!-- @vue-generic {Project} -->
+                    <el-table-column prop="endDate" label="合同结束" width="130" sortable="custom">
+                        <template #default="{ row }">
+                            {{ row.contract?.endDate ?? '待补齐' }}
+                        </template>
+                    </el-table-column>
+                    <!-- @vue-generic {Project} -->
+                    <el-table-column label="状态" width="100">
+                        <template #default="{ row }">
+                            <el-tag :type="statusTag(businessStatus[row.status])">
+                                {{ businessStatus[row.status] }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                    <!-- @vue-generic {Project} -->
+                    <el-table-column
+                        prop="createdAt"
+                        label="创建时间"
+                        min-width="180"
+                        sortable="custom"
+                    >
+                        <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+                    </el-table-column>
+                    <!-- @vue-generic {Project} -->
+                    <el-table-column label="操作" width="160" fixed="right">
+                        <template #default="{ row }">
+                            <el-button
+                                link
+                                type="primary"
+                                @click="router.push(`/service/contract-package-projects/${row.id}`)"
+                            >
+                                查看配置
+                            </el-button>
+                            <el-button
+                                v-if="
+                                    row.canManage &&
+                                    row.status === 'DRAFT' &&
+                                    store.hasPermission('project:record:delete')
+                                "
+                                link
+                                type="danger"
+                                @click="remove(row)"
+                            >
+                                删除
+                            </el-button>
+                        </template>
+                    </el-table-column>
+                </ResponsiveTable>
+                <ResponsivePagination
+                    v-model:current-page="query.page"
+                    class="table-pagination"
+                    :total="total"
+                    v-model:page-size="query.pageSize"
+                    :page-sizes="[10, 20, 50, 100]"
+                    layout="total, sizes, prev, pager, next"
+                    @size-change="search"
+                    @current-change="load"
+                />
+            </template>
+            <el-dialog v-model="dialog" title="登记项目" destroy-on-close width="660px">
+                <project-form ref="formRef" v-model="form" :candidates="candidates" />
+                <template #footer>
+                    <el-button @click="dialog = false">取消</el-button>
+                    <el-button type="primary" :loading="busy" @click="save">保存草稿</el-button>
+                </template>
+            </el-dialog>
+        </el-card>
+    </section>
 </template>

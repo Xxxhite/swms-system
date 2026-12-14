@@ -62,8 +62,12 @@ async function submit(): Promise<void> {
 
 <template>
     <div class="login">
+        <section class="login__brand">
+            <h1>温馨社工服务信息管理系统</h1>
+            <p>连接团队、服务与资源，让每一次跟进都有记录。</p>
+        </section>
         <el-card class="login__card">
-            <div class="login__title">温馨社工服务信息管理系统</div>
+            <div class="login__title">账号登录</div>
 
             <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="submit">
                 <el-form-item prop="username">
@@ -99,49 +103,105 @@ async function submit(): Promise<void> {
 
 <style scoped>
 .login {
-    /* 直接使用视口高度，避免滚动容器的自动高度使登录页只包住卡片。 */
-    min-height: 100vh;
-    min-height: 100dvh;
-    padding: 24px;
-    box-sizing: border-box;
-    display: flex;
+    display: grid;
+    grid-template-columns: 46% minmax(0, 1fr);
     align-items: center;
+    justify-items: center;
+    min-height: 100dvh;
+    background: var(--el-bg-color-page);
+}
+.login__brand {
+    align-self: stretch;
+    justify-self: stretch;
+    display: flex;
+    flex-direction: column;
     justify-content: center;
-    background: linear-gradient(135deg, var(--swms-sidebar-bg) 0%, var(--swms-sidebar-hover) 100%);
+    padding: 10%;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--el-color-white);
+    background: linear-gradient(
+        145deg,
+        var(--swms-sidebar-bg),
+        var(--swms-sidebar-hover) 60%,
+        var(--el-color-primary)
+    );
 }
-
-.login__card {
-    width: 420px;
-    max-width: 100%;
+.login__brand::before,
+.login__brand::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 85%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid var(--swms-sidebar-active);
+    opacity: 0.24;
+    right: -26%;
+    bottom: -22%;
+    box-shadow:
+        0 0 0 36px var(--swms-sidebar-selected),
+        0 0 0 76px var(--swms-sidebar-selected);
 }
-
+.login__brand::after {
+    left: -45%;
+    top: -30%;
+}
+h1,
 .login__title {
-    font-size: var(--swms-font-size-title);
-    margin: 8px 0 28px;
+    margin: 0;
+    font-size: var(--swms-font-size-page);
     font-weight: 600;
-    text-align: center;
+    line-height: 1.4;
 }
-
+h1::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: var(--swms-radius-sm);
+    background: var(--swms-sidebar-active);
+    margin-bottom: 24px;
+}
+p {
+    color: var(--swms-sidebar-text);
+}
+.login__card {
+    width: min(420px, calc(100% - 32px));
+    box-sizing: border-box;
+    margin: 24px 0;
+    --el-card-padding: var(--swms-space-5);
+}
+.login__title {
+    margin-bottom: 24px;
+}
+.login :deep(.el-input__wrapper),
+.login__submit {
+    min-height: 44px;
+    box-sizing: border-box;
+}
 .login__submit {
     width: 100%;
 }
-
 .login__register {
     text-align: center;
 }
 .login__register a {
     color: var(--el-color-primary);
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
     .login {
-        padding: 16px;
-        align-items: flex-start;
+        grid-template-columns: minmax(0, 1fr);
+        align-content: safe center;
     }
-    .login__card {
-        margin: auto 0;
+    .login__brand {
+        padding: 32px 16px;
+        text-align: center;
     }
-    .login__title {
-        margin: 8px 0 20px;
+    .login__brand p,
+    h1::before {
+        display: none;
     }
 }
 </style>

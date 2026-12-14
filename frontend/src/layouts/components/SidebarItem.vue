@@ -9,9 +9,15 @@ defineProps<{ node: MenuNode }>()
 
 <template>
     <el-sub-menu v-if="node.children?.length" :index="node.path">
-        <template #title>{{ node.title }}</template>
+        <template #title>
+            <el-icon v-if="node.icon"><component :is="node.icon" /></el-icon>
+            {{ node.title }}
+        </template>
         <sidebar-item v-for="child in node.children" :key="child.path" :node="child" />
     </el-sub-menu>
 
-    <el-menu-item v-else :index="node.path">{{ node.title }}</el-menu-item>
+    <el-menu-item v-else :index="node.path">
+        <el-icon v-if="node.icon"><component :is="node.icon" /></el-icon>
+        {{ node.title }}
+    </el-menu-item>
 </template>

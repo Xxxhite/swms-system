@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMock } from '@/api/config'
+import PageHeader from '@/components/PageHeader.vue'
 import DutyPanel from './components/DutyPanel.vue'
 import { useUserStore } from '@/stores/user'
 import ShortcutItem from './components/ShortcutItem.vue'
@@ -15,25 +16,10 @@ const roleNames = computed(() => userStore.profile?.roleNames.join('、') || '�
 
 <template>
     <div class="dashboard">
-        <section class="dashboard__welcome" aria-labelledby="welcome-title">
-            <p class="dashboard__eyebrow">工作台</p>
-            <h1 id="welcome-title">{{ displayName }}，你好</h1>
-            <p class="dashboard__intro">从下方选择功能，开始今天的工作。</p>
-            <dl class="dashboard__identity">
-                <div>
-                    <dt>所属团队</dt>
-                    <dd>{{ teamName }}</dd>
-                </div>
-                <div>
-                    <dt>角色</dt>
-                    <dd>{{ roleNames }}</dd>
-                </div>
-                <div>
-                    <dt>数据范围</dt>
-                    <dd>{{ userStore.dataScopeText || '未设置' }}</dd>
-                </div>
-            </dl>
-        </section>
+        <PageHeader
+            :title="`${displayName}，你好`"
+            :description="`${teamName} · ${roleNames} · ${userStore.dataScopeText || '未设置'}`"
+        />
 
         <DutyPanel />
         <section aria-labelledby="shortcuts-title">
@@ -76,48 +62,14 @@ const roleNames = computed(() => userStore.profile?.roleNames.join('、') || '�
 .dashboard {
     display: grid;
     gap: 24px;
-    max-width: 1200px;
-    margin: 0 auto;
+    grid-template-columns: minmax(0, 1fr);
 }
-.dashboard__welcome {
-    padding: 28px;
-    border: 1px solid var(--el-border-color-light);
-    border-radius: 8px;
-    background: linear-gradient(120deg, var(--el-bg-color) 35%, var(--el-color-primary-light-9));
-}
-.dashboard__eyebrow {
-    margin: 0 0 8px;
-    color: var(--el-color-primary-dark-2);
-    font-size: 13px;
-}
-.dashboard__welcome h1 {
-    margin: 0;
-    font-size: var(--swms-font-size-welcome);
-    color: var(--el-text-color-primary);
-}
-.dashboard__intro {
-    margin: 10px 0 24px;
-    color: var(--el-text-color-regular);
-}
-.dashboard__identity {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px 40px;
-    margin: 0;
-}
-.dashboard__identity dt {
-    margin-bottom: 6px;
-    font-size: 13px;
-    color: var(--el-text-color-regular);
-}
-.dashboard__identity dd {
-    margin: 0;
-    color: var(--el-text-color-primary);
-    font-weight: 500;
+.dashboard > .page-header {
+    margin-bottom: 0;
 }
 .dashboard__section-title {
     margin: 0 0 14px;
-    font-size: 18px;
+    font-size: var(--swms-font-size-section);
     color: var(--el-text-color-primary);
 }
 .dashboard__shortcuts {
@@ -128,7 +80,8 @@ const roleNames = computed(() => userStore.profile?.roleNames.join('、') || '�
 .dashboard__module {
     padding: 16px;
     border: 1px solid var(--el-border-color-light);
-    border-radius: 8px;
+    border-radius: var(--swms-radius-md);
+    box-shadow: var(--swms-shadow-card);
     background: var(--el-bg-color);
 }
 .dashboard__module--group {
@@ -136,7 +89,7 @@ const roleNames = computed(() => userStore.profile?.roleNames.join('、') || '�
 }
 .dashboard__module h3 {
     margin: 0 0 14px;
-    font-size: 16px;
+    font-size: var(--swms-font-size-card);
     color: var(--el-text-color-primary);
 }
 .dashboard__module-items {
@@ -145,15 +98,9 @@ const roleNames = computed(() => userStore.profile?.roleNames.join('、') || '�
     gap: 14px;
 }
 @media (max-width: 767px) {
-    .dashboard__identity {
-        gap: 12px;
-    }
     .dashboard__shortcuts,
     .dashboard__module-items {
         grid-template-columns: minmax(0, 1fr);
-    }
-    .dashboard__welcome {
-        padding: 20px 16px;
     }
 }
 </style>

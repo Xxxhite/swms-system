@@ -120,7 +120,7 @@ async function handleCommand(command: string): Promise<void> {
 
                 <div class="layout__actions">
                     <!-- 展示当前用户的数据访问范围 -->
-                    <el-tag v-if="!isNarrow" type="warning" effect="plain">
+                    <el-tag v-if="!isNarrow" type="info" size="small" round>
                         {{
                             userStore.profile?.isDevSuperadmin
                                 ? userStore.profile.superadminMode === 'testing'
@@ -175,6 +175,7 @@ async function handleCommand(command: string): Promise<void> {
 }
 
 .layout__header {
+    --el-header-height: 56px;
     gap: 12px;
     display: flex;
     align-items: center;
@@ -200,7 +201,7 @@ async function handleCommand(command: string): Promise<void> {
     min-height: 32px;
     font-size: 14px;
     cursor: pointer;
-    outline: none;
+
     color: var(--el-text-color-primary);
 }
 
@@ -218,7 +219,9 @@ async function handleCommand(command: string): Promise<void> {
 
 :deep(.layout__content) {
     min-height: 100%;
-    padding: var(--el-main-padding);
+    max-width: 1400px;
+    margin: auto;
+    padding: 16px 20px;
     box-sizing: border-box;
 }
 .layout__mobile-title {
@@ -258,5 +261,9 @@ async function handleCommand(command: string): Promise<void> {
         padding: 12px;
         padding-bottom: max(16px, env(safe-area-inset-bottom));
     }
+}
+.layout__header :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
 }
 </style>

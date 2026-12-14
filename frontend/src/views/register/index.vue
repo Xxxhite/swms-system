@@ -81,7 +81,7 @@ async function submit() {
 }
 h1 {
     margin: 0;
-    font-size: var(--swms-font-size-title);
+    font-size: var(--swms-font-size-page);
 }
 .el-alert {
     margin-bottom: 20px;

@@ -3,6 +3,7 @@ import { ref, onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { dashboardApi } from '@/api/modules/dashboard'
 import type { DashboardOverview } from '@/api/management-types'
+import { businessDay } from '@/api/task-types'
 import { formatDateTime } from '@/utils/dateTime'
 const router = useRouter(),
     data = ref<DashboardOverview>(),
@@ -39,13 +40,18 @@ onActivated(() => {
         <el-alert v-if="failed" title="待办读取失败，请刷新重试" type="error" :closable="false" />
         <template v-if="data">
             <div class="duties">
-                <el-card v-for="g in data.groups" :key="g.key" shadow="never">
+                <el-card
+                    v-for="g in data.groups"
+                    :key="g.key"
+                    shadow="never"
+                    :class="{ 'duty-empty': !g.error && !g.list.length }"
+                >
                     <template #header>
                         <strong>{{ g.title }}</strong>
-                        <span v-if="!g.error">· {{ g.total }}条</span>
+                        <span class="count" v-if="!g.error">{{ g.total }}</span>
                     </template>
                     <el-alert v-if="g.error" :title="g.error" type="error" :closable="false" />
-                    <el-empty v-else-if="!g.list.length" description="暂无事项" :image-size="48" />
+                    <small v-else-if="!g.list.length">暂无事项</small>
                     <ul v-else>
                         <li v-for="item in g.list" :key="item.key">
                             <el-button
@@ -58,7 +64,12 @@ onActivated(() => {
                             </el-button>
                             <strong v-else>{{ item.title }}</strong>
                             <p>{{ item.detail }}</p>
-                            <small v-if="item.dueDate">计划日期：{{ item.dueDate }}</small>
+                            <small
+                                v-if="item.dueDate"
+                                :class="{ overdue: item.dueDate < businessDay() }"
+                            >
+                                计划日期：{{ item.dueDate }}
+                            </small>
                         </li>
                     </ul>
                     <small v-if="g.total > g.list.length">
@@ -83,11 +94,60 @@ onActivated(() => {
     </section>
 </template>
 <style scoped>
+h2 {
+    margin: 0;
+    font-size: var(--swms-font-size-section);
+    font-weight: 600;
+}
+.page-header {
+    margin-bottom: 12px;
+}
+.count {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 0 8px;
+    font-size: var(--swms-font-size-caption);
+    border-radius: var(--swms-radius-lg);
+    background: var(--el-color-primary-light-9);
+    color: var(--el-color-primary);
+}
+.overdue {
+    color: var(--swms-danger-text);
+}
+li p {
+    color: var(--el-text-color-regular);
+}
+
 .duties {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    align-items: start;
     gap: 16px;
     margin-bottom: 16px;
+}
+
+.duty-empty {
+    order: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.duty-empty :deep(.el-card__header) {
+    border: 0;
+}
+.duty-empty :deep(.el-card__body) {
+    flex-shrink: 0;
+}
+.duties .el-card:not(.duty-empty) {
+    border-top: 3px solid var(--el-color-primary);
+}
+.duties > .el-card:nth-child(1 of :not(.duty-empty)):nth-last-child(1 of :not(.duty-empty)) {
+    grid-column: 1/-1;
+}
+.duties ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    column-gap: 24px;
 }
 ul {
     list-style: none;
@@ -105,6 +165,7 @@ li:last-child {
 li .el-button {
     max-width: 100%;
     height: auto;
+    line-height: 1.5;
     white-space: normal;
     text-align: left;
 }
@@ -115,7 +176,7 @@ small,
 .duties-time {
     display: block;
     color: var(--el-text-color-secondary);
-    font-size: 12px;
+    font-size: var(--swms-font-size-caption);
 }
 @media (max-width: 767px) {
     .duties {

@@ -9,6 +9,7 @@ const emit = defineEmits<{ navigate: [] }>(),
     <div class="navigation-menu">
         <div class="navigation-menu__brand">
             <router-link to="/dashboard" title="返回工作台" @click="emit('navigate')">
+                <span aria-hidden="true">温</span>
                 温馨社工服务管理系统
             </router-link>
             <el-button v-if="closable" text aria-label="关闭导航菜单" @click="emit('navigate')">
@@ -17,7 +18,10 @@ const emit = defineEmits<{ navigate: [] }>(),
         </div>
         <el-scrollbar class="navigation-menu__scroll">
             <el-menu :default-active="active" router @select="emit('navigate')">
-                <el-menu-item index="/dashboard">工作台</el-menu-item>
+                <el-menu-item index="/dashboard">
+                    <el-icon><HomeFilled /></el-icon>
+                    工作台
+                </el-menu-item>
                 <SidebarItem v-for="item in store.menus" :key="item.path" :node="item" />
             </el-menu>
         </el-scrollbar>
@@ -59,5 +63,38 @@ const emit = defineEmits<{ navigate: [] }>(),
     --el-menu-active-color: var(--swms-sidebar-active);
     --el-menu-hover-bg-color: var(--swms-sidebar-hover);
     border-right: none;
+}
+
+.navigation-menu__brand a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.navigation-menu__brand span {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    background: var(--swms-sidebar-active);
+    color: var(--swms-sidebar-bg);
+    border-radius: var(--swms-radius-md);
+}
+.navigation-menu :deep(.el-menu-item),
+.navigation-menu :deep(.el-sub-menu__title) {
+    height: 42px;
+    line-height: 42px;
+    margin: 4px 12px;
+    border-radius: var(--swms-sidebar-radius);
+    --el-menu-base-level-padding: 12px;
+    --el-menu-level-padding: 16px;
+}
+.navigation-menu :deep(.el-sub-menu__title) {
+    margin-top: 12px;
+    font-size: var(--swms-font-size-caption);
+}
+.navigation-menu :deep(.el-menu-item.is-active) {
+    background: var(--swms-sidebar-selected);
+    box-shadow: inset 3px 0 var(--swms-sidebar-indicator);
+    font-weight: 600;
 }
 </style>

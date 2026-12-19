@@ -26,11 +26,15 @@ export default defineConfig({
             '@': fileURLToPath(new URL('./src', import.meta.url)),
         },
     },
+    preview: {
+        port: 6175,
+    },
     server: {
+        port: 6173,
         proxy: {
             // 开发时把 /api 转发到后端，避免跨域；mocked 模式下这条用不到
             '/api': {
-                target: 'http://127.0.0.1:3000',
+                target: 'http://127.0.0.1:6174',
                 changeOrigin: true,
             },
         },

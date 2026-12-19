@@ -18,10 +18,10 @@ bun install
 bun run dev
 ```
 
-默认地址为 `http://127.0.0.1:5173/#/dashboard`。
+默认地址为 `http://127.0.0.1:6173/#/dashboard`。构建后运行 `bun run preview`，默认预览端口为 `6175`。
 
 - 默认使用 mock，演示账号见登录页。
-- 连接后端时设置 `VITE_USE_MOCK=false`、`VITE_API_BASE_URL=/api`；开发代理指向 `http://127.0.0.1:3000`。
+- 连接后端时设置 `VITE_USE_MOCK=false`、`VITE_API_BASE_URL=/api`；开发代理指向 `http://127.0.0.1:6174`。
 - 环境变量在构建时生效；修改本地配置后重启开发服务。
 
 ## 常用命令

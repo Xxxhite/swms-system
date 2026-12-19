@@ -21,7 +21,7 @@ export const env = {
   testSuperadminUsername: process.env.TEST_SUPERADMIN_USERNAME?.trim() ?? "",
   // 线上由本机 Nginx 转发；显式指定 HOST 可调整监听地址。
   host: process.env.HOST?.trim() || "127.0.0.1",
-  port: toPositiveInt(process.env.PORT, 3000),
+  port: toPositiveInt(process.env.PORT, 6174),
   jwtSecret: process.env.JWT_SECRET?.trim() ?? "",
   jwtExpiresSeconds: toPositiveInt(process.env.JWT_EXPIRES_SECONDS, 28800),
   /**
@@ -29,7 +29,7 @@ export const env = {
    * 默认放本机 Vite 的 localhost 与 127.0.0.1 两种访问地址；
    * 凭证走请求头，CORS credentials 显式关闭。
    */
-  corsOrigins: (process.env.CORS_ORIGIN ?? "http://localhost:5173,http://127.0.0.1:5173")
+  corsOrigins: (process.env.CORS_ORIGIN ?? "http://localhost:6173,http://127.0.0.1:6173")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),

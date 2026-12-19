@@ -25,7 +25,7 @@
 ```
 
 公开静态目录需要 Nginx 可读、可遍历；runtime、shared、backups 为私有目录。
-服务使用普通部署账号，后端监听 `127.0.0.1:3000`，MySQL 使用本机 3306。
+服务使用普通部署账号，后端监听 `127.0.0.1:6174`，MySQL 使用本机 3306。
 Nginx 保留 `/api` 前缀，浏览器使用 hash 路由；公网提供 `/health`，`/docs` 在服务器本机检查。
 用户名、域名和部署根目录须同时用于初始化与模板替换，保持各配置一致。
 
@@ -174,8 +174,8 @@ ln -s "$release_dir" "$APP_ROOT/current"
 sudo install -m 0644 "$release_dir/deploy/generated/swms-api.service" /etc/systemd/system/swms-api.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now swms-api
-curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:3000/health
-curl --fail --output /dev/null http://127.0.0.1:3000/docs
+curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:6174/health
+curl --fail --output /dev/null http://127.0.0.1:6174/docs
 
 test ! -e /etc/nginx/sites-available/swms
 test ! -e /etc/nginx/sites-enabled/swms
@@ -226,7 +226,7 @@ test ! -e "$APP_ROOT/current.next"
 ln -s "$release_dir" "$APP_ROOT/current.next"
 mv -Tf "$APP_ROOT/current.next" "$APP_ROOT/current"
 sudo systemctl start swms-api
-curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:3000/health
+curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:6174/health
 rm "$APP_ROOT/maintenance"
 ```
 

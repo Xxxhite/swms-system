@@ -4,7 +4,24 @@ export const headquartersScopePermission = "headquarters:project:scope"
 export const headquartersDraftPermission = "headquarters:project:draft"
 export const headquartersAmountPermission = "headquarters:project:amount"
 
+export const headquartersSubmitPermission = "headquarters:project:submit"
+export const headquartersApprovePermission = "headquarters:project:approve"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersSubmitPermission,
+    name: "提交本人总部项目立项",
+    module: "headquarters",
+    resource: "project",
+    action: "submit",
+  },
+  {
+    code: headquartersApprovePermission,
+    name: "处理已分派总部立项审批",
+    module: "headquarters",
+    resource: "project",
+    action: "approve",
+  },
   {
     code: headquartersDraftPermission,
     name: "创建与编辑本人的总部项目草稿",

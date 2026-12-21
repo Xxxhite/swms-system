@@ -9,6 +9,9 @@ import {
     type HeadquartersQuery,
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
+import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersApprovalInbox from './components/HeadquartersApprovalInbox.vue'
+import { headquartersApprovalApi, type InitiationHistory } from '@/api/modules/headquartersApproval'
 import { useUserStore } from '@/stores/user'
 import PageHeader from '@/components/PageHeader.vue'
 import FilterPanel from '@/components/FilterPanel.vue'
@@ -181,14 +184,71 @@ async function saveDraft() {
     }
 }
 
+const canSubmit = computed(
+    () => canDraft.value && store.hasPermission('headquarters:project:submit'),
+)
+const canApprove = computed(() => store.hasPermission('headquarters:project:approve'))
+const approvalOpen = ref(false)
+const submission = ref<{ id: number; name: string; version: number }>()
+const submitOpen = ref(false)
+const approvalCandidates = ref<{ id: number; name: string }[]>([])
+const approverId = ref<number>()
+const approving = ref(false)
+const historyOpen = ref(false)
+const historyRows = ref<InitiationHistory[]>([])
+const historyLabels = { IN_REVIEW: '待立项审批', APPROVED: '已通过', REJECTED: '已退回' }
+
+async function openSubmission(row: HeadquartersRow) {
+    if (approving.value) return
+    approving.value = true
+    try {
+        const candidates = await headquartersApprovalApi.candidates(row.id)
+        submission.value = { id: row.id, name: row.name, version: candidates.version }
+        approvalCandidates.value = candidates.list
+        approverId.value = undefined
+        submitOpen.value = true
+    } catch {
+        /* 请求层提示 */
+    } finally {
+        approving.value = false
+    }
+}
+async function submitInitiation() {
+    if (!submission.value || !approverId.value || approving.value) return
+    approving.value = true
+    try {
+        await headquartersApprovalApi.submit(
+            submission.value.id,
+            approverId.value,
+            submission.value.version,
+        )
+        submitOpen.value = false
+        ElMessage.success('已提交立项审批')
+        void load()
+    } catch {
+        /* 请求层提示 */
+    } finally {
+        approving.value = false
+    }
+}
+async function openHistory(id: number) {
+    try {
+        historyRows.value = await headquartersApprovalApi.history(id)
+        historyOpen.value = true
+    } catch {
+        /* 请求层提示 */
+    }
+}
+
 onMounted(load)
 </script>
 
 <template>
     <section>
         <PageHeader title="总部项目管理">
-            <template v-if="!useMock && canDraft" #actions>
-                <el-button type="primary" @click="newDraft">新建草稿</el-button>
+            <template v-if="!useMock && (canDraft || canApprove)" #actions>
+                <el-button v-if="canDraft" type="primary" @click="newDraft">新建草稿</el-button>
+                <el-button v-if="canApprove" @click="approvalOpen = true">立项审批</el-button>
             </template>
         </PageHeader>
         <el-card>
@@ -289,7 +349,7 @@ onMounted(load)
                         </template>
                     </el-table-column>
                     <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column v-if="canDraft" label="操作" min-width="105">
+                    <el-table-column label="操作" min-width="215">
                         <template #default="{ row }">
                             <el-button
                                 v-if="row.editable"
@@ -300,7 +360,24 @@ onMounted(load)
                             >
                                 编辑草稿
                             </el-button>
-                            <span v-else>—</span>
+                            <el-button
+                                v-if="row.editable && canSubmit"
+                                link
+                                type="primary"
+                                :disabled="approving"
+                                @click="openSubmission(row)"
+                            >
+                                提交立项
+                            </el-button>
+                            <el-button
+                                v-if="row.ownProject"
+                                link
+                                type="primary"
+                                @click="openHistory(row.id)"
+                            >
+                                审批记录
+                            </el-button>
+                            <span v-if="!row.ownProject">—</span>
                         </template>
                     </el-table-column>
                 </ResponsiveTable>
@@ -373,6 +450,70 @@ onMounted(load)
                     </el-button>
                 </div>
             </el-form>
+        </el-dialog>
+        <HeadquartersApprovalInbox v-if="canApprove" v-model="approvalOpen" @changed="load" />
+        <el-dialog
+            v-model="submitOpen"
+            title="提交立项"
+            width="min(480px, calc(100vw - 32px))"
+            :close-on-click-modal="!approving"
+        >
+            <el-form label-position="top" @submit.prevent="submitInitiation">
+                <el-form-item label="项目">{{ submission?.name }}</el-form-item>
+                <el-form-item label="指定审批人" required>
+                    <el-select
+                        v-model="approverId"
+                        filterable
+                        :disabled="approving"
+                        placeholder="请选择独立审批人"
+                    >
+                        <el-option
+                            v-for="item in approvalCandidates"
+                            :key="item.id"
+                            :value="item.id"
+                            :label="item.name"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-alert
+                    v-if="!approvalCandidates.length"
+                    title="当前没有独立授权审批人，请补充所需职责和组织范围。"
+                    type="warning"
+                    :closable="false"
+                    class="draft-error"
+                />
+                <div class="draft-actions">
+                    <el-button :disabled="approving" @click="submitOpen = false">取消</el-button>
+                    <el-button
+                        type="primary"
+                        native-type="submit"
+                        :loading="approving"
+                        :disabled="!approverId"
+                    >
+                        提交审批
+                    </el-button>
+                </div>
+            </el-form>
+        </el-dialog>
+        <el-dialog
+            v-model="historyOpen"
+            title="立项审批记录"
+            width="min(700px, calc(100vw - 32px))"
+        >
+            <el-empty v-if="!historyRows.length" description="暂无立项审批记录" />
+            <el-timeline v-else>
+                <el-timeline-item
+                    v-for="item in historyRows"
+                    :key="item.round"
+                    :timestamp="formatDateTime(item.submittedAt)"
+                >
+                    <strong>第 {{ item.round }} 轮 · {{ historyLabels[item.status] }}</strong>
+                    <div>申请人：{{ item.applicantName }}；审批人：{{ item.approverName }}</div>
+                    <div v-if="item.decidedAt">审批时间：{{ formatDateTime(item.decidedAt) }}</div>
+                    <div v-if="item.comment">意见：{{ item.comment }}</div>
+                    <div v-if="item.snapshot.purpose">申请目标：{{ item.snapshot.purpose }}</div>
+                </el-timeline-item>
+            </el-timeline>
         </el-dialog>
     </section>
 </template>

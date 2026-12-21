@@ -14,6 +14,7 @@ export interface HeadquartersRow {
     endDate: string | null
     status: string | null
     editable: boolean
+    ownProject: boolean
 }
 
 export interface HeadquartersQuery {

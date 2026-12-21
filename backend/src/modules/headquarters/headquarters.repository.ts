@@ -16,7 +16,7 @@ const city = alias(administrativeRegions, "project_city")
 const assigned = (actorId: number) =>
   or(eq(projects.directorId, actorId), eq(projects.managerId, actorId))
 const ownDraft = (actorId: number, id: number) =>
-  and(eq(projects.id, id), eq(projects.status, "DRAFT"), assigned(actorId))
+  and(eq(projects.id, id), inArray(projects.status, ["DRAFT", "RETURNED"]), assigned(actorId))
 
 export class HeadquartersRepository {
   constructor(private readonly database: Database = db) {}
@@ -78,9 +78,10 @@ export class HeadquartersRepository {
               endDate: projects.endDate,
               status: projects.status,
               editable: (canEdit
-                ? sql<number>`if(${projects.status} = 'DRAFT' and ${assigned(actorId)}, 1, 0)`
+                ? sql<number>`if(${projects.status} in ('DRAFT', 'RETURNED') and ${assigned(actorId)}, 1, 0)`
                 : sql<number>`0`
               ).as("editable"),
+              ownProject: sql<number>`if(${assigned(actorId)}, 1, 0)`.as("own_project"),
               updatedAt: projects.updatedAt,
             })
             .from(projects)
@@ -100,7 +101,11 @@ export class HeadquartersRepository {
           .limit(pageSize)
           .offset((page - 1) * pageSize)
         return {
-          list: list.map((row) => ({ ...row, editable: Boolean(row.editable) })),
+          list: list.map((row) => ({
+            ...row,
+            editable: Boolean(row.editable),
+            ownProject: Boolean(row.ownProject),
+          })),
           total: result?.total ?? 0,
           page,
           pageSize,

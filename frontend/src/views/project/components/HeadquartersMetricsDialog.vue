@@ -12,6 +12,55 @@ const emit = defineEmits<{ changed: [] }>()
 const data = ref<HeadquartersMetrics>()
 const draft = ref<HeadquartersMetric>()
 const busy = ref(false)
+const targetDraft = ref<{
+    metricId: number
+    name: string
+    unit: string
+    kind: 'QUANTITATIVE' | 'QUALITATIVE'
+    quantity: string
+    criterion: string
+}>()
+
+function editMetric(row?: HeadquartersMetric) {
+    targetDraft.value = undefined
+    draft.value = row
+        ? { ...row }
+        : { id: null, name: '', unit: '', definition: '', standardId: null }
+}
+
+function openTarget(row: HeadquartersMetrics['rows'][number]) {
+    draft.value = undefined
+    targetDraft.value = {
+        metricId: row.id,
+        name: row.name,
+        unit: row.unit,
+        kind: row.target?.kind ?? 'QUANTITATIVE',
+        quantity: row.target?.quantity ?? '',
+        criterion: row.target?.criterion ?? '',
+    }
+}
+
+async function saveTarget() {
+    const id = props.id
+    const target = targetDraft.value
+    if (!id || !target || !data.value?.canEdit || busy.value) return
+    const { version } = data.value
+    const input =
+        target.kind === 'QUANTITATIVE'
+            ? { version, kind: target.kind, quantity: target.quantity.trim() }
+            : { version, kind: target.kind, criterion: target.criterion.trim() }
+    busy.value = true
+    try {
+        await headquartersApi.saveMetricTarget(id, target.metricId, input)
+        await load(id)
+        targetDraft.value = undefined
+        emit('changed')
+    } catch {
+        /* 请求层已提示，保留录入内容 */
+    } finally {
+        busy.value = false
+    }
+}
 
 async function load(id: number) {
     const result = await headquartersApi.metrics(id)
@@ -20,6 +69,7 @@ async function load(id: number) {
 
 watch([visible, () => props.id], ([open, id]) => {
     data.value = undefined
+    targetDraft.value = undefined
     draft.value = undefined
     if (open && id)
         void load(id).catch(() => {
@@ -67,16 +117,50 @@ async function save() {
                     {{ row.standardDefinition }}
                 </p>
                 <p v-else>未映射，仅列明细</p>
-                <el-button v-if="data.canEdit" link type="primary" @click="draft = { ...row }">
+                <p v-if="row.target?.kind === 'QUANTITATIVE'">
+                    定量目标：{{ row.target.quantity }} {{ row.unit }}
+                </p>
+                <p v-else-if="row.target?.kind === 'QUALITATIVE'">
+                    定性达成标准：{{ row.target.criterion }}
+                </p>
+                <p v-else>尚未设置目标</p>
+                <el-button v-if="data.canEdit" link type="primary" @click="openTarget(row)">
+                    设置目标
+                </el-button>
+
+                <el-button v-if="data.canEdit" link type="primary" @click="editMetric(row)">
                     编辑指标
                 </el-button>
             </div>
-            <el-button
-                v-if="data.canEdit"
-                @click="draft = { id: null, name: '', unit: '', definition: '', standardId: null }"
+            <el-button v-if="data.canEdit" @click="editMetric()">新增指标</el-button>
+            <el-form
+                v-if="targetDraft && data.canEdit"
+                label-position="top"
+                @submit.prevent="saveTarget"
             >
-                新增指标
-            </el-button>
+                <h3>{{ targetDraft.name }} · 指标目标</h3>
+                <el-form-item label="目标类型">
+                    <el-radio-group v-model="targetDraft.kind">
+                        <el-radio value="QUANTITATIVE">定量</el-radio>
+                        <el-radio value="QUALITATIVE">定性</el-radio>
+                    </el-radio-group>
+                </el-form-item>
+                <el-form-item
+                    v-if="targetDraft.kind === 'QUANTITATIVE'"
+                    :label="'定量目标（' + targetDraft.unit + '）'"
+                >
+                    <el-input
+                        v-model="targetDraft.quantity"
+                        maxlength="13"
+                        inputmode="decimal"
+                        placeholder="大于零，最多两位小数"
+                    />
+                </el-form-item>
+                <el-form-item v-else label="定性达成标准">
+                    <el-input v-model="targetDraft.criterion" type="textarea" maxlength="4000" />
+                </el-form-item>
+                <el-button type="primary" native-type="submit" :loading="busy">保存目标</el-button>
+            </el-form>
             <el-form v-if="draft && data.canEdit" label-position="top" @submit.prevent="save">
                 <el-form-item label="指标原名">
                     <el-input v-model="draft.name" maxlength="150" />

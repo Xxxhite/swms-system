@@ -3,6 +3,7 @@ import { Elysia, t } from "elysia"
 import { db } from "@/db"
 import {
   headquartersMetricStandards as standards,
+  headquartersMetricTargets as targets,
   headquartersProjectMetrics as metrics,
   headquartersProjectMembers as members,
   headquartersProjects as projects,
@@ -26,6 +27,20 @@ const metricInput = t.Object(
   { additionalProperties: false },
 )
 
+const targetParams = t.Object({
+  id: t.Numeric({ minimum: 1, maximum: 4294967295 }),
+  metricId: t.Numeric({ minimum: 1, maximum: 4294967295 }),
+})
+const versionField = t.Integer({ minimum: 1 })
+const targetInput = t.Object(
+  {
+    version: versionField,
+    kind: t.Union([t.Literal("QUANTITATIVE"), t.Literal("QUALITATIVE")]),
+    quantity: t.Optional(t.String({ maxLength: 13 })),
+    criterion: t.Optional(t.String({ maxLength: 4000 })),
+  },
+  { additionalProperties: false },
+)
 export function createHeadquartersMetricRoutes() {
   return new Elysia({ prefix: "/headquarters/projects", tags: ["总部项目"] })
     .use(createAuthentication())
@@ -66,9 +81,15 @@ export function createHeadquartersMetricRoutes() {
             standardCode: standards.code,
             standardName: standards.name,
             standardDefinition: standards.definition,
+            target: {
+              kind: targets.kind,
+              quantity: targets.quantity,
+              criterion: targets.criterion,
+            },
           })
           .from(metrics)
           .leftJoin(standards, eq(metrics.standardId, standards.id))
+          .leftJoin(targets, eq(metrics.id, targets.metricId))
           .where(eq(metrics.projectId, id))
           .orderBy(metrics.id)
         return ok({
@@ -116,7 +137,13 @@ export function createHeadquartersMetricRoutes() {
             const values = { name, definition, unit, standardId }
             if (metricId !== null) {
               const where = and(eq(metrics.projectId, id), eq(metrics.id, metricId))
-              const [current] = await tx.select({ id: metrics.id }).from(metrics).where(where)
+              const [current] = await tx
+                .select({ id: metrics.id, unit: metrics.unit, kind: targets.kind })
+                .from(metrics)
+                .leftJoin(targets, eq(metrics.id, targets.metricId))
+                .where(where)
+              if (current?.kind === "QUANTITATIVE" && current.unit !== unit)
+                throw AppError.conflict("已有定量目标，不能直接更换单位")
               if (!current) throw AppError.notFound("项目指标不存在")
               await tx.update(metrics).set(values).where(where)
             } else await tx.insert(metrics).values({ projectId: id, ...values })
@@ -129,5 +156,63 @@ export function createHeadquartersMetricRoutes() {
         )
       },
       { auth: "active", params: headquartersId, body: metricInput },
+    )
+    .put(
+      "/:id/metrics/:metricId/target",
+      async ({ actor, params: { id, metricId }, body }) => {
+        requirePermission(actor, headquartersViewPermission)
+        requirePermission(actor, headquartersPlanPermission)
+        if (!Number.isInteger(id) || !Number.isInteger(metricId))
+          throw AppError.badRequest("项目和指标编号须为整数")
+        const { kind, quantity, criterion } = body
+        if (kind === "QUANTITATIVE") {
+          if (
+            criterion !== undefined ||
+            !quantity ||
+            !/^(?:0|[1-9][0-9]{0,9})(?:[.][0-9]{1,2})?$/.test(quantity) ||
+            !/[1-9]/.test(quantity)
+          )
+            throw AppError.badRequest("定量目标须大于零、最多两位小数，且不能同时填写定性标准")
+        } else if (quantity !== undefined || !criterion?.trim()) {
+          throw AppError.badRequest("定性目标须填写达成标准，且不能同时填写定量数值")
+        }
+        const values = {
+          kind,
+          quantity: kind === "QUANTITATIVE" ? quantity! : null,
+          criterion: kind === "QUALITATIVE" ? criterion!.trim() : null,
+        }
+        return ok(
+          await db.transaction(async (tx) => {
+            const [project] = await tx
+              .select({ version: projects.version })
+              .from(projects)
+              .where(
+                and(
+                  eq(projects.id, id),
+                  eq(projects.managerId, actor.user.id),
+                  eq(projects.status, "PREPARING"),
+                ),
+              )
+              .for("update")
+            if (!project) throw AppError.notFound("可维护目标的项目不存在")
+            if (project.version !== body.version) throw AppError.conflict("项目已变化，请刷新")
+            const [metric] = await tx
+              .select({ id: metrics.id })
+              .from(metrics)
+              .where(and(eq(metrics.id, metricId), eq(metrics.projectId, id)))
+            if (!metric) throw AppError.notFound("项目指标不存在")
+            await tx
+              .insert(targets)
+              .values({ metricId, ...values })
+              .onDuplicateKeyUpdate({ set: values })
+            await tx
+              .update(projects)
+              .set({ version: body.version + 1 })
+              .where(eq(projects.id, id))
+            return { version: body.version + 1 }
+          }),
+        )
+      },
+      { auth: "active", params: targetParams, body: targetInput },
     )
 }

@@ -134,6 +134,13 @@
       "when": 1797869394468,
       "tag": "0018_headquarters_project_metrics",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "5",
+      "when": 1797869858871,
+      "tag": "0019_headquarters_metric_targets",
+      "breakpoints": true
     }
   ]
 }

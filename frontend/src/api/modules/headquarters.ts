@@ -109,6 +109,9 @@ export interface HeadquartersMetric {
     standardId: number | null
 }
 
+export type HeadquartersTargetInput =
+    { kind: 'QUANTITATIVE'; quantity: string } | { kind: 'QUALITATIVE'; criterion: string }
+
 export interface HeadquartersMetrics {
     version: number
     canEdit: boolean
@@ -117,6 +120,11 @@ export interface HeadquartersMetrics {
         standardCode: string | null
         standardName: string | null
         standardDefinition: string | null
+        target: {
+            kind: 'QUANTITATIVE' | 'QUALITATIVE'
+            quantity: string | null
+            criterion: string | null
+        } | null
     })[]
     standards: { id: number; code: string; name: string; definition: string; unit: string }[]
 }
@@ -124,6 +132,12 @@ export interface HeadquartersMetrics {
 export const headquartersApi = {
     metrics: (id: number): Promise<HeadquartersMetrics> =>
         http.get('/headquarters/projects/' + id + '/metrics'),
+    saveMetricTarget: (
+        id: number,
+        metricId: number,
+        input: HeadquartersTargetInput & { version: number },
+    ): Promise<{ version: number }> =>
+        http.put('/headquarters/projects/' + id + '/metrics/' + metricId + '/target', input),
     saveMetric: (
         id: number,
         input: HeadquartersMetric & { version: number },

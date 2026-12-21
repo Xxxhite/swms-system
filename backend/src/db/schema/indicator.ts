@@ -1,5 +1,6 @@
 import {
   char,
+  check,
   date,
   datetime,
   decimal,
@@ -12,6 +13,7 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core"
+import { sql } from "drizzle-orm"
 import { organizations, users } from "./identity"
 import { projects, headquartersProjects, businessTimestamps } from "./project"
 /** 项目指标表：同名指标依项目及统计口径独立管理。 */
@@ -111,5 +113,30 @@ export const headquartersProjectMetrics = mysqlTable(
       foreignColumns: [headquartersProjects.id],
       name: "hq_metric_project_fk",
     }),
+  ],
+)
+
+/** 筹备目标只关联原项目指标，不按标准口径或名称共享。 */
+export const headquartersMetricTargets = mysqlTable(
+  "hq_metric_targets",
+  {
+    metricId: int("metric_id", { unsigned: true }).primaryKey(),
+    kind: mysqlEnum("kind", ["QUANTITATIVE", "QUALITATIVE"]).notNull(),
+    quantity: decimal("quantity", { precision: 12, scale: 2 }),
+    criterion: text("criterion"),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.metricId],
+      foreignColumns: [headquartersProjectMetrics.id],
+      name: "hq_target_metric_fk",
+    }),
+    check(
+      "hq_target_variant_ck",
+      sql`
+      (${t.kind} = 'QUANTITATIVE' and ${t.quantity} is not null and ${t.quantity} > 0 and ${t.criterion} is null)
+      or (${t.kind} = 'QUALITATIVE' and ${t.quantity} is null and ${t.criterion} is not null and char_length(trim(${t.criterion})) > 0)
+    `,
+    ),
   ],
 )

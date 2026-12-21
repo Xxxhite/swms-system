@@ -12,9 +12,9 @@ describe("测试数据重建边界", () => {
     reset: true,
     tables: [...demoResetTables.map((table) => getTableName(table)), "__drizzle_migrations"],
   }
-  test("清理清单包含67张数据表并保留迁移记录", () => {
-    expect(demoResetTables).toHaveLength(67)
-    expect(new Set(valid.tables).size).toBe(68)
+  test("清理清单包含68张数据表并保留迁移记录", () => {
+    expect(demoResetTables).toHaveLength(68)
+    expect(new Set(valid.tables).size).toBe(69)
     expect(demoResetTables.map((table) => getTableName(table))).not.toContain(
       "__drizzle_migrations",
     )

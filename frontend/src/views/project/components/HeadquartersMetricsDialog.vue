@@ -124,6 +124,13 @@ async function save() {
                     定性达成标准：{{ row.target.criterion }}
                 </p>
                 <p v-else>尚未设置目标</p>
+                <p v-if="row.progress?.kind === 'QUANTITATIVE'">
+                    确认有效量：{{ row.progress.effectiveQuantity }} {{ row.unit }} · 完成率
+                    {{ row.progress.completionRate }}%
+                </p>
+                <p v-else-if="row.progress?.kind === 'QUALITATIVE'">
+                    已确认事实：{{ row.progress.confirmedFacts }} 条 · 未评价
+                </p>
                 <el-button v-if="data.canEdit" link type="primary" @click="openTarget(row)">
                     设置目标
                 </el-button>

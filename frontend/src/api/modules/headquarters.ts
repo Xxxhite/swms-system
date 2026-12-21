@@ -122,6 +122,10 @@ export interface HeadquartersMetrics {
         standardCode: string | null
         standardName: string | null
         standardDefinition: string | null
+        progress:
+            | { kind: 'QUANTITATIVE'; effectiveQuantity: string; completionRate: string }
+            | { kind: 'QUALITATIVE'; confirmedFacts: number; evaluation: 'UNASSESSED' }
+            | null
         target: {
             kind: 'QUANTITATIVE' | 'QUALITATIVE'
             quantity: string | null

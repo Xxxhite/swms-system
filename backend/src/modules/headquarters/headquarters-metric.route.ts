@@ -1,15 +1,17 @@
-import { and, eq, or, sql } from "drizzle-orm"
+import { and, count, eq, or, sql, sum } from "drizzle-orm"
 import { Elysia, t } from "elysia"
 import { db } from "@/db"
 import {
   headquartersMetricStandards as standards,
   headquartersMetricTargets as targets,
+  headquartersOutcomes as outcomes,
   headquartersProjectMetrics as metrics,
   headquartersProjectMembers as members,
   headquartersProjects as projects,
 } from "@/db/schema"
 import { createAuthentication } from "@/plugins/auth"
 import { requirePermission } from "@/utils/authorization"
+import { decimalText, decimalUnits } from "@/utils/decimal"
 import { AppError } from "@/utils/errors"
 import { ok } from "@/utils/response"
 import { headquartersPlanPermission, headquartersViewPermission } from "./headquarters-permissions"
@@ -71,6 +73,19 @@ export function createHeadquartersMetricRoutes() {
           project.status === "PREPARING" &&
           project.managerId === actorId &&
           actor.profile.permissions.includes(headquartersPlanPermission)
+
+        // 每个原指标只连接当前有效成果；不会跨项目、标准口径或定性/定量合并。
+        const confirmed = db
+          .select({
+            metricId: outcomes.metricId,
+            count: count().as("confirmed_count"),
+            quantity: sum(outcomes.quantity).as("confirmed_quantity"),
+          })
+          .from(outcomes)
+          .innerJoin(metrics, eq(metrics.id, outcomes.metricId))
+          .where(and(eq(metrics.projectId, id), eq(outcomes.status, "CONFIRMED")))
+          .groupBy(outcomes.metricId)
+          .as("confirmed")
         const rows = await db
           .select({
             id: metrics.id,
@@ -81,6 +96,8 @@ export function createHeadquartersMetricRoutes() {
             standardCode: standards.code,
             standardName: standards.name,
             standardDefinition: standards.definition,
+            effectiveCount: confirmed.count,
+            effectiveQuantity: confirmed.quantity,
             target: {
               kind: targets.kind,
               quantity: targets.quantity,
@@ -90,12 +107,33 @@ export function createHeadquartersMetricRoutes() {
           .from(metrics)
           .leftJoin(standards, eq(metrics.standardId, standards.id))
           .leftJoin(targets, eq(metrics.id, targets.metricId))
+          .leftJoin(confirmed, eq(metrics.id, confirmed.metricId))
           .where(eq(metrics.projectId, id))
           .orderBy(metrics.id)
         return ok({
           version: project.version,
           canEdit,
-          rows,
+
+          rows: rows.map(({ effectiveQuantity, effectiveCount, ...row }) => {
+            const kind = project.status === "EXECUTING" ? row.target?.kind : undefined
+            if (kind === "QUALITATIVE") {
+              return {
+                ...row,
+                progress: { kind, confirmedFacts: effectiveCount ?? 0, evaluation: "UNASSESSED" },
+              }
+            }
+            if (kind === "QUANTITATIVE" && row.target?.quantity) {
+              const target = decimalUnits(row.target.quantity, true)
+              const completed = decimalUnits(effectiveQuantity ?? "0", false, 65)
+              const completionRate = decimalText((completed * 10000n + target / 2n) / target)
+              return {
+                ...row,
+                progress: { kind, effectiveQuantity: decimalText(completed), completionRate },
+              }
+            }
+            return { ...row, progress: null }
+          }),
+
           standards: canEdit ? await db.select().from(standards).orderBy(standards.code) : [],
         })
       },

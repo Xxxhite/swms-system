@@ -115,7 +115,15 @@ export function createHeadquartersMetricRoutes() {
           canEdit,
 
           rows: rows.map(({ effectiveQuantity, effectiveCount, ...row }) => {
-            const kind = project.status === "EXECUTING" ? row.target?.kind : undefined
+            const kind = [
+              "EXECUTING",
+              "CLOSURE_PENDING",
+              "ARCHIVED",
+              "TERMINATION_PENDING",
+              "TERMINATED",
+            ].includes(project.status ?? "")
+              ? row.target?.kind
+              : undefined
             if (kind === "QUALITATIVE") {
               return {
                 ...row,

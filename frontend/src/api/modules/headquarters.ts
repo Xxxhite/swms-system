@@ -293,7 +293,51 @@ export interface HeadquartersClosure {
         reviewReason: string | null
     }[]
 }
+
+export interface HeadquartersTermination {
+    status: string | null
+    canSubmit: boolean
+    version: number
+    candidates: { id: number; name: string }[]
+    rows: {
+        id: number
+        reason: string
+        status: 'PENDING' | 'APPROVED' | 'RETURNED'
+        reviewReason: string | null
+        decidedAt: string | null
+    }[]
+}
+export type HeadquartersDispositionTask =
+    | {
+          id: number
+          projectName: string
+          kind: 'CLOSURE'
+          report: string
+          actualDate: string
+          actualAmount: string
+          baselineAmount: string | null
+          differenceReason: string | null
+          shortfallReason: string | null
+      }
+    | { id: number; projectName: string; kind: 'TERMINATION'; reason: string }
 export const headquartersApi = {
+    termination: (id: number): Promise<HeadquartersTermination> =>
+        http.get('/headquarters/projects/' + id + '/termination'),
+    submitTermination: (
+        id: number,
+        body: { version: number; reviewerId: number; reason: string },
+    ): Promise<unknown> => http.post('/headquarters/projects/' + id + '/termination', body),
+    dispositionReviews: (kind: 'CLOSURE' | 'TERMINATION'): Promise<HeadquartersDispositionTask[]> =>
+        http.get('/headquarters/disposition-reviews', { kind }),
+    decideDisposition: (
+        id: number,
+        body: {
+            kind: 'CLOSURE' | 'TERMINATION'
+            decision: 'APPROVED' | 'RETURNED'
+            reason?: string
+        },
+    ): Promise<unknown> => http.post('/headquarters/disposition-reviews/' + id + '/decision', body),
+
     closure: (id: number): Promise<HeadquartersClosure> =>
         http.get('/headquarters/projects/' + id + '/closure'),
     submitClosure: (

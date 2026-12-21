@@ -346,3 +346,33 @@ export const headquartersClosures = mysqlTable(
     index("hq_closure_reviewer_idx").on(t.reviewerId, t.status, t.id),
   ],
 )
+
+/** 终止独立审批，只结束执行，不覆盖结项记录或合同应收。 */
+export const headquartersTerminations = mysqlTable(
+  "hq_terminations",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true }).notNull(),
+    applicantId: int("applicant_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    reviewerId: int("reviewer_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    baselineVersion: int("baseline_version", { unsigned: true }).notNull(),
+    reason: varchar("reason", { length: 1000 }).notNull(),
+    status: mysqlEnum("status", ["PENDING", "APPROVED", "RETURNED"]).notNull().default("PENDING"),
+    submittedAt: datetime("submitted_at", { mode: "date", fsp: 3 }).notNull(),
+    decidedAt: datetime("decided_at", { mode: "date", fsp: 3 }),
+    reviewReason: varchar("review_reason", { length: 500 }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId],
+      foreignColumns: [headquartersProjects.id],
+      name: "hq_terminate_project_fk",
+    }),
+    index("hq_terminate_project_idx").on(t.projectId, t.id),
+    index("hq_terminate_reviewer_idx").on(t.reviewerId, t.status, t.id),
+  ],
+)

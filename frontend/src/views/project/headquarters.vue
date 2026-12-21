@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersDispositionDialog from './components/HeadquartersDispositionDialog.vue'
 import HeadquartersClosureDialog from './components/HeadquartersClosureDialog.vue'
 import HeadquartersAssessmentDialog from './components/HeadquartersAssessmentDialog.vue'
 import HeadquartersMaterialsDialog from './components/HeadquartersMaterialsDialog.vue'
@@ -39,6 +40,9 @@ const statuses: Record<string, string> = {
     PREPARING: '筹备中',
     EXECUTING: '执行中',
     CLOSURE_PENDING: '待结项验收',
+    ARCHIVED: '已归档',
+    TERMINATION_PENDING: '待审批终止',
+    TERMINATED: '已终止',
     RETURNED: '已退回',
     UNFILLED: '待补录',
 }
@@ -241,6 +245,37 @@ const canSubmitClosure = computed(
         store.hasPermission('headquarters:project:closure') &&
         store.hasPermission('headquarters:project:amount'),
 )
+const canTerminate = computed(
+    () => canView.value && store.hasPermission('headquarters:project:terminate'),
+)
+const canReviewClosure = computed(
+    () =>
+        canView.value &&
+        store.hasPermission('headquarters:project:closure-review') &&
+        store.hasPermission('headquarters:project:amount'),
+)
+const canReviewTermination = computed(
+    () => canView.value && store.hasPermission('headquarters:project:terminate-review'),
+)
+const terminationOpen = ref(false)
+const terminationId = ref<number>()
+const dispositionOpen = ref(false)
+const dispositionMode = ref<'CLOSURE' | 'TERMINATION'>()
+function openTermination(id: number) {
+    terminationId.value = id
+    terminationOpen.value = true
+}
+function openDisposition(mode: 'CLOSURE' | 'TERMINATION') {
+    dispositionMode.value = mode
+    dispositionOpen.value = true
+}
+const historyStates = [
+    'EXECUTING',
+    'CLOSURE_PENDING',
+    'ARCHIVED',
+    'TERMINATION_PENDING',
+    'TERMINATED',
+]
 const closureOpen = ref(false)
 const closureProjectId = ref<number>()
 function openClosure(id: number) {
@@ -375,6 +410,12 @@ onMounted(() => {
                 </el-button>
                 <el-button v-if="canReviewChanges" @click="changeReviewOpen = true">
                     待审批变更
+                </el-button>
+                <el-button v-if="canReviewClosure" @click="openDisposition('CLOSURE')">
+                    待结项验收
+                </el-button>
+                <el-button v-if="canReviewTermination" @click="openDisposition('TERMINATION')">
+                    待审批终止
                 </el-button>
             </template>
         </PageHeader>
@@ -590,7 +631,7 @@ onMounted(() => {
                             <el-button
                                 v-if="
                                     (row.ownProject || row.memberProject) &&
-                                    ['PREPARING', 'EXECUTING'].includes(row.status ?? '')
+                                    ['PREPARING', ...historyStates].includes(row.status ?? '')
                                 "
                                 link
                                 type="primary"
@@ -602,7 +643,7 @@ onMounted(() => {
                             <el-button
                                 v-if="
                                     (row.ownProject || row.memberProject) &&
-                                    ['PREPARING', 'EXECUTING'].includes(row.status ?? '')
+                                    ['PREPARING', ...historyStates].includes(row.status ?? '')
                                 "
                                 link
                                 type="primary"
@@ -614,7 +655,7 @@ onMounted(() => {
                                 v-if="
                                     canRegisterOutcome &&
                                     (row.managerProject || row.memberProject) &&
-                                    row.status === 'EXECUTING'
+                                    historyStates.includes(row.status ?? '')
                                 "
                                 link
                                 type="primary"
@@ -624,7 +665,9 @@ onMounted(() => {
                             </el-button>
                             <el-button
                                 v-if="
-                                    canRequestChange && row.ownProject && row.status === 'EXECUTING'
+                                    canRequestChange &&
+                                    row.ownProject &&
+                                    historyStates.includes(row.status ?? '')
                                 "
                                 link
                                 type="primary"
@@ -637,7 +680,7 @@ onMounted(() => {
                                     (row.ownProject ||
                                         row.memberProject ||
                                         canAccessMaterialAdministration) &&
-                                    row.status === 'EXECUTING'
+                                    historyStates.includes(row.status ?? '')
                                 "
                                 link
                                 type="primary"
@@ -646,7 +689,7 @@ onMounted(() => {
                                 内部材料
                             </el-button>
                             <el-button
-                                v-if="canAssess && row.status === 'EXECUTING'"
+                                v-if="canAssess && historyStates.includes(row.status ?? '')"
                                 link
                                 type="primary"
                                 @click="openAssessment(row.id)"
@@ -657,13 +700,25 @@ onMounted(() => {
                                 v-if="
                                     canSubmitClosure &&
                                     row.managerProject &&
-                                    ['EXECUTING', 'CLOSURE_PENDING'].includes(row.status ?? '')
+                                    historyStates.includes(row.status ?? '')
                                 "
                                 link
                                 type="primary"
                                 @click="openClosure(row.id)"
                             >
                                 结项说明
+                            </el-button>
+                            <el-button
+                                v-if="
+                                    canTerminate &&
+                                    row.ownProject &&
+                                    historyStates.includes(row.status ?? '')
+                                "
+                                link
+                                type="primary"
+                                @click="openTermination(row.id)"
+                            >
+                                项目终止
                             </el-button>
                         </template>
                     </el-table-column>
@@ -744,6 +799,16 @@ onMounted(() => {
             :id="dimensionsProjectId"
             :options="dimensionOptions"
             @saved="load"
+        />
+        <HeadquartersDispositionDialog
+            v-model="terminationOpen"
+            :id="terminationId"
+            @changed="load"
+        />
+        <HeadquartersDispositionDialog
+            v-model="dispositionOpen"
+            :reviewing="dispositionMode"
+            @changed="load"
         />
         <HeadquartersClosureDialog v-model="closureOpen" :id="closureProjectId" @changed="load" />
         <HeadquartersAssessmentDialog v-model="assessmentOpen" :id="assessmentProjectId" />

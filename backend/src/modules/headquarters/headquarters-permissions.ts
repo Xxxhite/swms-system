@@ -28,7 +28,24 @@ export const headquartersAssessmentPermission = "headquarters:project:assessment
 export const headquartersClosurePermission = "headquarters:project:closure"
 export const headquartersClosureReviewPermission = "headquarters:project:closure-review"
 
+export const headquartersTerminationPermission = "headquarters:project:terminate"
+export const headquartersTerminationReviewPermission = "headquarters:project:terminate-review"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersTerminationPermission,
+    name: "申请负责的总部项目终止",
+    module: "headquarters",
+    resource: "project",
+    action: "terminate",
+  },
+  {
+    code: headquartersTerminationReviewPermission,
+    name: "审批明确指派的总部项目终止",
+    module: "headquarters",
+    resource: "project",
+    action: "terminate-review",
+  },
   {
     code: headquartersClosurePermission,
     name: "提交本人总部项目结项",

@@ -172,6 +172,7 @@ export function createHeadquartersMaterialRoutes() {
           canCheck: a.canCheck && p.status === "EXECUTING",
           rows: rows.map((row) => ({
             ...row,
+            file: row.file?.revision ? row.file : null,
             canUpload: a.related && actor.user.id === row.responsibleId && p.status === "EXECUTING",
           })),
           candidates:

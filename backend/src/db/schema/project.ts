@@ -137,20 +137,44 @@ export const projectTeams = mysqlTable(
 )
 
 /** 总部与基金项目只保留独立存储，本阶段不开放业务维护接口。 */
-export const headquartersProjects = mysqlTable("headquarters_projects", {
-  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
-  code: varchar("code", { length: 32 }).notNull().unique(),
-  name: varchar("name", { length: 150 }).notNull(),
-  category: mysqlEnum("category", ["HEADQUARTERS", "FUND"]).notNull(),
-  ownerOrgId: int("owner_org_id", { unsigned: true })
-    .notNull()
-    .references(() => organizations.id),
-  directorId: int("director_id", { unsigned: true })
-    .notNull()
-    .references(() => users.id),
-  legacyProjectId: int("legacy_project_id", { unsigned: true }).unique(),
-  ...businessTimestamps(),
-})
+export const headquartersProjects = mysqlTable(
+  "headquarters_projects",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    code: varchar("code", { length: 32 }).notNull().unique(),
+    name: varchar("name", { length: 150 }).notNull(),
+    category: mysqlEnum("category", ["HEADQUARTERS", "FUND"]).notNull(),
+    ownerOrgId: int("owner_org_id", { unsigned: true })
+      .notNull()
+      .references(() => organizations.id),
+    directorId: int("director_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    legacyProjectId: int("legacy_project_id", { unsigned: true }).unique(),
+    managerId: int("manager_id", { unsigned: true }).references(() => users.id),
+    signerId: int("signer_id", { unsigned: true }).references(() => users.id),
+    sourceId: int("source_id", { unsigned: true }),
+    signingEntity: varchar("signing_entity", { length: 150 }),
+    partnerId: int("partner_id", { unsigned: true }).references(() => resources.id),
+    partnerNameSnapshot: varchar("partner_name_snapshot", { length: 150 }),
+    signedOn: date("signed_on", { mode: "string" }),
+    startDate: date("start_date", { mode: "string" }),
+    endDate: date("end_date", { mode: "string" }),
+    districtCode: varchar("district_code", { length: 24 }),
+    serviceFieldCode: varchar("service_field_code", { length: 100 }),
+    contractAmount: decimal("contract_amount", { precision: 14, scale: 2 }),
+    purpose: text("purpose"),
+    status: varchar("status", { length: 32 }),
+    ...businessTimestamps(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.districtCode],
+      foreignColumns: [administrativeRegions.code],
+      name: "hq_project_district_fk",
+    }),
+  ],
+)
 /** 成员有效归属按人员校验；历史关系保留，团队可服务于多个不同时段项目。 */
 export const projectMemberships = mysqlTable(
   "contract_memberships",

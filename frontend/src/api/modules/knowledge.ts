@@ -33,7 +33,45 @@ export interface KnowledgeDraftDetail extends Omit<KnowledgeDraft, 'latest'> {
     ownerOrgId: number
     versions: KnowledgeVersion[]
 }
+export interface KnowledgeReviewRequest {
+    id: number
+    kind: 'CATEGORY_RENAME' | 'CATEGORY_REMOVE' | 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE'
+    originalLabel: string
+    proposedName: string | null
+    proposedDescription: string | null
+    reason: string
+    status: 'PENDING' | 'APPROVED' | 'RETURNED'
+    decisionReason: string | null
+    reviewerId: number
+}
+
 export const knowledgeApi = {
+    requests: (): Promise<KnowledgeReviewRequest[]> => http.get('/knowledge/requests'),
+    requestCategory: (
+        id: number,
+        input: {
+            version: number
+            reason: string
+            kind: 'CATEGORY_RENAME' | 'CATEGORY_REMOVE'
+            name?: string
+        },
+    ) => http.post('/knowledge/categories/' + id + '/request', input),
+    requestDraft: (
+        id: number,
+        input: {
+            version: number
+            reason: string
+            kind: 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE'
+            revisionId?: number
+        },
+    ) => http.post('/knowledge/drafts/' + id + '/request', input),
+    reviewDetails: (
+        id: number,
+    ): Promise<(Omit<KnowledgeVersion, 'categories'> & { categories: string[] }) | null> =>
+        http.get('/knowledge/requests/' + id + '/details'),
+    decide: (id: number, status: 'APPROVED' | 'RETURNED', note?: string) =>
+        http.post('/knowledge/requests/' + id + '/decision', { status, note }),
+
     drafts: (): Promise<KnowledgeDraft[]> => http.get('/knowledge/drafts'),
     draft: (id: number): Promise<KnowledgeDraftDetail> => http.get('/knowledge/drafts/' + id),
     saveDraft: (

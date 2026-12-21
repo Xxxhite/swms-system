@@ -105,3 +105,59 @@ export const knowledgeVersionCategories = mysqlTable(
     }),
   ],
 )
+
+export const knowledgeReviewRequests = mysqlTable(
+  "knowledge_review_requests",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    kind: mysqlEnum("kind", [
+      "CATEGORY_RENAME",
+      "CATEGORY_REMOVE",
+      "DOCUMENT_PUBLISH",
+      "DOCUMENT_REMOVE",
+    ]).notNull(),
+    categoryId: int("category_id", { unsigned: true }),
+    documentId: int("document_id", { unsigned: true }),
+    versionId: int("version_id", { unsigned: true }),
+    ownerOrgId: int("owner_org_id", { unsigned: true })
+      .notNull()
+      .references(() => organizations.id),
+    applicantId: int("applicant_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    reviewerId: int("reviewer_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    baseVersion: int("base_version", { unsigned: true }).notNull(),
+    originalLabel: varchar("original_label", { length: 150 }).notNull(),
+    proposedName: varchar("proposed_name", { length: 100 }),
+    proposedDescription: varchar("proposed_description", { length: 500 }),
+    reason: varchar("reason", { length: 500 }).notNull(),
+    status: mysqlEnum("status", ["PENDING", "APPROVED", "RETURNED"]).notNull().default("PENDING"),
+    decisionReason: varchar("decision_reason", { length: 500 }),
+    decidedAt: datetime("decided_at", { mode: "date", fsp: 3 }),
+    createdAt: datetime("created_at", { mode: "date", fsp: 3 })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    foreignKey({
+      name: "knowledge_review_cat_fk",
+      columns: [t.categoryId],
+      foreignColumns: [knowledgeCategories.id],
+    }),
+    foreignKey({
+      name: "knowledge_review_doc_fk",
+      columns: [t.documentId],
+      foreignColumns: [knowledgeDocuments.id],
+    }),
+    foreignKey({
+      name: "knowledge_review_ver_fk",
+      columns: [t.versionId],
+      foreignColumns: [knowledgeVersions.id],
+    }),
+    index("knowledge_review_reviewer").on(t.reviewerId, t.status, t.id),
+    index("knowledge_review_category").on(t.categoryId, t.status),
+    index("knowledge_review_document").on(t.documentId, t.status),
+  ],
+)

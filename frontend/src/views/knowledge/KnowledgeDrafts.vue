@@ -6,6 +6,7 @@ import {
     type KnowledgeDraft,
     type KnowledgeDraftDetail,
 } from '@/api/modules/knowledge'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 const props = defineProps<{ categories: KnowledgeCategory[] }>()
 const store = useUserStore()
@@ -108,6 +109,31 @@ async function save() {
         busy.value = false
     }
 }
+const emit = defineEmits<{ requested: [] }>()
+async function requestReview(kind: 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE') {
+    const record = detail.value
+    const revision = record?.versions[0]
+    if (!record || !revision) return
+    try {
+        const { value } = await ElMessageBox.prompt(
+            '请输入操作原因（最多 500 字）',
+            '提交主管确认',
+            { inputValidator: (v: string) => !!v?.trim() && v.trim().length <= 500 },
+        )
+        await knowledgeApi.requestDraft(record.id, {
+            version: record.version,
+            kind,
+            revisionId: kind === 'DOCUMENT_PUBLISH' ? revision.id : undefined,
+            reason: value.trim(),
+        })
+        ElMessage.success('已提交主管确认')
+        await show(record.id)
+        await load()
+        emit('requested')
+    } catch {
+        /* 用户取消或请求层提示 */
+    }
+}
 </script>
 <template>
     <section>
@@ -153,6 +179,22 @@ async function save() {
                     @click="newVersion"
                 >
                     另存新版本
+                </el-button>
+                <el-button
+                    v-if="
+                        !detail.archivedAt &&
+                        (detail.versions[0]?.status === 'DRAFT' ||
+                            detail.versions[0]?.status === 'RETURNED')
+                    "
+                    @click="requestReview('DOCUMENT_PUBLISH')"
+                >
+                    提交发布申请
+                </el-button>
+                <el-button
+                    v-if="!detail.archivedAt && detail.versions[0]?.status !== 'PENDING'"
+                    @click="requestReview('DOCUMENT_REMOVE')"
+                >
+                    申请移除资料
                 </el-button>
                 <ul>
                     <li v-for="v in detail.versions" :key="v.id">

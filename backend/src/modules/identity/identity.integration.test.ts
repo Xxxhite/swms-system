@@ -147,6 +147,7 @@ describe.skipIf(!testDatabase)("独立 MySQL 身份集成", () => {
         "hq_receipts",
         "hq_followups",
         "knowledge_categories",
+        "knowledge_review_requests",
         "knowledge_documents",
         "knowledge_versions",
         "knowledge_version_categories",

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import KnowledgeRequests from './KnowledgeRequests.vue'
 import KnowledgeDrafts from './KnowledgeDrafts.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { knowledgeApi, type KnowledgeCategory } from '@/api/modules/knowledge'
@@ -32,6 +34,42 @@ async function save() {
         busy.value = false
     }
 }
+const refreshRequests = ref(0)
+async function requestCategory(
+    row: KnowledgeCategory,
+    kind: 'CATEGORY_RENAME' | 'CATEGORY_REMOVE',
+) {
+    try {
+        const nextName =
+            kind === 'CATEGORY_RENAME'
+                ? (
+                      await ElMessageBox.prompt('请输入新的分类名称', '申请更名', {
+                          inputValue: row.name,
+                          inputValidator: (v: string) => !!v?.trim() && v.trim().length <= 100,
+                      })
+                  ).value.trim()
+                : undefined
+        const { value } = await ElMessageBox.prompt(
+            '请输入操作原因（最多 500 字）',
+            '提交主管确认',
+            { inputValidator: (v: string) => !!v?.trim() && v.trim().length <= 500 },
+        )
+        await knowledgeApi.requestCategory(row.id, {
+            version: row.version,
+            kind,
+            reason: value.trim(),
+            name: nextName,
+        })
+        ElMessage.success('已提交主管确认')
+        refreshRequests.value++
+    } catch {
+        /* 用户取消或请求层提示 */
+    }
+}
+function reloadReviewPage() {
+    void load().catch(() => {})
+    refreshRequests.value++
+}
 </script>
 <template>
     <PageHeader title="知识管理" description="查看授权目录。附件下载和维护需要另有权限。" />
@@ -62,7 +100,39 @@ async function save() {
             <el-table-column prop="name" label="分类" />
             <el-table-column prop="orgName" label="所属组织" />
             <el-table-column prop="description" label="说明" />
+            <el-table-column v-if="store.hasPermission('knowledge:category:maintain')" label="变更">
+                <template #default="{ row }">
+                    <el-button
+                        link
+                        @click="requestCategory(row as KnowledgeCategory, 'CATEGORY_RENAME')"
+                    >
+                        申请更名
+                    </el-button>
+                    <el-button
+                        link
+                        @click="requestCategory(row as KnowledgeCategory, 'CATEGORY_REMOVE')"
+                    >
+                        申请移除
+                    </el-button>
+                </template>
+            </el-table-column>
         </el-table>
     </section>
-    <KnowledgeDrafts v-if="store.hasPermission('knowledge:document:maintain')" :categories="rows" />
+    <KnowledgeDrafts
+        v-if="store.hasPermission('knowledge:document:maintain')"
+        :categories="rows"
+        @requested="refreshRequests++"
+    />
+    <KnowledgeRequests
+        v-if="
+            store.hasPermission('knowledge:change:approve') ||
+            store.hasPermission('knowledge:category:maintain') ||
+            store.hasPermission('knowledge:document:maintain')
+        "
+        :refresh="refreshRequests"
+        :reviewer-id="
+            store.hasPermission('knowledge:change:approve') ? store.profile?.id : undefined
+        "
+        @decided="reloadReviewPage"
+    />
 </template>

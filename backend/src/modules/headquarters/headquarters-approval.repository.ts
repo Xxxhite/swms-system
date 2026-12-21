@@ -6,6 +6,7 @@ import {
   approvalRecords,
   approvalTasks,
   headquartersProjects as projects,
+  headquartersProjectTags,
   organizations,
   permissions,
   rolePermissions,
@@ -35,6 +36,9 @@ type Snapshot = {
   projectName: string
   managerId?: number | null
   signerId?: number | null
+  serviceFieldCode?: string | null
+  objectCodes?: string[]
+  brandCodes?: string[]
   category: Project["category"]
   signingEntity: string | null
   partnerNameSnapshot: string | null
@@ -92,6 +96,7 @@ function snapshotOf(project: Project): Snapshot {
     projectName: project.name,
     managerId: project.managerId,
     signerId: project.signerId,
+    serviceFieldCode: project.serviceFieldCode,
     category: project.category,
     signingEntity: project.signingEntity,
     partnerNameSnapshot: project.partnerNameSnapshot,
@@ -169,6 +174,11 @@ export class HeadquartersApprovalRepository {
         .orderBy(desc(approvalInstances.round))
         .limit(1)
       const round = (last?.round ?? 0) + 1
+      const tags = await tx
+        .select()
+        .from(headquartersProjectTags)
+        .where(eq(headquartersProjectTags.projectId, id))
+        .orderBy(headquartersProjectTags.code)
       const [instance] = await tx
         .insert(approvalInstances)
         .values({
@@ -177,7 +187,11 @@ export class HeadquartersApprovalRepository {
           round,
           applicantId: actor.user.id,
           workflowSnapshot: { nodes: [{ approverIds: [approverId] }] },
-          businessSnapshot: snapshotOf(project),
+          businessSnapshot: {
+            ...snapshotOf(project),
+            objectCodes: tags.filter((tag) => tag.kind === "OBJECT").map((tag) => tag.code),
+            brandCodes: tags.filter((tag) => tag.kind === "BRAND").map((tag) => tag.code),
+          },
         })
         .$returningId()
       const [task] = await tx

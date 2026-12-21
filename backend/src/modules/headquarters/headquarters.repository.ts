@@ -4,6 +4,7 @@ import { db } from "@/db"
 import {
   administrativeRegions,
   headquartersProjectMembers,
+  headquartersProjectTags,
   headquartersProjects as projects,
   organizations,
   users,
@@ -26,6 +27,10 @@ export class HeadquartersRepository {
     const { page = 1, pageSize = 20, category, regionCode, status, dateFrom, dateTo } = query
     const keyword = query.keyword?.trim()
     const owner = query.owner?.trim()
+    const hasTag = (kind: "OBJECT" | "BRAND", code: string) => sql`exists (
+      select 1 from ${headquartersProjectTags} where ${headquartersProjectTags.projectId} = ${projects.id}
+        and ${headquartersProjectTags.kind} = ${kind} and ${headquartersProjectTags.code} = ${code}
+    )`
     const where = and(
       or(
         assigned(actorId),
@@ -41,6 +46,9 @@ export class HeadquartersRepository {
           )
         : undefined,
       category ? eq(projects.category, category) : undefined,
+      query.serviceFieldCode ? eq(projects.serviceFieldCode, query.serviceFieldCode) : undefined,
+      query.objectCode ? hasTag("OBJECT", query.objectCode) : undefined,
+      query.brandCode ? hasTag("BRAND", query.brandCode) : undefined,
       owner
         ? or(
             sql`locate(${owner}, ${director.name}) > 0`,
@@ -81,6 +89,7 @@ export class HeadquartersRepository {
               startDate: projects.startDate,
               endDate: projects.endDate,
               status: projects.status,
+              serviceFieldCode: projects.serviceFieldCode,
               editable: (canEdit
                 ? sql<number>`if(${projects.status} in ('DRAFT', 'RETURNED') and ${assigned(actorId)}, 1, 0)`
                 : sql<number>`0`
@@ -104,11 +113,29 @@ export class HeadquartersRepository {
           .orderBy(desc(matching.updatedAt), desc(matching.id))
           .limit(pageSize)
           .offset((page - 1) * pageSize)
+        const tagRows = list.length
+          ? await tx
+              .select()
+              .from(headquartersProjectTags)
+              .where(
+                inArray(
+                  headquartersProjectTags.projectId,
+                  list.map((row) => row.id),
+                ),
+              )
+              .orderBy(headquartersProjectTags.code)
+          : []
         return {
           list: list.map((row) => ({
             ...row,
             editable: Boolean(row.editable),
             ownProject: Boolean(row.ownProject),
+            objectCodes: tagRows
+              .filter((tag) => tag.projectId === row.id && tag.kind === "OBJECT")
+              .map((tag) => tag.code),
+            brandCodes: tagRows
+              .filter((tag) => tag.projectId === row.id && tag.kind === "BRAND")
+              .map((tag) => tag.code),
           })),
           total: result?.total ?? 0,
           page,

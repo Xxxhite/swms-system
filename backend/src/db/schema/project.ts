@@ -196,6 +196,23 @@ export const headquartersProjectMembers = mysqlTable(
     index("hq_members_user").on(t.userId),
   ],
 )
+/** 每项目每维度的标签值唯一，字典来源于现有机构配置。 */
+export const headquartersProjectTags = mysqlTable(
+  "headquarters_project_tags",
+  {
+    projectId: int("project_id", { unsigned: true }).notNull(),
+    kind: mysqlEnum("kind", ["OBJECT", "BRAND"]).notNull(),
+    code: varchar("code", { length: 100 }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId],
+      foreignColumns: [headquartersProjects.id],
+      name: "hq_tags_project_fk",
+    }),
+    primaryKey({ columns: [t.projectId, t.kind, t.code], name: "hq_project_tag_pk" }),
+  ],
+)
 /** 成员有效归属按人员校验；历史关系保留，团队可服务于多个不同时段项目。 */
 export const projectMemberships = mysqlTable(
   "contract_memberships",

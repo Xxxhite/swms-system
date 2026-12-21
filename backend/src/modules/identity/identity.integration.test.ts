@@ -143,6 +143,7 @@ describe.skipIf(!testDatabase)("独立 MySQL 身份集成", () => {
         "contract_service_points",
         "contract_contracts",
         "contract_projects",
+        "headquarters_project_tags",
         "headquarters_project_members",
         "headquarters_projects",
         "approval_records",

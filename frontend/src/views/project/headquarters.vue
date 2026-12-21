@@ -6,10 +6,12 @@ import { useMock } from '@/api/config'
 import {
     headquartersApi,
     type HeadquartersDraft,
+    type HeadquartersDimensionOptions,
     type HeadquartersQuery,
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersDimensionsDialog from './components/HeadquartersDimensionsDialog.vue'
 import HeadquartersMembersDialog from './components/HeadquartersMembersDialog.vue'
 import HeadquartersApprovalInbox from './components/HeadquartersApprovalInbox.vue'
 import { headquartersApprovalApi, type InitiationHistory } from '@/api/modules/headquartersApproval'
@@ -34,6 +36,9 @@ const initialFilters = () => ({
     keyword: '',
     category: undefined,
     owner: '',
+    serviceFieldCode: undefined,
+    objectCode: undefined,
+    brandCode: undefined,
     regionCode: undefined,
     status: undefined,
     dateFrom: undefined,
@@ -250,7 +255,32 @@ async function openHistory(id: number) {
     }
 }
 
-onMounted(load)
+const canManageDimensions = computed(
+    () => canView.value && store.hasPermission('headquarters:project:dimensions'),
+)
+const dimensionsOpen = ref(false)
+const dimensionsProjectId = ref<number>()
+const dimensionOptions = ref<HeadquartersDimensionOptions>({
+    serviceFields: [],
+    objectTypes: [],
+    brands: [],
+})
+function openDimensions(id: number) {
+    dimensionsProjectId.value = id
+    dimensionsOpen.value = true
+}
+onMounted(() => {
+    void load()
+    if (!useMock && canView.value)
+        void headquartersApi
+            .dimensionOptions()
+            .then((options) => {
+                dimensionOptions.value = options
+            })
+            .catch(() => {
+                /* 请求层已提示 */
+            })
+})
 </script>
 
 <template>
@@ -311,6 +341,51 @@ onMounted(load)
                     <el-form-item label="项目区间止" :error="dateError">
                         <el-date-picker v-model="query.dateTo" value-format="YYYY-MM-DD" />
                     </el-form-item>
+                    <el-form-item label="服务领域">
+                        <el-select
+                            v-model="query.serviceFieldCode"
+                            clearable
+                            filterable
+                            placeholder="全部"
+                        >
+                            <el-option
+                                v-for="item in dimensionOptions.serviceFields"
+                                :key="item.code"
+                                :label="item.name"
+                                :value="item.code"
+                            />
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item label="服务对象">
+                        <el-select
+                            v-model="query.objectCode"
+                            clearable
+                            filterable
+                            placeholder="全部"
+                        >
+                            <el-option
+                                v-for="item in dimensionOptions.objectTypes"
+                                :key="item.code"
+                                :label="item.name"
+                                :value="item.code"
+                            />
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item label="品牌">
+                        <el-select
+                            v-model="query.brandCode"
+                            clearable
+                            filterable
+                            placeholder="全部"
+                        >
+                            <el-option
+                                v-for="item in dimensionOptions.brands"
+                                :key="item.code"
+                                :label="item.name"
+                                :value="item.code"
+                            />
+                        </el-select>
+                    </el-form-item>
                     <el-form-item class="filter-form__actions">
                         <el-button type="primary" native-type="submit">查询</el-button>
                         <el-button @click="reset">重置</el-button>
@@ -359,7 +434,21 @@ onMounted(load)
                         </template>
                     </el-table-column>
                     <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column label="操作" min-width="270">
+                    <el-table-column prop="serviceFieldCode" label="服务领域" min-width="120" />
+                    <!-- @vue-generic {HeadquartersRow} -->
+                    <el-table-column label="服务对象" min-width="115" show-overflow-tooltip>
+                        <template #default="{ row }">
+                            {{ row.objectCodes.join('、') || '—' }}
+                        </template>
+                    </el-table-column>
+                    <!-- @vue-generic {HeadquartersRow} -->
+                    <el-table-column label="品牌" min-width="110" show-overflow-tooltip>
+                        <template #default="{ row }">
+                            {{ row.brandCodes.join('、') || '—' }}
+                        </template>
+                    </el-table-column>
+                    <!-- @vue-generic {HeadquartersRow} -->
+                    <el-table-column label="操作" min-width="340">
                         <template #default="{ row }">
                             <el-button
                                 v-if="row.editable"
@@ -398,6 +487,18 @@ onMounted(load)
                                 @click="openMembers(row.id)"
                             >
                                 成员分工
+                            </el-button>
+                            <el-button
+                                v-if="
+                                    canManageDimensions &&
+                                    row.ownProject &&
+                                    ['DRAFT', 'RETURNED', 'PREPARING'].includes(row.status ?? '')
+                                "
+                                link
+                                type="primary"
+                                @click="openDimensions(row.id)"
+                            >
+                                地区维度
                             </el-button>
                             <span v-if="!row.ownProject">—</span>
                         </template>
@@ -473,6 +574,13 @@ onMounted(load)
                 </div>
             </el-form>
         </el-dialog>
+        <HeadquartersDimensionsDialog
+            v-if="canManageDimensions"
+            v-model="dimensionsOpen"
+            :id="dimensionsProjectId"
+            :options="dimensionOptions"
+            @saved="load"
+        />
         <HeadquartersMembersDialog
             v-if="canManageMembers"
             v-model="membersOpen"

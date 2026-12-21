@@ -15,6 +15,9 @@ export interface HeadquartersRow {
     status: string | null
     editable: boolean
     ownProject: boolean
+    serviceFieldCode: string | null
+    objectCodes: string[]
+    brandCodes: string[]
 }
 
 export interface HeadquartersQuery {
@@ -23,6 +26,9 @@ export interface HeadquartersQuery {
     keyword?: string
     category?: HeadquartersRow['category']
     owner?: string
+    serviceFieldCode?: string
+    objectCode?: string
+    brandCode?: string
     regionCode?: string | null
     status?: string
     dateFrom?: string
@@ -54,7 +60,31 @@ export interface HeadquartersMembers extends HeadquartersMembershipInput {
     candidates: { id: number; name: string; isSupervisor: boolean }[]
 }
 
+type CodeOption = { code: string; name: string }
+export interface HeadquartersDimensionOptions {
+    serviceFields: CodeOption[]
+    objectTypes: CodeOption[]
+    brands: CodeOption[]
+}
+export interface HeadquartersDimensions {
+    id: number
+    version: number
+    districtCode: string | null
+    serviceFieldCode: string | null
+    objectCodes: string[]
+    brandCodes: string[]
+}
+
 export const headquartersApi = {
+    dimensionOptions: (): Promise<HeadquartersDimensionOptions> =>
+        http.get('/headquarters/projects/dimension-options'),
+    dimensions: (id: number): Promise<HeadquartersDimensions> =>
+        http.get('/headquarters/projects/' + id + '/dimensions'),
+    updateDimensions: (
+        id: number,
+        input: Omit<HeadquartersDimensions, 'id'>,
+    ): Promise<{ id: number; version: number }> =>
+        http.put('/headquarters/projects/' + id + '/dimensions', input),
     members: (id: number): Promise<HeadquartersMembers> =>
         http.get('/headquarters/projects/' + id + '/members'),
     updateMembers: (

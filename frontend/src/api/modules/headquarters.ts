@@ -101,7 +101,34 @@ export interface HeadquartersPlanDetails {
     } | null
 }
 
+export interface HeadquartersMetric {
+    id: number | null
+    name: string
+    unit: string
+    definition: string
+    standardId: number | null
+}
+
+export interface HeadquartersMetrics {
+    version: number
+    canEdit: boolean
+    rows: (HeadquartersMetric & {
+        id: number
+        standardCode: string | null
+        standardName: string | null
+        standardDefinition: string | null
+    })[]
+    standards: { id: number; code: string; name: string; definition: string; unit: string }[]
+}
+
 export const headquartersApi = {
+    metrics: (id: number): Promise<HeadquartersMetrics> =>
+        http.get('/headquarters/projects/' + id + '/metrics'),
+    saveMetric: (
+        id: number,
+        input: HeadquartersMetric & { version: number },
+    ): Promise<{ version: number }> => http.put('/headquarters/projects/' + id + '/metrics', input),
+
     plan: (id: number): Promise<HeadquartersPlanDetails> =>
         http.get('/headquarters/projects/' + id + '/plan'),
     savePlan: (

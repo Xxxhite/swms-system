@@ -1,6 +1,7 @@
 import { createHeadquartersApprovalRoutes } from "./headquarters/headquarters-approval.route"
 import { createHeadquartersMemberRoutes } from "./headquarters/headquarters-members.route"
 import { createHeadquartersDimensionRoutes } from "./headquarters/headquarters-dimensions.route"
+import { createHeadquartersMetricRoutes } from "./headquarters/headquarters-metric.route"
 import { createHeadquartersPlanRoutes } from "./headquarters/headquarters-plan.route"
 import { createHeadquartersRoutes } from "./headquarters/headquarters.route"
 import { createFeedbackRoutes } from "./feedback/feedback.route"
@@ -45,6 +46,7 @@ export const modules: AnyElysia[] = [
   createDashboardRoutes(),
   createHeadquartersRoutes(),
   createHeadquartersPlanRoutes(),
+  createHeadquartersMetricRoutes(),
   createHeadquartersDimensionRoutes(),
   createHeadquartersMemberRoutes(),
   createHeadquartersApprovalRoutes(),

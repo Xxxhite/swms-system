@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersMetricsDialog from './components/HeadquartersMetricsDialog.vue'
 import HeadquartersPlanDialog from './components/HeadquartersPlanDialog.vue'
 import HeadquartersDimensionsDialog from './components/HeadquartersDimensionsDialog.vue'
 import HeadquartersMembersDialog from './components/HeadquartersMembersDialog.vue'
@@ -203,6 +204,12 @@ const membersProjectId = ref<number>()
 function openMembers(id: number) {
     membersProjectId.value = id
     membersOpen.value = true
+}
+const metricsOpen = ref(false)
+const metricsProjectId = ref<number>()
+function openMetrics(id: number) {
+    metricsProjectId.value = id
+    metricsOpen.value = true
 }
 const planOpen = ref(false)
 const planProjectId = ref<number>()
@@ -518,7 +525,18 @@ onMounted(() => {
                             >
                                 实施计划
                             </el-button>
-                            <span v-else-if="!row.ownProject">—</span>
+                            <el-button v-else-if="!row.ownProject" link disabled>—</el-button>
+                            <el-button
+                                v-if="
+                                    (row.ownProject || row.memberProject) &&
+                                    row.status === 'PREPARING'
+                                "
+                                link
+                                type="primary"
+                                @click="openMetrics(row.id)"
+                            >
+                                指标口径
+                            </el-button>
                         </template>
                     </el-table-column>
                 </ResponsiveTable>
@@ -599,6 +617,7 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersMetricsDialog v-model="metricsOpen" :id="metricsProjectId" @changed="load" />
         <HeadquartersPlanDialog v-model="planOpen" :id="planProjectId" @changed="load" />
         <HeadquartersMembersDialog
             v-if="canManageMembers"

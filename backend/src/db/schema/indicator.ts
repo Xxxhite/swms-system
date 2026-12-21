@@ -13,7 +13,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core"
 import { organizations, users } from "./identity"
-import { projects, businessTimestamps } from "./project"
+import { projects, headquartersProjects, businessTimestamps } from "./project"
 /** 项目指标表：同名指标依项目及统计口径独立管理。 */
 export const projectIndicators = mysqlTable(
   "contract_indicators",
@@ -80,5 +80,36 @@ export const monthlyReports = mysqlTable(
       foreignColumns: [teamIndicatorTargets.indicatorId, teamIndicatorTargets.teamId],
     }),
     index("monthly_aggregate").on(t.indicatorId, t.teamId, t.status, t.month),
+  ],
+)
+
+/** 总部标准口径与合同包指标相互独立，正式条目须经机构确认。 */
+export const headquartersMetricStandards = mysqlTable("hq_metric_standards", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  code: varchar("code", { length: 64 }).notNull().unique(),
+  name: varchar("name", { length: 150 }).notNull(),
+  unit: varchar("unit", { length: 20 }).notNull(),
+  definition: text("definition").notNull(),
+})
+
+export const headquartersProjectMetrics = mysqlTable(
+  "hq_project_metrics",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true }).notNull(),
+    name: varchar("name", { length: 150 }).notNull(),
+    unit: varchar("unit", { length: 20 }).notNull(),
+    definition: text("definition").notNull(),
+    standardId: int("standard_id", { unsigned: true }).references(
+      () => headquartersMetricStandards.id,
+    ),
+  },
+  (t) => [
+    index("hq_metric_project_idx").on(t.projectId),
+    foreignKey({
+      columns: [t.projectId],
+      foreignColumns: [headquartersProjects.id],
+      name: "hq_metric_project_fk",
+    }),
   ],
 )

@@ -26,6 +26,16 @@ import {
   headquartersClosureReviewPermission,
   headquartersViewPermission,
 } from "./headquarters-permissions"
+import {
+  allocationInput,
+  currentReceivable,
+  validateAllocation,
+} from "./headquarters-receivable-adjustment"
+import { activeInstallments } from "./headquarters-receivable.route"
+import {
+  headquartersInstallmentPermission,
+  headquartersReceivableViewPermission,
+} from "./headquarters-permissions"
 import { headquartersId } from "./headquarters.validation"
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -37,6 +47,7 @@ const input = t.Object(
     report: t.String({ minLength: 1, maxLength: 8000 }),
     actualDate: t.String({ format: "date" }),
     actualAmount: t.String({ minLength: 1, maxLength: 15 }),
+    allocation: t.Optional(allocationInput),
     differenceReason: t.Optional(t.String({ maxLength: 1000 })),
     shortfallReason: t.Optional(t.String({ maxLength: 1000 })),
   },
@@ -139,10 +150,27 @@ export function createHeadquartersClosureRoutes() {
         return ok({
           version: project.version,
           status: project.status,
-          baselineAmount: project.contractAmount,
+          baselineAmount: currentReceivable(project),
           canSubmit,
           ready: canSubmit ? await readiness(db, id) : null,
+          installments:
+            actor.profile.permissions.includes(headquartersReceivableViewPermission) &&
+            actor.profile.permissions.includes(headquartersInstallmentPermission)
+              ? await activeInstallments(db, id)
+              : [],
           candidates,
+          financialCandidates: canSubmit
+            ? await db
+                .select({ id: users.id, name: users.name })
+                .from(users)
+                .where(
+                  and(
+                    closureEligible(project, actor.user.id),
+                    hasStoredPermission(headquartersReceivableViewPermission),
+                  ),
+                )
+                .orderBy(users.name, users.id)
+            : [],
           rows,
         })
       },
@@ -192,19 +220,34 @@ export function createHeadquartersClosureRoutes() {
               )
               .limit(1)
             if (later) throw AppError.badRequest("实际结项日期不能早于已确认服务日期")
-            if (
-              (project.contractAmount === null ||
-                decimalUnits(project.contractAmount, false, 12) !==
-                  decimalUnits(amount, false, 12)) &&
-              !differenceReason
-            )
-              throw AppError.badRequest("结项金额不同于合同基准或基准未配置，须填写金额差异说明")
+            const prior = currentReceivable(project)
+            const changedAmount =
+              prior === null || decimalUnits(prior, false, 12) !== decimalUnits(amount, false, 12)
+            let allocation: Awaited<ReturnType<typeof validateAllocation>> | undefined
+            if (changedAmount && !differenceReason)
+              throw AppError.badRequest("结项金额不同于应收基准或基准未设置，须填写金额差异说明")
+            if (changedAmount || body.allocation) {
+              requirePermission(actor, headquartersReceivableViewPermission)
+              requirePermission(actor, headquartersInstallmentPermission)
+              if (!body.allocation)
+                throw AppError.badRequest("有效应收有变化，须填写全部现行分期的调整金额")
+
+              allocation = await validateAllocation(tx, id, amount, body.allocation)
+            }
             if (ready.shortfalls.length && !shortfallReason)
               throw AppError.badRequest("仍有未达目标的指标，请填写说明交验收人判断")
             const [reviewer] = await tx
               .select({ id: users.id })
               .from(users)
-              .where(and(eq(users.id, body.reviewerId), closureEligible(project, actor.user.id)))
+              .where(
+                and(
+                  eq(users.id, body.reviewerId),
+                  closureEligible(project, actor.user.id),
+                  allocation
+                    ? hasStoredPermission(headquartersReceivableViewPermission)
+                    : undefined,
+                ),
+              )
             if (!reviewer) throw AppError.badRequest("指定验收人不可用，须独立且具备验收和金额权限")
             const [row] = await tx
               .insert(closures)
@@ -215,7 +258,7 @@ export function createHeadquartersClosureRoutes() {
                 baseVersion: project.version,
                 actualDate: body.actualDate,
                 actualAmount: amount,
-                baselineAmount: project.contractAmount,
+                baselineAmount: currentReceivable(project),
                 report,
                 differenceReason,
                 shortfallReason,
@@ -223,6 +266,7 @@ export function createHeadquartersClosureRoutes() {
                   serviceStart: project.startDate,
                   serviceEnd: project.endDate,
                   shortfalls: ready.shortfalls,
+                  ...(allocation ? { allocation } : {}),
                 },
                 submittedAt: new Date(),
               })

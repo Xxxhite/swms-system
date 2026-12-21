@@ -188,7 +188,10 @@ export interface HeadquartersOutcomes {
     }[]
 }
 
+type HeadquartersAllocationRow = { id: number; amount: string }
+type HeadquartersAllocationInputRow = HeadquartersAllocationRow & { name: string }
 export type HeadquartersChangeValue =
+    | { kind: 'AMOUNT'; amount: string; rows: HeadquartersAllocationRow[] }
     | { kind: 'PERIOD'; startDate: string; endDate: string }
     | {
           kind: 'TARGET'
@@ -210,6 +213,9 @@ export interface HeadquartersChangeRow {
     reviewReason: string | null
 }
 export interface HeadquartersChanges {
+    installments: HeadquartersAllocationInputRow[]
+    effectiveAmount: string | null
+    financialCandidates: { id: number; name: string }[]
     rows: HeadquartersChangeRow[]
     canSubmit: boolean
     version: number
@@ -218,6 +224,7 @@ export interface HeadquartersChanges {
     endDate: string | null
 }
 type HeadquartersChangeInput =
+    | { kind: 'AMOUNT'; amount: string; allocation: HeadquartersAllocationRow[] }
     | { kind: 'PERIOD'; startDate: string; endDate: string }
     | { kind: 'TARGET'; metricId: number; quantity: string }
     | { kind: 'TARGET'; metricId: number; criterion: string }
@@ -264,6 +271,8 @@ export interface HeadquartersAssessments {
 }
 
 export interface HeadquartersClosure {
+    financialCandidates: { id: number; name: string }[]
+    installments: HeadquartersAllocationInputRow[]
     status: string | null
     version: number
     baselineAmount: string | null
@@ -312,6 +321,12 @@ export type HeadquartersDispositionTask =
           id: number
           projectName: string
           kind: 'CLOSURE'
+          snapshot?: {
+              allocation?: {
+                  before: HeadquartersAllocationRow[]
+                  after: HeadquartersAllocationRow[]
+              }
+          }
           report: string
           actualDate: string
           actualAmount: string
@@ -330,6 +345,7 @@ export interface HeadquartersInstallmentInput {
     isTail: boolean
 }
 export interface HeadquartersInstallments {
+    initialReceivable: string | null
     paid: string
     balance: string
     overpaid: boolean
@@ -430,6 +446,7 @@ export const headquartersApi = {
             report: string
             actualDate: string
             actualAmount: string
+            allocation?: HeadquartersAllocationRow[]
             differenceReason: string
             shortfallReason: string
         },

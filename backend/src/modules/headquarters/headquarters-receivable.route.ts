@@ -50,6 +50,7 @@ export async function financeProject(
       status: projects.status,
       version: projects.version,
       contractAmount: projects.contractAmount,
+      effectiveReceivable: projects.effectiveReceivable,
       managerId: projects.managerId,
       directorId: projects.directorId,
       ownerOrgId: projects.ownerOrgId,
@@ -170,10 +171,12 @@ export function createHeadquartersReceivableRoutes() {
             ].includes(p.status ?? ""),
           version: p.version,
           status: p.status,
-          receivable: p.contractAmount,
+          receivable: p.effectiveReceivable ?? p.contractAmount,
+          initialReceivable: p.contractAmount,
           total: decimalText(total),
           canEdit:
             actor.profile.permissions.includes(headquartersInstallmentPermission) &&
+            p.effectiveReceivable === null &&
             recorded.length === 0 &&
             p.contractAmount !== null &&
             ["PREPARING", "EXECUTING"].includes(p.status ?? ""),
@@ -209,6 +212,8 @@ export function createHeadquartersReceivableRoutes() {
             const p = await financeProject(tx, id, actor, true)
             if (p.version !== body.version || !["PREPARING", "EXECUTING"].includes(p.status ?? ""))
               throw AppError.conflict("项目版本或阶段已变化，当前不可维护分期")
+            if (p.effectiveReceivable !== null)
+              throw AppError.conflict("应收已通过审批调整，不能直接覆写分期")
             if (await hasReceipts(tx, id)) throw AppError.conflict("已有实际到账，不能直接改写分期")
             if (p.contractAmount === null)
               throw AppError.badRequest("合同应收未配置，不能建立初始分期")

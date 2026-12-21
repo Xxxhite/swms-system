@@ -8,10 +8,20 @@ const data = ref<HeadquartersClosure>()
 const report = ref('')
 const actualDate = ref('')
 const actualAmount = ref('')
+const allocation = ref<{ id: number; name: string; amount: string }[]>([])
+const amountChanged = computed(
+    () =>
+        actualAmount.value.trim() !== '' &&
+        (data.value?.baselineAmount == null ||
+            Number(data.value.baselineAmount) !== Number(actualAmount.value)),
+)
 const differenceReason = ref('')
 const shortfallReason = ref('')
 const reviewerId = ref<number>()
 const busy = ref(false)
+watch(amountChanged, () => {
+    reviewerId.value = undefined
+})
 const blockers = computed(() =>
     Boolean(
         data.value?.ready &&
@@ -24,7 +34,10 @@ const materialStatus = { MISSING: '缺件', UNCHECKED: '未核对', RETURNED: '�
 const status = { PENDING: '待验收', APPROVED: '已通过', RETURNED: '已退回' }
 async function load(id: number) {
     const item = await headquartersApi.closure(id)
-    if (visible.value && props.id === id) data.value = item
+    if (visible.value && props.id === id) {
+        data.value = item
+        allocation.value = item.installments.map(({ id, name, amount }) => ({ id, name, amount }))
+    }
 }
 watch([visible, () => props.id], ([open, id]) => {
     data.value = undefined
@@ -50,6 +63,14 @@ async function submit() {
             report: report.value.trim(),
             actualDate: actualDate.value,
             actualAmount: actualAmount.value.trim(),
+            ...(amountChanged.value && allocation.value.length
+                ? {
+                      allocation: allocation.value.map(({ id, amount }) => ({
+                          id,
+                          amount: amount.trim(),
+                      })),
+                  }
+                : {}),
             differenceReason: differenceReason.value.trim(),
             shortfallReason: shortfallReason.value.trim(),
         })
@@ -67,7 +88,7 @@ async function submit() {
     <el-dialog v-model="visible" title="项目结项及差异说明" width="min(780px, 94vw)">
         <template v-if="data">
             <p>
-                合同基准金额：{{
+                当前应收基准：{{
                     data.baselineAmount ?? '未配置'
                 }}。提交仅进入待验收，不改变合同金额或到账。
             </p>
@@ -101,6 +122,16 @@ async function submit() {
                 <el-form-item label="结项金额">
                     <el-input v-model="actualAmount" inputmode="decimal" maxlength="15" />
                 </el-form-item>
+                <template v-if="amountChanged">
+                    <p v-if="!allocation.length">金额变化需要已配置期次及分期维护权限。</p>
+                    <el-form-item
+                        v-for="row in allocation"
+                        :key="row.id"
+                        :label="'调整期次：' + row.name"
+                    >
+                        <el-input v-model="row.amount" inputmode="decimal" maxlength="15" />
+                    </el-form-item>
+                </template>
                 <el-form-item label="金额差异说明">
                     <el-input
                         v-model="differenceReason"
@@ -115,7 +146,9 @@ async function submit() {
                 <el-form-item label="独立验收人">
                     <el-select v-model="reviewerId" placeholder="选择有权限的验收人">
                         <el-option
-                            v-for="candidate in data.candidates"
+                            v-for="candidate in amountChanged
+                                ? data.financialCandidates
+                                : data.candidates"
                             :key="candidate.id"
                             :value="candidate.id"
                             :label="candidate.name"
@@ -131,7 +164,8 @@ async function submit() {
                         !reviewerId ||
                         !report.trim() ||
                         !actualDate ||
-                        !actualAmount.trim()
+                        !actualAmount.trim() ||
+                        (amountChanged && !allocation.length)
                     "
                 >
                     提交结项验收

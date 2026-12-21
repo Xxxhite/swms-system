@@ -1,0 +1,1 @@
+ALTER TABLE `headquarters_projects` ADD `effective_receivable` decimal(14,2);

@@ -165,6 +165,7 @@ export const headquartersProjects = mysqlTable(
     districtCode: varchar("district_code", { length: 24 }),
     serviceFieldCode: varchar("service_field_code", { length: 100 }),
     contractAmount: decimal("contract_amount", { precision: 14, scale: 2 }),
+    effectiveReceivable: decimal("effective_receivable", { precision: 14, scale: 2 }),
     purpose: text("purpose"),
     status: varchar("status", { length: 32 }),
     ...businessTimestamps(),
@@ -257,7 +258,10 @@ export const projectMemberships = mysqlTable(
 )
 
 /** 总部执行期变更：申请时固定原值、拟值和当前版本，批准才事务内切换。 */
+export type HeadquartersAllocationRow = { id: number; amount: string }
+
 export type HeadquartersChangeValues =
+  | { kind: "AMOUNT"; amount: string; rows: HeadquartersAllocationRow[] }
   | { kind: "PERIOD"; startDate: string; endDate: string }
   | {
       kind: "TARGET"
@@ -323,6 +327,7 @@ export const headquartersClosures = mysqlTable(
       .$type<{
         serviceStart: string | null
         serviceEnd: string | null
+        allocation?: { before: HeadquartersAllocationRow[]; after: HeadquartersAllocationRow[] }
         shortfalls: {
           metricId: number
           name: string

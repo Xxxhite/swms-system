@@ -14,7 +14,17 @@ const emit = defineEmits<{ changed: [] }>()
 const data = ref<HeadquartersChanges>()
 const rows = ref<HeadquartersChangeRow[]>([])
 const metricOptions = ref<HeadquartersMetrics['rows']>([])
-const kind = ref<'TARGET' | 'PERIOD'>('TARGET')
+const kind = ref<'TARGET' | 'PERIOD' | 'AMOUNT'>('TARGET')
+const amount = ref('')
+const allocation = ref<{ id: number; name: string; amount: string }[]>([])
+const candidates = computed(() =>
+    kind.value === 'AMOUNT'
+        ? (data.value?.financialCandidates ?? [])
+        : (data.value?.candidates ?? []),
+)
+watch(kind, () => {
+    reviewerId.value = undefined
+})
 const metricId = ref<number>()
 const metric = computed(() => metricOptions.value.find((row) => row.id === metricId.value))
 const reviewerId = ref<number>()
@@ -29,6 +39,13 @@ const busy = ref(false)
 const labels = { PENDING: '待审批', APPROVED: '已批准', RETURNED: '已退回' }
 
 function show(value: HeadquartersChangeValue) {
+    if (value.kind === 'AMOUNT')
+        return (
+            value.amount +
+            '（' +
+            value.rows.map((row) => '#' + row.id + '：' + row.amount).join('、') +
+            '）'
+        )
     return value.kind === 'PERIOD'
         ? value.startDate + ' 至 ' + value.endDate
         : value.metricName + ' · ' + (value.quantity ?? value.criterion ?? '')
@@ -41,6 +58,8 @@ async function load() {
         const result = await headquartersApi.changes(id)
         if (!visible.value || props.id !== id) return
         data.value = result
+        amount.value = result.effectiveAmount ?? ''
+        allocation.value = result.installments.map(({ id, name, amount }) => ({ id, name, amount }))
         rows.value = result.rows
         startDate.value = result.startDate ?? ''
         endDate.value = result.endDate ?? ''
@@ -55,6 +74,7 @@ watch([visible, () => props.id], ([open]) => {
     if (open) {
         data.value = undefined
         rows.value = []
+        kind.value = 'TARGET'
         metricOptions.value = []
         metricId.value = undefined
         reviewerId.value = undefined
@@ -77,7 +97,18 @@ async function request() {
     const m = metric.value
     busy.value = true
     try {
-        if (kind.value === 'PERIOD') {
+        if (kind.value === 'AMOUNT') {
+            if (!amount.value.trim() || !allocation.value.length) return
+            await headquartersApi.requestChange(id, {
+                ...basic,
+                kind: 'AMOUNT',
+                amount: amount.value.trim(),
+                allocation: allocation.value.map(({ id, amount }) => ({
+                    id,
+                    amount: amount.trim(),
+                })),
+            })
+        } else if (kind.value === 'PERIOD') {
             if (!startDate.value || !endDate.value) return
             await headquartersApi.requestChange(id, {
                 ...basic,
@@ -146,6 +177,7 @@ async function decide(id: number, decision: 'APPROVED' | 'RETURNED') {
                 <el-radio-group v-model="kind">
                     <el-radio value="TARGET">原指标目标</el-radio>
                     <el-radio value="PERIOD">服务周期</el-radio>
+                    <el-radio v-if="data.installments.length" value="AMOUNT">应收及分期</el-radio>
                 </el-radio-group>
             </el-form-item>
             <template v-if="kind === 'TARGET'">
@@ -169,6 +201,18 @@ async function decide(id: number, decision: 'APPROVED' | 'RETURNED') {
                     <el-input v-model="criterion" type="textarea" maxlength="4000" />
                 </el-form-item>
             </template>
+            <template v-else-if="kind === 'AMOUNT'">
+                <el-form-item label="调整后应收">
+                    <el-input v-model="amount" inputmode="decimal" maxlength="15" />
+                </el-form-item>
+                <el-form-item
+                    v-for="row in allocation"
+                    :key="row.id"
+                    :label="'调整期次：' + row.name"
+                >
+                    <el-input v-model="row.amount" inputmode="decimal" maxlength="15" />
+                </el-form-item>
+            </template>
             <template v-else>
                 <el-form-item label="拟定开始日期">
                     <el-input v-model="startDate" type="date" />
@@ -183,10 +227,10 @@ async function decide(id: number, decision: 'APPROVED' | 'RETURNED') {
             <el-form-item label="独立审批人">
                 <el-select
                     v-model="reviewerId"
-                    :placeholder="data.candidates.length ? '选择审批人' : '暂无具备权限的审批人'"
+                    :placeholder="candidates.length ? '选择审批人' : '暂无具备权限的审批人'"
                 >
                     <el-option
-                        v-for="item in data.candidates"
+                        v-for="item in candidates"
                         :key="item.id"
                         :value="item.id"
                         :label="item.name"

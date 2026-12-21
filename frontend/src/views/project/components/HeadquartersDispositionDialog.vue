@@ -99,9 +99,18 @@ async function decide(row: HeadquartersDispositionTask, decision: 'APPROVED' | '
                 <h3>{{ row.projectName }}</h3>
                 <template v-if="row.kind === 'CLOSURE'">
                     <p>
-                        实际结项 {{ row.actualDate }} · 结项金额 {{ row.actualAmount }} · 合同基准
+                        实际结项 {{ row.actualDate }} · 结项金额 {{ row.actualAmount }} ·
+                        申请时应收基准
                         {{ row.baselineAmount ?? '未配置' }}
                     </p>
+                    <ul v-if="row.snapshot?.allocation">
+                        <li v-for="item in row.snapshot.allocation.after" :key="item.id">
+                            期次 #{{ item.id }}：{{
+                                row.snapshot.allocation.before.find((r) => r.id === item.id)?.amount
+                            }}
+                            → {{ item.amount }}
+                        </li>
+                    </ul>
                     <p>{{ row.report }}</p>
                     <p v-if="row.differenceReason">金额差异：{{ row.differenceReason }}</p>
                     <p v-if="row.shortfallReason">未达标：{{ row.shortfallReason }}</p>

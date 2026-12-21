@@ -16,11 +16,26 @@ import { requirePermission } from "@/utils/authorization"
 import { decimalText, decimalUnits } from "@/utils/decimal"
 import { AppError } from "@/utils/errors"
 import { ok } from "@/utils/response"
-import { eligibleLifecycleReviewer } from "./headquarters-lifecycle.authorization"
+import {
+  eligibleLifecycleReviewer,
+  hasStoredPermission,
+} from "./headquarters-lifecycle.authorization"
 import {
   headquartersChangePermission,
   headquartersChangeReviewPermission,
   headquartersViewPermission,
+} from "./headquarters-permissions"
+import {
+  allocationInput,
+  applyAllocation,
+  currentReceivable,
+  validateAllocation,
+} from "./headquarters-receivable-adjustment"
+import { activeInstallments } from "./headquarters-receivable.route"
+import {
+  headquartersAmountPermission,
+  headquartersInstallmentPermission,
+  headquartersReceivableViewPermission,
 } from "./headquarters-permissions"
 import { headquartersId } from "./headquarters.validation"
 
@@ -30,7 +45,9 @@ const submit = t.Object(
     version: t.Integer({ minimum: 1 }),
     reviewerId: positiveId,
     reason: t.String({ minLength: 1, maxLength: 500 }),
-    kind: t.Union([t.Literal("PERIOD"), t.Literal("TARGET")]),
+    kind: t.Union([t.Literal("PERIOD"), t.Literal("TARGET"), t.Literal("AMOUNT")]),
+    amount: t.Optional(t.String({ minLength: 1, maxLength: 15 })),
+    allocation: t.Optional(allocationInput),
     metricId: t.Optional(positiveId),
     startDate: t.Optional(t.String({ format: "date" })),
     endDate: t.Optional(t.String({ format: "date" })),
@@ -105,8 +122,34 @@ export function createHeadquartersChangeRoutes() {
               )
               .orderBy(users.name, users.id)
           : []
+        const mayAdjust = [
+          headquartersAmountPermission,
+          headquartersReceivableViewPermission,
+          headquartersInstallmentPermission,
+        ].every((code) => actor.profile.permissions.includes(code))
+        const financialCandidates =
+          canSubmit && mayAdjust
+            ? await db
+                .select({ id: users.id, name: users.name })
+                .from(users)
+                .where(
+                  and(
+                    eligibleLifecycleReviewer(
+                      headquartersChangeReviewPermission,
+                      project,
+                      actor.user.id,
+                    ),
+                    hasStoredPermission(headquartersAmountPermission),
+                    hasStoredPermission(headquartersReceivableViewPermission),
+                  ),
+                )
+                .orderBy(users.name, users.id)
+            : []
         return ok({
-          rows,
+          installments: mayAdjust ? await activeInstallments(db, id) : [],
+          effectiveAmount: mayAdjust ? currentReceivable(project) : null,
+          financialCandidates,
+          rows: rows.filter((row) => mayAdjust || row.after.kind !== "AMOUNT"),
           version: project.version,
           canSubmit,
           candidates,
@@ -124,6 +167,13 @@ export function createHeadquartersChangeRoutes() {
         const applicantId = actor.user.id,
           reason = body.reason.trim()
         if (!reason) throw AppError.badRequest("请填写变更原因")
+        if (body.kind === "AMOUNT") {
+          requirePermission(actor, headquartersAmountPermission)
+          requirePermission(actor, headquartersReceivableViewPermission)
+          requirePermission(actor, headquartersInstallmentPermission)
+        } else if (body.amount !== undefined || body.allocation !== undefined) {
+          throw AppError.badRequest("非金额变更不能更改分期金额")
+        }
         return ok(
           await db.transaction(async (tx) => {
             const [project] = await tx
@@ -151,11 +201,35 @@ export function createHeadquartersChangeRoutes() {
                     project,
                     applicantId,
                   ),
+                  body.kind === "AMOUNT"
+                    ? hasStoredPermission(headquartersAmountPermission)
+                    : undefined,
+                  body.kind === "AMOUNT"
+                    ? hasStoredPermission(headquartersReceivableViewPermission)
+                    : undefined,
                 ),
               )
             if (!reviewer) throw AppError.badRequest("指定审批人不可用，不允许自审或跨组织审批")
             let before: HeadquartersChangeValues, after: HeadquartersChangeValues
-            if (body.kind === "PERIOD") {
+            if (body.kind === "AMOUNT") {
+              if (
+                !body.amount ||
+                !body.allocation ||
+                body.metricId !== undefined ||
+                body.startDate !== undefined ||
+                body.endDate !== undefined ||
+                body.quantity !== undefined ||
+                body.criterion !== undefined
+              )
+                throw AppError.badRequest("金额变更只能填写金额及完整分期")
+              const prior = currentReceivable(project)
+              if (prior === null) throw AppError.conflict("未配置初始应收，不能变更")
+              const amount = decimalText(decimalUnits(body.amount.trim(), false, 12))
+              if (amount === prior) throw AppError.badRequest("应收金额没有变化")
+              const allocation = await validateAllocation(tx, id, amount, body.allocation)
+              before = { kind: "AMOUNT", amount: prior, rows: allocation.before }
+              after = { kind: "AMOUNT", amount, rows: allocation.after }
+            } else if (body.kind === "PERIOD") {
               if (
                 !body.startDate ||
                 !body.endDate ||
@@ -261,7 +335,14 @@ export function createHeadquartersChangeRoutes() {
                 ),
               ),
             )
-          if (reviewer) visible.push({ ...row.change, projectName: row.projectName })
+          if (
+            reviewer &&
+            (row.change.after.kind !== "AMOUNT" ||
+              [headquartersAmountPermission, headquartersReceivableViewPermission].every((code) =>
+                actor.profile.permissions.includes(code),
+              ))
+          )
+            visible.push({ ...row.change, projectName: row.projectName })
         }
         return ok(visible)
       },
@@ -302,6 +383,21 @@ export function createHeadquartersChangeRoutes() {
                 ),
               )
             if (!reviewer) throw AppError.notFound("待审批变更不存在")
+            if (row.after.kind === "AMOUNT") {
+              requirePermission(actor, headquartersAmountPermission)
+              requirePermission(actor, headquartersReceivableViewPermission)
+              const [financeReviewer] = await tx
+                .select({ id: users.id })
+                .from(users)
+                .where(
+                  and(
+                    eq(users.id, actor.user.id),
+                    hasStoredPermission(headquartersAmountPermission),
+                    hasStoredPermission(headquartersReceivableViewPermission),
+                  ),
+                )
+              if (!financeReviewer) throw AppError.forbidden("已丧失财务审批权限")
+            }
             if (row.status !== "PENDING" || project.status !== "EXECUTING")
               throw AppError.conflict("申请已处理或项目状态已变化")
             let resultingVersion: number | null = null
@@ -310,7 +406,18 @@ export function createHeadquartersChangeRoutes() {
                 throw AppError.conflict("基线已变化，请退回并重新申请")
               resultingVersion = project.version + 1
               const change = row.after
-              if (change.kind === "PERIOD") {
+              if (change.kind === "AMOUNT") {
+                if (
+                  row.before.kind !== "AMOUNT" ||
+                  currentReceivable(project) !== row.before.amount
+                )
+                  throw AppError.conflict("应收基线已变化，请退回并重新申请")
+                await applyAllocation(tx, project, change.amount, row.before.rows, change.rows)
+                await tx
+                  .update(projects)
+                  .set({ version: resultingVersion })
+                  .where(eq(projects.id, project.id))
+              } else if (change.kind === "PERIOD") {
                 await checkPeriod(tx, project.id, change.startDate, change.endDate)
                 await tx
                   .update(projects)

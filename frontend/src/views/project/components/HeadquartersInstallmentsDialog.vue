@@ -73,7 +73,10 @@ async function save() {
     <el-dialog v-model="visible" title="应收分期" width="min(760px, 94vw)">
         <template v-if="state">
             <p>
-                合同初始应收：{{ state.receivable ?? '未配置' }} · 已保存分期合计：{{ state.total }}
+                合同初始应收：{{ state.initialReceivable ?? '未配置' }} · 有效应收：{{
+                    state.receivable ?? '未配置'
+                }}
+                · 已保存分期合计：{{ state.total }}
             </p>
             <p>
                 已收：{{ state.paid }} · 应收差额：{{ state.balance }}

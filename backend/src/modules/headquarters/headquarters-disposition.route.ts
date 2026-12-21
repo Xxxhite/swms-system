@@ -19,6 +19,8 @@ import {
   hasStoredPermission,
 } from "./headquarters-lifecycle.authorization"
 import { requiredMaterialBlockers } from "./headquarters-material.route"
+import { applyAllocation, currentReceivable } from "./headquarters-receivable-adjustment"
+import { headquartersReceivableViewPermission } from "./headquarters-permissions"
 import { headquartersId } from "./headquarters.validation"
 import {
   headquartersViewPermission,
@@ -207,11 +209,17 @@ export function createHeadquartersDispositionRoutes() {
                 baselineAmount: closures.baselineAmount,
                 differenceReason: closures.differenceReason,
                 shortfallReason: closures.shortfallReason,
+                snapshot: closures.snapshot,
               })
               .from(closures)
               .where(eq(closures.id, row.id))
             if (item)
-              visible.push({ id: row.id, projectName: row.projectName, kind: "CLOSURE", ...item })
+              if (
+                item?.snapshot.allocation &&
+                !actor.profile.permissions.includes(headquartersReceivableViewPermission)
+              )
+                continue
+            visible.push({ id: row.id, projectName: row.projectName, kind: "CLOSURE", ...item })
           } else {
             const [item] = await db
               .select({ reason: terminations.reason })
@@ -279,6 +287,34 @@ export function createHeadquartersDispositionRoutes() {
             if (body.decision === "APPROVED") {
               await pendingWork(tx, p.id)
               if (isClosure) {
+                const [closure] = await tx
+                  .select({ snapshot: closures.snapshot, amount: closures.actualAmount })
+                  .from(closures)
+                  .where(eq(closures.id, id))
+                  .for("update")
+                if (!closure) throw AppError.notFound("结项不存在")
+                if (closure.snapshot.allocation) {
+                  requirePermission(actor, headquartersReceivableViewPermission)
+                  const [financeReviewer] = await tx
+                    .select({ id: users.id })
+                    .from(users)
+                    .where(
+                      and(
+                        eq(users.id, actor.user.id),
+                        hasStoredPermission(headquartersReceivableViewPermission),
+                      ),
+                    )
+                  if (!financeReviewer) throw AppError.forbidden("已丧失财务审核权限")
+                  await applyAllocation(
+                    tx,
+                    p,
+                    closure.amount,
+                    closure.snapshot.allocation.before,
+                    closure.snapshot.allocation.after,
+                  )
+                } else if (currentReceivable(p) !== closure.amount) {
+                  throw AppError.conflict("缺少已确认的分期调差，请退回并重新提交")
+                }
                 const materials = await requiredMaterialBlockers(tx, p.id)
                 if (materials.length)
                   throw AppError.conflict(

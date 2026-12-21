@@ -7,7 +7,16 @@ export const headquartersAmountPermission = "headquarters:project:amount"
 export const headquartersSubmitPermission = "headquarters:project:submit"
 export const headquartersApprovePermission = "headquarters:project:approve"
 
+export const headquartersMembersPermission = "headquarters:project:members"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersMembersPermission,
+    name: "维护本人总部项目成员与岗位",
+    module: "headquarters",
+    resource: "project",
+    action: "members",
+  },
   {
     code: headquartersSubmitPermission,
     name: "提交本人总部项目立项",

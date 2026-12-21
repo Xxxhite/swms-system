@@ -8,6 +8,7 @@ import {
   int,
   mysqlEnum,
   mysqlTable,
+  primaryKey,
   text,
   varchar,
   uniqueIndex,
@@ -173,6 +174,26 @@ export const headquartersProjects = mysqlTable(
       foreignColumns: [administrativeRegions.code],
       name: "hq_project_district_fk",
     }),
+  ],
+)
+/** 总部成员可参与多个项目，独立于合同包有效归属。 */
+export const headquartersProjectMembers = mysqlTable(
+  "headquarters_project_members",
+  {
+    projectId: int("project_id", { unsigned: true }).notNull(),
+    userId: int("user_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    role: mysqlEnum("role", ["MEMBER", "SUPERVISOR"]).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId],
+      foreignColumns: [headquartersProjects.id],
+      name: "hq_members_project_fk",
+    }),
+    primaryKey({ columns: [t.projectId, t.userId], name: "hq_project_member_pk" }),
+    index("hq_members_user").on(t.userId),
   ],
 )
 /** 成员有效归属按人员校验；历史关系保留，团队可服务于多个不同时段项目。 */

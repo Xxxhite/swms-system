@@ -10,6 +10,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersMembersDialog from './components/HeadquartersMembersDialog.vue'
 import HeadquartersApprovalInbox from './components/HeadquartersApprovalInbox.vue'
 import { headquartersApprovalApi, type InitiationHistory } from '@/api/modules/headquartersApproval'
 import { useUserStore } from '@/stores/user'
@@ -188,6 +189,15 @@ const canSubmit = computed(
     () => canDraft.value && store.hasPermission('headquarters:project:submit'),
 )
 const canApprove = computed(() => store.hasPermission('headquarters:project:approve'))
+const canManageMembers = computed(
+    () => canView.value && store.hasPermission('headquarters:project:members'),
+)
+const membersOpen = ref(false)
+const membersProjectId = ref<number>()
+function openMembers(id: number) {
+    membersProjectId.value = id
+    membersOpen.value = true
+}
 const approvalOpen = ref(false)
 const submission = ref<{ id: number; name: string; version: number }>()
 const submitOpen = ref(false)
@@ -349,7 +359,7 @@ onMounted(load)
                         </template>
                     </el-table-column>
                     <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column label="操作" min-width="215">
+                    <el-table-column label="操作" min-width="270">
                         <template #default="{ row }">
                             <el-button
                                 v-if="row.editable"
@@ -376,6 +386,18 @@ onMounted(load)
                                 @click="openHistory(row.id)"
                             >
                                 审批记录
+                            </el-button>
+                            <el-button
+                                v-if="
+                                    canManageMembers &&
+                                    row.ownProject &&
+                                    ['DRAFT', 'RETURNED', 'PREPARING'].includes(row.status ?? '')
+                                "
+                                link
+                                type="primary"
+                                @click="openMembers(row.id)"
+                            >
+                                成员分工
                             </el-button>
                             <span v-if="!row.ownProject">—</span>
                         </template>
@@ -451,6 +473,12 @@ onMounted(load)
                 </div>
             </el-form>
         </el-dialog>
+        <HeadquartersMembersDialog
+            v-if="canManageMembers"
+            v-model="membersOpen"
+            :id="membersProjectId"
+            @saved="load"
+        />
         <HeadquartersApprovalInbox v-if="canApprove" v-model="approvalOpen" @changed="load" />
         <el-dialog
             v-model="submitOpen"

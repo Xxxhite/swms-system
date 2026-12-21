@@ -33,6 +33,8 @@ type Snapshot = {
   version: number
   code: string
   projectName: string
+  managerId?: number | null
+  signerId?: number | null
   category: Project["category"]
   signingEntity: string | null
   partnerNameSnapshot: string | null
@@ -88,6 +90,8 @@ function snapshotOf(project: Project): Snapshot {
     version: project.version,
     code: project.code,
     projectName: project.name,
+    managerId: project.managerId,
+    signerId: project.signerId,
     category: project.category,
     signingEntity: project.signingEntity,
     partnerNameSnapshot: project.partnerNameSnapshot,

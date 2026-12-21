@@ -41,7 +41,27 @@ export interface HeadquartersDraft {
     contractAmount?: string | null
 }
 
+export interface HeadquartersMembershipInput {
+    version: number
+    managerId: number | null
+    signerId: number | null
+    members: { userId: number; role: 'MEMBER' | 'SUPERVISOR' }[]
+}
+
+export interface HeadquartersMembers extends HeadquartersMembershipInput {
+    id: number
+    ownerOrgId: number
+    candidates: { id: number; name: string; isSupervisor: boolean }[]
+}
+
 export const headquartersApi = {
+    members: (id: number): Promise<HeadquartersMembers> =>
+        http.get('/headquarters/projects/' + id + '/members'),
+    updateMembers: (
+        id: number,
+        input: HeadquartersMembershipInput,
+    ): Promise<{ id: number; version: number }> =>
+        http.put('/headquarters/projects/' + id + '/members', input),
     draft: (
         id: number,
     ): Promise<HeadquartersDraft & { id: number; code: string; version: number }> =>

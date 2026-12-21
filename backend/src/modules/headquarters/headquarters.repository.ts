@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/mysql-core"
 import { db } from "@/db"
 import {
   administrativeRegions,
+  headquartersProjectMembers,
   headquartersProjects as projects,
   organizations,
   users,
@@ -28,6 +29,9 @@ export class HeadquartersRepository {
     const where = and(
       or(
         assigned(actorId),
+        sql`exists (select 1 from ${headquartersProjectMembers}
+          where ${headquartersProjectMembers.projectId} = ${projects.id}
+            and ${headquartersProjectMembers.userId} = ${actorId})`,
         managedOrgIds.length ? inArray(projects.ownerOrgId, managedOrgIds) : undefined,
       ),
       keyword

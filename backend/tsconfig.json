@@ -4,8 +4,6 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "types": ["bun-types"],
-    "ignoreDeprecations": "6.0",
-    "baseUrl": ".",
     "paths": { "@/*": ["./src/*"] },
     "noEmit": true,
     "strict": true,

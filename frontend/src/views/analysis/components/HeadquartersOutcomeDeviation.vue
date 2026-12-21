@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useUserStore } from '@/stores/user'
+import HeadquartersFollowupForm from './HeadquartersFollowupForm.vue'
+const store = useUserStore()
+const followupOpen = ref(false)
+const source = ref<{ projectId: number; id: number; kind: 'OUTCOME'; name: string }>()
 import {
     headquartersAnalysisApi,
     type HeadquartersReportQuery,
@@ -32,6 +37,10 @@ watch(
     () => void refresh(),
     { immediate: true },
 )
+function openFollowup(projectId: number, id: number, name: string) {
+    source.value = { projectId, id, kind: 'OUTCOME', name }
+    followupOpen.value = true
+}
 </script>
 <template>
     <section v-loading="busy">
@@ -60,6 +69,23 @@ watch(
                 <el-table-column prop="completed" label="有效完成" />
                 <el-table-column prop="shortfall" label="尚差" />
                 <el-table-column prop="rate" label="完成率 (%)" />
+                <el-table-column
+                    v-if="
+                        store.hasPermission('headquarters:project:followup-create') &&
+                        store.hasPermission('headquarters:project:followup-view')
+                    "
+                    label="跟进"
+                >
+                    <template #default="{ row }">
+                        <el-button
+                            v-if="Number(row.shortfall) > 0"
+                            link
+                            @click="openFollowup(row.projectId, row.id, row.name)"
+                        >
+                            创建成果跟进
+                        </el-button>
+                    </template>
+                </el-table-column>
             </el-table>
             <h4>定性标准与已确认事实</h4>
             <el-table :data="report.qualitative" empty-text="无定性原指标">
@@ -72,5 +98,6 @@ watch(
                 尚未配置目标：{{ report.unconfigured.length }} 个。未映射原指标保持各自口径。
             </p>
         </template>
+        <HeadquartersFollowupForm v-model="followupOpen" :source="source" />
     </section>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import type { ReportKind } from '@/api/management-types'
 import { reportLabels } from '@/api/management-types'
@@ -19,7 +20,12 @@ const kinds = computed(
                 (kind === 'resources' && store.hasPermission('resource:view')),
         ) as [ReportKind, string][],
 )
-const active = ref<ReportKind | 'quality' | 'headquarters'>('progress')
+const route = useRoute()
+const active = ref<ReportKind | 'quality' | 'headquarters'>(
+    route.query.section === 'followups' && store.hasPermission('headquarters:project:view')
+        ? 'headquarters'
+        : 'progress',
+)
 </script>
 <template>
     <el-card>

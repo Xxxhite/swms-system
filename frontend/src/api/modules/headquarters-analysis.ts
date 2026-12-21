@@ -77,7 +77,40 @@ export interface HeadquartersRiskReport {
     asOf: string
     rows: HeadquartersRiskRow[]
 }
+type HeadquartersFollowupInput = {
+    projectId: number
+    sourceKind: 'OUTCOME' | 'RECEIVABLE'
+    sourceId: number
+    ownerId: number
+    title: string
+    notes: string
+    dueDate: string
+    requestKey: string
+}
+export interface HeadquartersFollowup {
+    id: number
+    projectId: number
+    projectName: string
+    title: string
+    notes: string
+    sourceKind: 'OUTCOME' | 'RECEIVABLE'
+    sourceId: number
+    ownerId: number
+    ownerName: string
+    dueDate: string
+    result: string | null
+    completedAt: string | null
+    version: number
+}
 export const headquartersAnalysisApi = {
+    followups: (filters: { mine?: boolean; open?: boolean }): Promise<HeadquartersFollowup[]> =>
+        http.get('/analysis/headquarters/followups', filters),
+    followupCandidates: (id: number, financial: boolean): Promise<{ id: number; name: string }[]> =>
+        http.get('/analysis/headquarters/followups/candidates/' + id, { financial }),
+    createFollowup: (body: HeadquartersFollowupInput): Promise<unknown> =>
+        http.post('/analysis/headquarters/followups', body),
+    completeFollowup: (id: number, body: { version: number; result: string }): Promise<unknown> =>
+        http.post('/analysis/headquarters/followups/' + id + '/complete', body),
     receivableRisk: (
         query: HeadquartersReportQuery & { receivedFrom?: string; receivedTo?: string },
     ): Promise<HeadquartersRiskReport> =>

@@ -22,6 +22,7 @@ const signer = alias(users, "headquarters_report_signer")
 const idFilter = t.Numeric({ minimum: 1, maximum: 4294967295, multipleOf: 1 })
 const codeFilter = t.String({ minLength: 1, maxLength: 100 })
 export const headquartersReportQuery = t.Object({
+  projectId: t.Optional(idFilter),
   keyword: t.Optional(t.String({ maxLength: 150 })),
   sourceId: t.Optional(idFilter),
   regionCode: t.Optional(codeFilter),
@@ -81,6 +82,7 @@ export async function reportPopulation(tx: Query, actor: Actor, q: HeadquartersR
     .where(
       and(
         headquartersReportScope(actor),
+        q.projectId !== undefined ? eq(projects.id, q.projectId) : undefined,
         or(
           isNull(projects.status),
           inArray(projects.status, [

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useMock } from '@/api/config'
 import PageHeader from '@/components/PageHeader.vue'
+import HeadquartersFollowups from '../analysis/components/HeadquartersFollowups.vue'
 import DutyPanel from './components/DutyPanel.vue'
 import { useUserStore } from '@/stores/user'
 import ShortcutItem from './components/ShortcutItem.vue'
@@ -22,6 +23,17 @@ const roleNames = computed(() => userStore.profile?.roleNames.join('、') || '�
         />
 
         <DutyPanel />
+        <HeadquartersFollowups
+            v-if="
+                [
+                    'analysis:view',
+                    'analysis:report:view',
+                    'headquarters:project:view',
+                    'headquarters:project:followup-view',
+                ].every((p) => userStore.hasPermission(p))
+            "
+            overview
+        />
         <section aria-labelledby="shortcuts-title">
             <h2 id="shortcuts-title" class="dashboard__section-title">常用功能</h2>
             <div v-if="userStore.menus.length" class="dashboard__shortcuts">

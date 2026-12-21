@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import HeadquartersFollowups from './HeadquartersFollowups.vue'
+import { useRoute } from 'vue-router'
 import HeadquartersReceivableRisk from './HeadquartersReceivableRisk.vue'
 import { useUserStore } from '@/stores/user'
 import HeadquartersOutcomeDeviation from './HeadquartersOutcomeDeviation.vue'
@@ -21,7 +23,10 @@ const filters = ref({
 })
 const report = ref<HeadquartersDistribution>()
 const requested = ref<HeadquartersReportQuery>({})
-const section = ref<'distribution' | 'outcomes' | 'risk'>('distribution')
+const route = useRoute()
+const section = ref<'distribution' | 'outcomes' | 'risk' | 'followups'>(
+    route.query.section === 'followups' ? 'followups' : 'distribution',
+)
 const store = useUserStore()
 const canViewRisk = computed(
     () =>
@@ -101,11 +106,22 @@ onMounted(() => void refresh())
             <el-radio-button value="distribution">项目分布与签约</el-radio-button>
             <el-radio-button value="outcomes">成果偏差</el-radio-button>
             <el-radio-button v-if="canViewRisk" value="risk">回款风险</el-radio-button>
+            <el-radio-button
+                v-if="store.hasPermission('headquarters:project:followup-view')"
+                value="followups"
+            >
+                风险跟进
+            </el-radio-button>
         </el-radio-group>
         <HeadquartersOutcomeDeviation v-if="section === 'outcomes'" :base="requested" />
         <HeadquartersReceivableRisk
             v-else-if="section === 'risk' && canViewRisk"
             :base="requested"
+        />
+        <HeadquartersFollowups
+            v-else-if="
+                section === 'followups' && store.hasPermission('headquarters:project:followup-view')
+            "
         />
         <template v-else-if="report">
             <p>

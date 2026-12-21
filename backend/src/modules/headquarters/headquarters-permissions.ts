@@ -37,7 +37,32 @@ export const headquartersInstallmentPermission = "headquarters:project:installme
 export const headquartersReceiptPermission = "headquarters:project:receipt"
 export const headquartersReceiptReviewPermission = "headquarters:project:receipt-review"
 
+export const headquartersFollowupView = "headquarters:project:followup-view"
+export const headquartersFollowupCreate = "headquarters:project:followup-create"
+export const headquartersFollowupComplete = "headquarters:project:followup-complete"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersFollowupView,
+    name: "查看授权总部风险跟进",
+    module: "headquarters",
+    resource: "project",
+    action: "followup-view",
+  },
+  {
+    code: headquartersFollowupCreate,
+    name: "创建授权总部风险跟进",
+    module: "headquarters",
+    resource: "project",
+    action: "followup-create",
+  },
+  {
+    code: headquartersFollowupComplete,
+    name: "办结本人总部风险跟进",
+    module: "headquarters",
+    resource: "project",
+    action: "followup-complete",
+  },
   {
     code: headquartersReceiptPermission,
     name: "登记总部项目到账及申请更正",

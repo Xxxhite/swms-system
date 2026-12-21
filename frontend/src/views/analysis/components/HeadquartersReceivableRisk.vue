@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useUserStore } from '@/stores/user'
+import HeadquartersFollowupForm from './HeadquartersFollowupForm.vue'
+const store = useUserStore()
+const followupOpen = ref(false)
+const source = ref<{ projectId: number; id: number; kind: 'RECEIVABLE'; name: string }>()
 import {
     headquartersAnalysisApi,
     type HeadquartersRiskReport,
@@ -31,6 +36,10 @@ watch(
     () => void refresh(),
     { immediate: true },
 )
+function openFollowup(projectId: number, i: { id: number; name: string }) {
+    source.value = { projectId, id: i.id, kind: 'RECEIVABLE', name: i.name }
+    followupOpen.value = true
+}
 </script>
 <template>
     <section v-loading="busy">
@@ -51,6 +60,27 @@ watch(
             <el-button native-type="submit" type="primary">筛选到账</el-button>
         </el-form>
         <el-table v-if="report" :data="report.rows" empty-text="无匹配的授权项目">
+            <el-table-column type="expand">
+                <template #default="{ row }">
+                    <ul>
+                        <li v-for="i in row.installments" :key="i.id">
+                            {{ i.name }}：逾期余额 {{ i.overdueBalance }}，到期日
+                            {{ i.dueDate ?? '待定' }}
+                            <el-button
+                                v-if="
+                                    Number(i.overdueBalance) > 0 &&
+                                    store.hasPermission('headquarters:project:followup-create') &&
+                                    store.hasPermission('headquarters:project:followup-view')
+                                "
+                                link
+                                @click="openFollowup(row.id, i)"
+                            >
+                                创建回款跟进
+                            </el-button>
+                        </li>
+                    </ul>
+                </template>
+            </el-table-column>
             <el-table-column prop="name" label="项目" />
             <el-table-column prop="contract" label="合同初始额" />
             <el-table-column prop="settlement" label="批准结项额" />
@@ -71,5 +101,6 @@ watch(
                 </template>
             </el-table-column>
         </el-table>
+        <HeadquartersFollowupForm v-model="followupOpen" :source="source" />
     </section>
 </template>

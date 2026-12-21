@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersOutcomesDialog from './components/HeadquartersOutcomesDialog.vue'
 import HeadquartersMetricsDialog from './components/HeadquartersMetricsDialog.vue'
 import HeadquartersPlanDialog from './components/HeadquartersPlanDialog.vue'
 import HeadquartersDimensionsDialog from './components/HeadquartersDimensionsDialog.vue'
@@ -31,6 +32,7 @@ const statuses: Record<string, string> = {
     DRAFT: '草稿',
     PENDING: '待立项审批',
     PREPARING: '筹备中',
+    EXECUTING: '执行中',
     RETURNED: '已退回',
     UNFILLED: '待补录',
 }
@@ -204,6 +206,15 @@ const membersProjectId = ref<number>()
 function openMembers(id: number) {
     membersProjectId.value = id
     membersOpen.value = true
+}
+const canRegisterOutcome = computed(
+    () => canView.value && store.hasPermission('headquarters:project:outcome'),
+)
+const outcomesOpen = ref(false)
+const outcomesProjectId = ref<number>()
+function openOutcomes(id: number) {
+    outcomesProjectId.value = id
+    outcomesOpen.value = true
 }
 const metricsOpen = ref(false)
 const metricsProjectId = ref<number>()
@@ -517,7 +528,7 @@ onMounted(() => {
                             <el-button
                                 v-if="
                                     (row.ownProject || row.memberProject) &&
-                                    row.status === 'PREPARING'
+                                    ['PREPARING', 'EXECUTING'].includes(row.status ?? '')
                                 "
                                 link
                                 type="primary"
@@ -529,13 +540,25 @@ onMounted(() => {
                             <el-button
                                 v-if="
                                     (row.ownProject || row.memberProject) &&
-                                    row.status === 'PREPARING'
+                                    ['PREPARING', 'EXECUTING'].includes(row.status ?? '')
                                 "
                                 link
                                 type="primary"
                                 @click="openMetrics(row.id)"
                             >
                                 指标口径
+                            </el-button>
+                            <el-button
+                                v-if="
+                                    canRegisterOutcome &&
+                                    (row.managerProject || row.memberProject) &&
+                                    row.status === 'EXECUTING'
+                                "
+                                link
+                                type="primary"
+                                @click="openOutcomes(row.id)"
+                            >
+                                成果登记
                             </el-button>
                         </template>
                     </el-table-column>
@@ -617,6 +640,7 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersOutcomesDialog v-model="outcomesOpen" :id="outcomesProjectId" />
         <HeadquartersMetricsDialog v-model="metricsOpen" :id="metricsProjectId" @changed="load" />
         <HeadquartersPlanDialog v-model="planOpen" :id="planProjectId" @changed="load" />
         <HeadquartersMembersDialog

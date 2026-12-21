@@ -16,6 +16,7 @@ export interface HeadquartersRow {
     editable: boolean
     ownProject: boolean
     memberProject: boolean
+    managerProject: boolean
     serviceFieldCode: string | null
     objectCodes: string[]
     brandCodes: string[]
@@ -93,6 +94,7 @@ export interface HeadquartersPlanDetails {
     startDate: string | null
     endDate: string | null
     canEdit: boolean
+    canStart: boolean
     plan: {
         summary: string
         milestones: HeadquartersMilestone[]
@@ -129,7 +131,40 @@ export interface HeadquartersMetrics {
     standards: { id: number; code: string; name: string; definition: string; unit: string }[]
 }
 
+export interface HeadquartersOutcomes {
+    canCreate: boolean
+    startDate: string | null
+    endDate: string | null
+    options: { id: number; name: string; unit: string; kind: 'QUANTITATIVE' | 'QUALITATIVE' }[]
+    rows: {
+        id: number
+        metricName: string
+        unit: string
+        serviceDate: string
+        sourceDescription: string
+        quantity: string | null
+        description: string | null
+        status: string
+    }[]
+}
+
 export const headquartersApi = {
+    start: (id: number, version: number): Promise<{ version: number }> =>
+        http.post('/headquarters/projects/' + id + '/start', { version }),
+    outcomes: (id: number): Promise<HeadquartersOutcomes> =>
+        http.get('/headquarters/projects/' + id + '/outcomes'),
+    createOutcome: (
+        id: number,
+        input: {
+            metricId: number
+            serviceDate: string
+            sourceDescription: string
+            requestKey: string
+            quantity?: string
+            description?: string
+        },
+    ): Promise<{ id: number }> => http.post('/headquarters/projects/' + id + '/outcomes', input),
+
     metrics: (id: number): Promise<HeadquartersMetrics> =>
         http.get('/headquarters/projects/' + id + '/metrics'),
     saveMetricTarget: (

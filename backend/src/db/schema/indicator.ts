@@ -140,3 +140,37 @@ export const headquartersMetricTargets = mysqlTable(
     ),
   ],
 )
+
+export const headquartersOutcomes = mysqlTable(
+  "hq_outcomes",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    metricId: int("metric_id", { unsigned: true }).notNull(),
+    createdBy: int("created_by", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    serviceDate: date("service_date", { mode: "string" }).notNull(),
+    sourceDescription: varchar("source_description", { length: 500 }).notNull(),
+    quantity: decimal("quantity", { precision: 12, scale: 2 }),
+    description: text("description"),
+    requestKey: varchar("request_key", { length: 64 }).notNull(),
+    status: varchar("status", { length: 32 }).notNull().default("DRAFT"),
+    ...businessTimestamps(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.metricId],
+      foreignColumns: [headquartersProjectMetrics.id],
+      name: "hq_outcome_metric_fk",
+    }),
+    uniqueIndex("hq_outcome_request_uq").on(t.createdBy, t.requestKey),
+    index("hq_outcome_owner_id_idx").on(t.createdBy, t.id),
+    check(
+      "hq_outcome_variant_ck",
+      sql`
+      (${t.quantity} is not null and ${t.quantity} >= 0 and ${t.description} is null)
+      or (${t.quantity} is null and ${t.description} is not null and char_length(trim(${t.description})) > 0)
+    `,
+    ),
+  ],
+)

@@ -97,6 +97,9 @@ export class HeadquartersRepository {
               ).as("editable"),
               memberProject: sql<number>`if(${isMember}, 1, 0)`.as("member_project"),
               ownProject: sql<number>`if(${assigned(actorId)}, 1, 0)`.as("own_project"),
+              managerProject: sql<number>`if(${projects.managerId} = ${actorId}, 1, 0)`.as(
+                "manager_project",
+              ),
               updatedAt: projects.updatedAt,
             })
             .from(projects)
@@ -133,6 +136,7 @@ export class HeadquartersRepository {
             editable: Boolean(row.editable),
             ownProject: Boolean(row.ownProject),
             memberProject: Boolean(row.memberProject),
+            managerProject: Boolean(row.managerProject),
             objectCodes: tagRows
               .filter((tag) => tag.projectId === row.id && tag.kind === "OBJECT")
               .map((tag) => tag.code),

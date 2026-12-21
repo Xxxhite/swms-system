@@ -98,6 +98,30 @@ async function confirm() {
         busy.value = false
     }
 }
+async function startProject() {
+    if (!detail.value?.canStart || busy.value) return
+    const { id, version } = detail.value
+    try {
+        await ElMessageBox.confirm(
+            '开始执行后将锁定筹备设置，请核对已确认计划和全部指标目标。',
+            '开始执行',
+            { type: 'warning' },
+        )
+    } catch {
+        return
+    }
+    busy.value = true
+    try {
+        await headquartersApi.start(id, version)
+        await load(id)
+        emit('changed')
+        ElMessage.success('项目已开始执行')
+    } catch {
+        /* 请求层已提示 */
+    } finally {
+        busy.value = false
+    }
+}
 </script>
 
 <template>
@@ -172,6 +196,14 @@ async function confirm() {
                     </el-descriptions-item>
                 </el-descriptions>
                 <el-empty v-else description="暂无已确认的实施计划" />
+                <el-button
+                    v-if="detail.canStart"
+                    type="primary"
+                    :loading="busy"
+                    @click="startProject"
+                >
+                    开始执行
+                </el-button>
             </template>
         </div>
     </el-dialog>

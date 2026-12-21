@@ -63,7 +63,14 @@ export class HeadquartersPlanRepository {
       planId && (canEdit || confirmedAt)
         ? { summary, milestones, confirmedAt, confirmedByName }
         : null
-    return { ...project, canEdit, plan }
+    return {
+      ...project,
+      canEdit,
+      canStart: Boolean(
+        canManage && managerId === actorId && row.status === "PREPARING" && confirmedAt,
+      ),
+      plan,
+    }
   }
   async save(actorId: number, id: number, { version, summary, milestones }: HeadquartersPlanDraft) {
     return this.database.transaction(async (tx) => {

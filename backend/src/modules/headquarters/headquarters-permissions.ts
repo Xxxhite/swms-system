@@ -17,7 +17,24 @@ export const headquartersOutcomePermission = "headquarters:project:outcome"
 
 export const headquartersOutcomeReviewPermission = "headquarters:project:outcome-review"
 
+export const headquartersChangePermission = "headquarters:project:change"
+export const headquartersChangeReviewPermission = "headquarters:project:change-review"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersChangePermission,
+    name: "申请负责的总部项目执行变更",
+    module: "headquarters",
+    resource: "project",
+    action: "change",
+  },
+  {
+    code: headquartersChangeReviewPermission,
+    name: "审批明确指派的总部项目变更",
+    module: "headquarters",
+    resource: "project",
+    action: "change-review",
+  },
   {
     code: headquartersOutcomeReviewPermission,
     name: "确认经授权指派的总部项目成果",

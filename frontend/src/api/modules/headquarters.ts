@@ -188,7 +188,55 @@ export interface HeadquartersOutcomes {
     }[]
 }
 
+export type HeadquartersChangeValue =
+    | { kind: 'PERIOD'; startDate: string; endDate: string }
+    | {
+          kind: 'TARGET'
+          metricId: number
+          metricName: string
+          targetKind: 'QUANTITATIVE' | 'QUALITATIVE'
+          quantity: string | null
+          criterion: string | null
+      }
+export interface HeadquartersChangeRow {
+    id: number
+    projectName?: string
+    before: HeadquartersChangeValue
+    after: HeadquartersChangeValue
+    reason: string
+    baseVersion: number
+    resultingVersion: number | null
+    status: 'PENDING' | 'APPROVED' | 'RETURNED'
+    reviewReason: string | null
+}
+export interface HeadquartersChanges {
+    rows: HeadquartersChangeRow[]
+    canSubmit: boolean
+    version: number
+    candidates: { id: number; name: string }[]
+    startDate: string | null
+    endDate: string | null
+}
+type HeadquartersChangeInput =
+    | { kind: 'PERIOD'; startDate: string; endDate: string }
+    | { kind: 'TARGET'; metricId: number; quantity: string }
+    | { kind: 'TARGET'; metricId: number; criterion: string }
+
 export const headquartersApi = {
+    changes: (id: number): Promise<HeadquartersChanges> =>
+        http.get('/headquarters/projects/' + id + '/changes'),
+    requestChange: (
+        id: number,
+        body: HeadquartersChangeInput & { version: number; reviewerId: number; reason: string },
+    ): Promise<unknown> => http.post('/headquarters/projects/' + id + '/changes', body),
+    changeReviews: (): Promise<HeadquartersChangeRow[]> => http.get('/headquarters/change-reviews'),
+    decideChange: (
+        id: number,
+        decision: 'APPROVED' | 'RETURNED',
+        reason?: string,
+    ): Promise<unknown> =>
+        http.post('/headquarters/change-reviews/' + id + '/decision', { decision, reason }),
+
     outcomeReview: (id: number, outcomeId: number): Promise<OutcomeReviewState> =>
         http.get('/headquarters/projects/' + id + '/outcomes/' + outcomeId + '/review'),
     submitOutcome: (

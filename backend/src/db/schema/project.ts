@@ -254,3 +254,47 @@ export const projectMemberships = mysqlTable(
     uniqueIndex("membership_project_user").on(t.projectId, t.userId),
   ],
 )
+
+/** 总部执行期变更：申请时固定原值、拟值和当前版本，批准才事务内切换。 */
+export type HeadquartersChangeValues =
+  | { kind: "PERIOD"; startDate: string; endDate: string }
+  | {
+      kind: "TARGET"
+      metricId: number
+      metricName: string
+      targetKind: "QUANTITATIVE" | "QUALITATIVE"
+      quantity: string | null
+      criterion: string | null
+    }
+
+export const headquartersProjectChanges = mysqlTable(
+  "hq_project_changes",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true }).notNull(),
+    applicantId: int("applicant_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    reviewerId: int("reviewer_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    baseVersion: int("base_version", { unsigned: true }).notNull(),
+    resultingVersion: int("resulting_version", { unsigned: true }),
+    before: json("before_values").$type<HeadquartersChangeValues>().notNull(),
+    after: json("after_values").$type<HeadquartersChangeValues>().notNull(),
+    reason: varchar("reason", { length: 500 }).notNull(),
+    status: mysqlEnum("status", ["PENDING", "APPROVED", "RETURNED"]).notNull().default("PENDING"),
+    submittedAt: datetime("submitted_at", { mode: "date", fsp: 3 }).notNull(),
+    decidedAt: datetime("decided_at", { mode: "date", fsp: 3 }),
+    reviewReason: varchar("review_reason", { length: 500 }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId],
+      foreignColumns: [headquartersProjects.id],
+      name: "hq_change_project_fk",
+    }),
+    index("hq_change_project_status_idx").on(t.projectId, t.status, t.id),
+    index("hq_change_reviewer_status_idx").on(t.reviewerId, t.status, t.id),
+  ],
+)

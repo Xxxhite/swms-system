@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersChangesDialog from './components/HeadquartersChangesDialog.vue'
 import HeadquartersOutcomeReviewInbox from './components/HeadquartersOutcomeReviewInbox.vue'
 import HeadquartersOutcomesDialog from './components/HeadquartersOutcomesDialog.vue'
 import HeadquartersMetricsDialog from './components/HeadquartersMetricsDialog.vue'
@@ -215,6 +216,19 @@ const canReviewOutcomes = computed(
     () => canView.value && store.hasPermission('headquarters:project:outcome-review'),
 )
 const outcomeReviewsOpen = ref(false)
+const canRequestChange = computed(
+    () => canView.value && store.hasPermission('headquarters:project:change'),
+)
+const canReviewChanges = computed(
+    () => canView.value && store.hasPermission('headquarters:project:change-review'),
+)
+const changeOpen = ref(false)
+const changeReviewOpen = ref(false)
+const changeProjectId = ref<number>()
+function openChanges(id: number) {
+    changeProjectId.value = id
+    changeOpen.value = true
+}
 const outcomesOpen = ref(false)
 const outcomesProjectId = ref<number>()
 function openOutcomes(id: number) {
@@ -321,6 +335,9 @@ onMounted(() => {
                 <el-button v-if="canApprove" @click="approvalOpen = true">立项审批</el-button>
                 <el-button v-if="canReviewOutcomes" @click="outcomeReviewsOpen = true">
                     待确认成果
+                </el-button>
+                <el-button v-if="canReviewChanges" @click="changeReviewOpen = true">
+                    待审批变更
                 </el-button>
             </template>
         </PageHeader>
@@ -568,6 +585,16 @@ onMounted(() => {
                             >
                                 成果登记
                             </el-button>
+                            <el-button
+                                v-if="
+                                    canRequestChange && row.ownProject && row.status === 'EXECUTING'
+                                "
+                                link
+                                type="primary"
+                                @click="openChanges(row.id)"
+                            >
+                                项目变更
+                            </el-button>
                         </template>
                     </el-table-column>
                 </ResponsiveTable>
@@ -648,6 +675,8 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersChangesDialog v-model="changeOpen" :id="changeProjectId" />
+        <HeadquartersChangesDialog v-model="changeReviewOpen" reviewing @changed="load" />
         <HeadquartersOutcomeReviewInbox v-model="outcomeReviewsOpen" />
         <HeadquartersOutcomesDialog v-model="outcomesOpen" :id="outcomesProjectId" />
         <HeadquartersMetricsDialog v-model="metricsOpen" :id="metricsProjectId" @changed="load" />

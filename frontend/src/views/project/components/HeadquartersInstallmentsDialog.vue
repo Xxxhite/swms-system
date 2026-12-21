@@ -8,6 +8,7 @@ import {
 const visible = defineModel<boolean>({ default: false })
 const props = defineProps<{ id?: number }>()
 const emit = defineEmits<{ changed: [] }>()
+import HeadquartersReceipts from './HeadquartersReceipts.vue'
 const state = ref<HeadquartersInstallments>()
 const rows = ref<HeadquartersInstallmentInput[]>([])
 const busy = ref(false)
@@ -74,6 +75,10 @@ async function save() {
             <p>
                 合同初始应收：{{ state.receivable ?? '未配置' }} · 已保存分期合计：{{ state.total }}
             </p>
+            <p>
+                已收：{{ state.paid }} · 应收差额：{{ state.balance }}
+                <span v-if="state.overpaid">· 超收差异待核对</span>
+            </p>
             <p>分期合计须等于合同应收。没有约定日期时需注明支付条件，保留为待定，不记作逾期。</p>
             <el-form v-if="state.canEdit" label-position="top" @submit.prevent="save">
                 <section v-for="(row, index) in rows" :key="row.id ?? 'new-' + index">
@@ -108,5 +113,12 @@ async function save() {
                 </ul>
             </template>
         </template>
+        <HeadquartersReceipts
+            v-if="visible && id && state?.rows.length"
+            :key="id"
+            :id="id"
+            :state="state"
+            @changed="load(id)"
+        />
     </el-dialog>
 </template>

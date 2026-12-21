@@ -34,7 +34,24 @@ export const headquartersTerminationReviewPermission = "headquarters:project:ter
 export const headquartersReceivableViewPermission = "headquarters:project:receivable-view"
 export const headquartersInstallmentPermission = "headquarters:project:installment"
 
+export const headquartersReceiptPermission = "headquarters:project:receipt"
+export const headquartersReceiptReviewPermission = "headquarters:project:receipt-review"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersReceiptPermission,
+    name: "登记总部项目到账及申请更正",
+    module: "headquarters",
+    resource: "project",
+    action: "receipt",
+  },
+  {
+    code: headquartersReceiptReviewPermission,
+    name: "处理已分派总部到账更正",
+    module: "headquarters",
+    resource: "project",
+    action: "receipt-review",
+  },
   {
     code: headquartersReceivableViewPermission,
     name: "查看授权总部项目应收分期",

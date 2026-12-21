@@ -204,6 +204,13 @@
       "when": 1797873115261,
       "tag": "0028_headquarters_receivable_installments",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "5",
+      "when": 1797873464892,
+      "tag": "0029_headquarters_receipt_corrections",
+      "breakpoints": true
     }
   ]
 }

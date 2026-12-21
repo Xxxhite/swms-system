@@ -330,6 +330,10 @@ export interface HeadquartersInstallmentInput {
     isTail: boolean
 }
 export interface HeadquartersInstallments {
+    paid: string
+    balance: string
+    overpaid: boolean
+    canReceive: boolean
     version: number
     status: string | null
     receivable: string | null
@@ -341,7 +345,57 @@ export interface HeadquartersInstallments {
         schedule: 'DATED' | 'CONDITIONAL'
     })[]
 }
+type ReceiptInput = {
+    installmentId: number
+    amount: string
+    receivedDate: string
+    requestKey: string
+}
+export interface HeadquartersReceipt {
+    id: number
+    installmentId: number
+    amount: string
+    receivedDate: string
+    operator: string
+    status: 'EFFECTIVE' | 'PENDING' | 'RETURNED' | 'SUPERSEDED'
+    replacesId: number | null
+    reason: string | null
+    reviewComment: string | null
+}
+export interface HeadquartersReceiptReview {
+    id: number
+    amount: string
+    receivedDate: string
+    reason: string
+    projectName: string
+    installmentName: string
+    operator: string
+    previous: { amount: string; receivedDate: string }
+}
 export const headquartersApi = {
+    receipts: (id: number): Promise<HeadquartersReceipt[]> =>
+        http.get('/headquarters/projects/' + id + '/receipts'),
+    receiptReviewers: (id: number): Promise<{ id: number; name: string }[]> =>
+        http.get('/headquarters/projects/' + id + '/receipt-reviewers'),
+    recordReceipt: (id: number, input: ReceiptInput): Promise<unknown> =>
+        http.post('/headquarters/projects/' + id + '/receipts', input),
+    correctReceipt: (
+        id: number,
+        input: ReceiptInput & { originalId: number; reason: string; reviewerId: number },
+    ): Promise<unknown> =>
+        http.post('/headquarters/projects/' + id + '/receipts/correction', input),
+    receiptReviews: (): Promise<HeadquartersReceiptReview[]> =>
+        http.get('/headquarters/projects/receipt-reviews'),
+    decideReceipt: (
+        receiptId: number,
+        decision: 'APPROVE' | 'RETURN',
+        comment: string,
+    ): Promise<unknown> =>
+        http.post('/headquarters/projects/receipt-reviews/decision', {
+            receiptId,
+            decision,
+            comment,
+        }),
     installments: (id: number): Promise<HeadquartersInstallments> =>
         http.get('/headquarters/projects/' + id + '/installments'),
     saveInstallments: (

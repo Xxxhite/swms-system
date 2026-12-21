@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersReceiptReviewInbox from './components/HeadquartersReceiptReviewInbox.vue'
 import HeadquartersInstallmentsDialog from './components/HeadquartersInstallmentsDialog.vue'
 import HeadquartersDispositionDialog from './components/HeadquartersDispositionDialog.vue'
 import HeadquartersClosureDialog from './components/HeadquartersClosureDialog.vue'
@@ -276,6 +277,10 @@ const canViewReceivables = computed(
         store.hasPermission('headquarters:project:amount') &&
         store.hasPermission('headquarters:project:receivable-view'),
 )
+const canReviewReceipts = computed(
+    () => canView.value && store.hasPermission('headquarters:project:receipt-review'),
+)
+const receiptReviewOpen = ref(false)
 const installmentsOpen = ref(false)
 const installmentsProjectId = ref<number>()
 function openInstallments(id: number) {
@@ -417,6 +422,9 @@ onMounted(() => {
         <PageHeader title="总部项目管理">
             <template v-if="!useMock && (canDraft || canApprove)" #actions>
                 <el-button v-if="canDraft" type="primary" @click="newDraft">新建草稿</el-button>
+                <el-button v-if="canReviewReceipts" @click="receiptReviewOpen = true">
+                    待审批到账更正
+                </el-button>
                 <el-button v-if="canApprove" @click="approvalOpen = true">立项审批</el-button>
                 <el-button v-if="canReviewOutcomes" @click="outcomeReviewsOpen = true">
                     待确认成果
@@ -824,6 +832,7 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersReceiptReviewInbox v-model="receiptReviewOpen" />
         <HeadquartersInstallmentsDialog
             v-model="installmentsOpen"
             :id="installmentsProjectId"

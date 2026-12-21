@@ -20,6 +20,19 @@ import {
   headquartersInstallmentPermission,
 } from "./headquarters-permissions"
 
+import {
+  correctionInput,
+  decideReceipt,
+  hasReceipts,
+  listAssignedReceiptReviews,
+  listReceipts,
+  receiptInput,
+  receiptReviewers,
+  recordReceipt,
+  reviewReceiptInput,
+} from "./headquarters-receipts.service"
+import { headquartersReceiptPermission } from "./headquarters-permissions"
+
 export type HeadquartersFinanceQuery =
   typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0]
 export async function financeProject(
@@ -88,19 +101,80 @@ export async function activeInstallments(q: HeadquartersFinanceQuery, id: number
 export function createHeadquartersReceivableRoutes() {
   return new Elysia({ prefix: "/headquarters/projects", tags: ["总部项目"] })
     .use(createAuthentication())
+    .get("/receipt-reviews", async ({ actor }) => ok(await listAssignedReceiptReviews(actor)), {
+      auth: "active",
+    })
+    .post(
+      "/receipt-reviews/decision",
+      async ({ actor, body }) => ok(await decideReceipt(actor, body)),
+      { auth: "active", body: reviewReceiptInput },
+    )
+    .get(
+      "/:id/receipts",
+      async ({ actor, params: { id } }) => {
+        await financeProject(db, id, actor)
+        return ok(await listReceipts(db, id))
+      },
+      { auth: "active", params: headquartersId },
+    )
+    .get(
+      "/:id/receipt-reviewers",
+      async ({ actor, params: { id } }) =>
+        ok(await receiptReviewers(await financeProject(db, id, actor), actor)),
+      { auth: "active", params: headquartersId },
+    )
+    .post(
+      "/:id/receipts",
+      async ({ actor, params: { id }, body }) =>
+        ok(
+          await db.transaction(async (tx) =>
+            recordReceipt(tx, await financeProject(tx, id, actor, true), actor, body),
+          ),
+        ),
+      { auth: "active", params: headquartersId, body: receiptInput },
+    )
+    .post(
+      "/:id/receipts/correction",
+      async ({ actor, params: { id }, body }) =>
+        ok(
+          await db.transaction(async (tx) =>
+            recordReceipt(tx, await financeProject(tx, id, actor, true), actor, body),
+          ),
+        ),
+      { auth: "active", params: headquartersId, body: correctionInput },
+    )
     .get(
       "/:id/installments",
       async ({ actor, params: { id } }) => {
         const p = await financeProject(db, id, actor)
         const rows = await activeInstallments(db, id)
         const total = rows.reduce((a, r) => a + decimalUnits(r.amount, false, 12), 0n)
+        const recorded = await listReceipts(db, id)
+        const paid = recorded
+          .filter((r) => r.status === "EFFECTIVE")
+          .reduce((a, r) => a + decimalUnits(r.amount, false, 12), 0n)
+        const balance = total - paid
         return ok({
+          paid: decimalText(paid),
+          balance: balance < 0n ? "-" + decimalText(-balance) : decimalText(balance),
+          overpaid: balance < 0n,
+          canReceive:
+            actor.profile.permissions.includes(headquartersReceiptPermission) &&
+            [
+              "PREPARING",
+              "EXECUTING",
+              "CLOSURE_PENDING",
+              "ARCHIVED",
+              "TERMINATION_PENDING",
+              "TERMINATED",
+            ].includes(p.status ?? ""),
           version: p.version,
           status: p.status,
           receivable: p.contractAmount,
           total: decimalText(total),
           canEdit:
             actor.profile.permissions.includes(headquartersInstallmentPermission) &&
+            recorded.length === 0 &&
             p.contractAmount !== null &&
             ["PREPARING", "EXECUTING"].includes(p.status ?? ""),
           rows: rows.map((r) => ({ ...r, schedule: r.dueDate ? "DATED" : "CONDITIONAL" })),
@@ -135,6 +209,7 @@ export function createHeadquartersReceivableRoutes() {
             const p = await financeProject(tx, id, actor, true)
             if (p.version !== body.version || !["PREPARING", "EXECUTING"].includes(p.status ?? ""))
               throw AppError.conflict("项目版本或阶段已变化，当前不可维护分期")
+            if (await hasReceipts(tx, id)) throw AppError.conflict("已有实际到账，不能直接改写分期")
             if (p.contractAmount === null)
               throw AppError.badRequest("合同应收未配置，不能建立初始分期")
             const [pending] = await tx

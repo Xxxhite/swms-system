@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersAssessmentDialog from './components/HeadquartersAssessmentDialog.vue'
 import HeadquartersMaterialsDialog from './components/HeadquartersMaterialsDialog.vue'
 import HeadquartersChangesDialog from './components/HeadquartersChangesDialog.vue'
 import HeadquartersOutcomeReviewInbox from './components/HeadquartersOutcomeReviewInbox.vue'
@@ -229,6 +230,15 @@ const canAccessMaterialAdministration = computed(
         (store.hasPermission('headquarters:project:material-manage') ||
             store.hasPermission('headquarters:project:material-check')),
 )
+const canAssess = computed(
+    () => canView.value && store.hasPermission('headquarters:project:assessment'),
+)
+const assessmentOpen = ref(false)
+const assessmentProjectId = ref<number>()
+function openAssessment(id: number) {
+    assessmentProjectId.value = id
+    assessmentOpen.value = true
+}
 const materialsOpen = ref(false)
 const materialsProjectId = ref<number>()
 function openMaterials(id: number) {
@@ -621,6 +631,14 @@ onMounted(() => {
                             >
                                 内部材料
                             </el-button>
+                            <el-button
+                                v-if="canAssess && row.status === 'EXECUTING'"
+                                link
+                                type="primary"
+                                @click="openAssessment(row.id)"
+                            >
+                                可选评估
+                            </el-button>
                         </template>
                     </el-table-column>
                 </ResponsiveTable>
@@ -701,6 +719,7 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersAssessmentDialog v-model="assessmentOpen" :id="assessmentProjectId" />
         <HeadquartersMaterialsDialog v-model="materialsOpen" :id="materialsProjectId" />
         <HeadquartersChangesDialog v-model="changeOpen" :id="changeProjectId" />
         <HeadquartersChangesDialog v-model="changeReviewOpen" reviewing @changed="load" />

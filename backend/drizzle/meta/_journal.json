@@ -176,6 +176,13 @@
       "when": 1797871919411,
       "tag": "0024_headquarters_project_material_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1797872332828,
+      "tag": "0025_headquarters_optional_assessments",
+      "breakpoints": true
     }
   ]
 }

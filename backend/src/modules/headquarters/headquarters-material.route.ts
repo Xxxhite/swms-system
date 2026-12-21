@@ -73,7 +73,7 @@ const isParticipant = (p: Workspace, userId: number) =>
     p.managerId ? eq(users.id, p.managerId) : undefined,
     sql`exists(select 1 from ${members} where ${members.userId}=${userId} and ${members.projectId}=${p.id})`,
   )
-async function materialAccess(q: Query, actor: Actor, p: Workspace) {
+export async function headquartersMaterialAccess(q: Query, actor: Actor, p: Workspace) {
   const id = actor.user.id
   const hasManage = actor.profile.permissions.includes(headquartersMaterialManagePermission)
   const hasCheck = actor.profile.permissions.includes(headquartersMaterialCheckPermission)
@@ -135,7 +135,7 @@ export function createHeadquartersMaterialRoutes() {
         requirePermission(actor, headquartersViewPermission)
         const [p] = await db.select(projectFields).from(projects).where(eq(projects.id, id))
         if (!p) throw AppError.notFound("项目材料不可见")
-        const a = await materialAccess(db, actor, p)
+        const a = await headquartersMaterialAccess(db, actor, p)
         if (!a.related && !a.canManage && !a.canCheck) throw AppError.notFound("项目材料不可见")
         const rows = await db
           .select({
@@ -210,7 +210,7 @@ export function createHeadquartersMaterialRoutes() {
               .from(projects)
               .where(eq(projects.id, id))
               .for("update")
-            if (!p || !(await materialAccess(tx, actor, p)).canManage)
+            if (!p || !(await headquartersMaterialAccess(tx, actor, p)).canManage)
               throw AppError.notFound("项目材料不可配置")
             if (p.status !== "EXECUTING") throw AppError.conflict("仅执行项目可配置材料")
             const [owner] = await tx
@@ -263,7 +263,7 @@ export function createHeadquartersMaterialRoutes() {
                 .from(projects)
                 .where(eq(projects.id, id))
                 .for("update")
-              if (!p || !(await materialAccess(tx, actor, p)).related)
+              if (!p || !(await headquartersMaterialAccess(tx, actor, p)).related)
                 throw AppError.notFound("可上传的项目材料不存在")
               const [item] = await tx
                 .select()
@@ -316,7 +316,7 @@ export function createHeadquartersMaterialRoutes() {
         requirePermission(actor, headquartersViewPermission)
         const [p] = await db.select(projectFields).from(projects).where(eq(projects.id, id))
         if (!p) throw AppError.notFound("项目材料不存在")
-        const a = await materialAccess(db, actor, p)
+        const a = await headquartersMaterialAccess(db, actor, p)
         if (!a.related && !a.canCheck && !a.canManage) throw AppError.notFound("项目材料不存在")
         const [record] = await db
           .select({ key: files.storageKey, type: files.contentType, name: files.name })
@@ -357,7 +357,7 @@ export function createHeadquartersMaterialRoutes() {
               .from(projects)
               .where(eq(projects.id, id))
               .for("update")
-            if (!p || !(await materialAccess(tx, actor, p)).canCheck)
+            if (!p || !(await headquartersMaterialAccess(tx, actor, p)).canCheck)
               throw AppError.notFound("可核对的项目材料不存在")
             if (p.status !== "EXECUTING") throw AppError.conflict("仅执行项目可核对材料")
             const [row] = await tx

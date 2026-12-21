@@ -247,7 +247,38 @@ export interface HeadquartersMaterials {
     rows: HeadquartersMaterialItem[]
     candidates: { id: number; name: string }[]
 }
+
+export interface HeadquartersAssessments {
+    canRecord: boolean
+    rows: {
+        id: number
+        phase: 'MIDTERM' | 'CLOSURE'
+        subject: string
+        assessmentDate: string
+        conclusion: string
+        notes: string | null
+        recordedByName: string
+        hasAttachment: boolean
+    }[]
+    candidates: { id: number; materialName: string; name: string; revision: number }[]
+}
 export const headquartersApi = {
+    assessments: (id: number): Promise<HeadquartersAssessments> =>
+        http.get('/headquarters/projects/' + id + '/evaluations'),
+    recordAssessment: (
+        id: number,
+        input: {
+            phase: 'MIDTERM' | 'CLOSURE'
+            subject: string
+            assessmentDate: string
+            conclusion: string
+            notes?: string
+            materialFileId?: number
+        },
+    ): Promise<unknown> => http.post('/headquarters/projects/' + id + '/evaluations', input),
+    downloadAssessment: (id: number, evaluationId: number): Promise<Blob> =>
+        http.download('/headquarters/projects/' + id + '/evaluations/' + evaluationId + '/file'),
+
     materials: (id: number): Promise<HeadquartersMaterials> =>
         http.get('/headquarters/projects/' + id + '/materials'),
     addMaterial: (

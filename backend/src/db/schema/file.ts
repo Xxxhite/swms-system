@@ -1,10 +1,12 @@
 import {
   boolean,
+  date,
   datetime,
   foreignKey,
   int,
   mysqlEnum,
   mysqlTable,
+  text,
   uniqueIndex,
   varchar,
   index,
@@ -83,5 +85,37 @@ export const headquartersMaterialFiles = mysqlTable(
       name: "hq_material_file_fk",
     }),
     uniqueIndex("hq_material_file_rev_uq").on(t.materialId, t.revision),
+  ],
+)
+
+/** 可选阶段评估，不改项目基线或审批状态。 */
+export const headquartersAssessments = mysqlTable(
+  "hq_assessments",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true }).notNull(),
+    phase: mysqlEnum("phase", ["MIDTERM", "CLOSURE"]).notNull(),
+    subject: varchar("subject", { length: 150 }).notNull(),
+    assessmentDate: date("assessment_date", { mode: "string" }).notNull(),
+    conclusion: varchar("conclusion", { length: 1000 }).notNull(),
+    notes: text("notes"),
+    materialFileId: int("material_file_id", { unsigned: true }),
+    recordedBy: int("recorded_by", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    ...businessTimestamps(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId],
+      foreignColumns: [headquartersProjects.id],
+      name: "hq_assess_project_fk",
+    }),
+    foreignKey({
+      columns: [t.materialFileId],
+      foreignColumns: [headquartersMaterialFiles.id],
+      name: "hq_assess_file_fk",
+    }),
+    index("hq_assess_project_idx").on(t.projectId, t.id),
   ],
 )

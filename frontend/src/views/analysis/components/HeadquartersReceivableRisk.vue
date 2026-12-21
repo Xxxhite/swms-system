@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useUserStore } from '@/stores/user'
+import { downloadHeadquarters } from './headquarters-download'
 import HeadquartersFollowupForm from './HeadquartersFollowupForm.vue'
 const store = useUserStore()
 const followupOpen = ref(false)
@@ -14,17 +15,22 @@ const props = defineProps<{ base: HeadquartersReportQuery }>()
 const filters = ref({ receivedFrom: '', receivedTo: '' })
 const report = ref<HeadquartersRiskReport>()
 const busy = ref(false)
+const currentQuery = ref<Record<string, unknown>>({})
 let revision = 0
 async function refresh() {
     const issued = ++revision
     busy.value = true
     try {
-        const result = await headquartersAnalysisApi.receivableRisk({
+        const q = {
             ...props.base,
             receivedFrom: filters.value.receivedFrom || undefined,
             receivedTo: filters.value.receivedTo || undefined,
-        })
-        if (issued === revision) report.value = result
+        }
+        const result = await headquartersAnalysisApi.receivableRisk(q)
+        if (issued === revision) {
+            report.value = result
+            currentQuery.value = q
+        }
     } catch {
         /* 请求层提示 */
     } finally {
@@ -59,6 +65,12 @@ function openFollowup(projectId: number, i: { id: number; name: string }) {
             </el-form-item>
             <el-button native-type="submit" type="primary">筛选到账</el-button>
         </el-form>
+        <el-button
+            v-if="report && store.hasPermission('analysis:report:export')"
+            @click="downloadHeadquarters('risk', currentQuery)"
+        >
+            导出当前回款明细
+        </el-button>
         <el-table v-if="report" :data="report.rows" empty-text="无匹配的授权项目">
             <el-table-column type="expand">
                 <template #default="{ row }">

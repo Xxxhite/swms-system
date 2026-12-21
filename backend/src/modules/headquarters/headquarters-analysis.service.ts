@@ -120,7 +120,25 @@ export async function reportPopulation(tx: Query, actor: Actor, q: HeadquartersR
   return { rows, maySeeAmount }
 }
 type Project = Awaited<ReturnType<typeof reportPopulation>>["rows"][number]
-function sumRows(rows: Iterable<Project>, showAmount: boolean) {
+
+export const reportDimension = t.Union([
+  t.Literal("sources"),
+  t.Literal("districts"),
+  t.Literal("fields"),
+  t.Literal("objects"),
+  t.Literal("brands"),
+  t.Literal("signers"),
+  t.Literal("signedMonths"),
+])
+type Dimension = typeof reportDimension.static
+export const distributionDetailsQuery = t.Object({
+  ...headquartersReportQuery.properties,
+  dimension: t.Optional(reportDimension),
+  groupKey: t.Optional(t.String({ maxLength: 100 })),
+  page: t.Optional(t.Numeric({ minimum: 1, maximum: 10000, multipleOf: 1 })),
+})
+type Detail = typeof distributionDetailsQuery.static
+function summarize(rows: Iterable<Project>, showAmount: boolean) {
   const projects = new Map<number, Project>()
   for (const row of rows) projects.set(row.id, row)
   let amount = 0n,
@@ -137,7 +155,10 @@ function sumRows(rows: Iterable<Project>, showAmount: boolean) {
     amountKnown: showAmount ? known : null,
   }
 }
-export async function projectDistribution(tx: Query, actor: Actor, query: HeadquartersReportQuery) {
+const nullable = (value: string | number | null, name?: string | null): [string, string][] =>
+  value === null ? [["", "待补录"]] : [[String(value), name ?? String(value)]]
+const noTags: { OBJECT: string[]; BRAND: string[] } = { OBJECT: [], BRAND: [] }
+async function withMemberships(tx: Query, actor: Actor, query: HeadquartersReportQuery) {
   const { rows, maySeeAmount } = await reportPopulation(tx, actor, query)
   const selectedTags = rows.length
     ? await tx
@@ -146,54 +167,111 @@ export async function projectDistribution(tx: Query, actor: Actor, query: Headqu
         .where(
           inArray(
             tags.projectId,
-            rows.map((row) => row.id),
+            rows.map((r) => r.id),
           ),
         )
     : []
-  const byProject = new Map<number, { OBJECT: string[]; BRAND: string[] }>()
+  const byProject = new Map<number, typeof noTags>()
   for (const tag of selectedTags) {
     const group = byProject.get(tag.projectId) ?? { OBJECT: [], BRAND: [] }
     group[tag.kind].push(tag.code)
     byProject.set(tag.projectId, group)
   }
-  const build = (labels: (row: Project) => [string, string][], population = rows) => {
+  return { rows, maySeeAmount, byProject }
+}
+function classify(p: Project, d: Dimension, tags: typeof noTags) {
+  switch (d) {
+    case "sources":
+      return nullable(p.sourceId)
+    case "districts":
+      return nullable(p.districtCode, p.districtName)
+    case "fields":
+      return nullable(p.serviceFieldCode)
+    case "objects":
+      return tags.OBJECT.length ? tags.OBJECT.flatMap((x) => nullable(x)) : nullable(null)
+    case "brands":
+      return tags.BRAND.length ? tags.BRAND.flatMap((x) => nullable(x)) : nullable(null)
+    case "signers":
+      return p.signedOn ? nullable(p.signerId, p.signerName) : []
+    case "signedMonths":
+      return nullable(p.signedOn?.slice(0, 7) ?? null)
+  }
+}
+export async function projectDistribution(tx: Query, actor: Actor, query: HeadquartersReportQuery) {
+  const { rows, maySeeAmount, byProject } = await withMemberships(tx, actor, query)
+  const group = (dimension: Dimension) => {
     const groups = new Map<string, { name: string; rows: Project[] }>()
-    for (const p of population)
-      for (const [key, name] of labels(p)) {
-        const group = groups.get(key) ?? { name, rows: [] }
-        group.rows.push(p)
-        groups.set(key, group)
+    for (const p of rows)
+      for (const [key, name] of classify(p, dimension, byProject.get(p.id) ?? noTags)) {
+        const g = groups.get(key) ?? { name, rows: [] }
+        g.rows.push(p)
+        groups.set(key, g)
       }
     return Array.from(groups, ([key, g]) => ({
       key,
       name: g.name,
-      ...sumRows(g.rows, maySeeAmount),
+      ...summarize(g.rows, maySeeAmount),
     })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-CN"))
   }
-  const nullable = (value: string | number | null, name?: string | null): [string, string][] =>
-    value === null ? [["", "待补录"]] : [[String(value), name ?? String(value)]]
-  const signed = rows.filter((p) => p.signedOn !== null)
+  const signed = rows.filter((r) => r.signedOn !== null)
   return {
-    total: sumRows(rows, maySeeAmount),
-    signed: sumRows(signed, maySeeAmount),
+    total: summarize(rows, maySeeAmount),
+    signed: summarize(signed, maySeeAmount),
     signedUnknown: rows.length - signed.length,
     maySeeAmount,
     groups: {
-      sources: build((p) => nullable(p.sourceId)),
-      districts: build((p) => nullable(p.districtCode, p.districtName)),
-      fields: build((p) => nullable(p.serviceFieldCode)),
-      objects: build((p) =>
-        byProject.get(p.id)?.OBJECT.length
-          ? byProject.get(p.id)!.OBJECT.flatMap((x) => nullable(x))
-          : nullable(null),
-      ),
-      brands: build((p) =>
-        byProject.get(p.id)?.BRAND.length
-          ? byProject.get(p.id)!.BRAND.flatMap((x) => nullable(x))
-          : nullable(null),
-      ),
-      signers: build((p) => nullable(p.signerId, p.signerName), signed),
-      signedMonths: build((p) => nullable(p.signedOn?.slice(0, 7) ?? null)),
+      sources: group("sources"),
+      districts: group("districts"),
+      fields: group("fields"),
+      objects: group("objects"),
+      brands: group("brands"),
+      signers: group("signers"),
+      signedMonths: group("signedMonths"),
     },
+  }
+}
+export async function distributionDetails(
+  tx: Query,
+  actor: Actor,
+  query: Detail,
+  exporting = false,
+) {
+  const { rows, maySeeAmount, byProject } = await withMemberships(tx, actor, query)
+  if ((query.dimension === undefined) !== (query.groupKey === undefined))
+    throw AppError.badRequest("下钻需同时指定统计维度及分组值")
+  const selected =
+    query.dimension === undefined
+      ? rows
+      : rows.filter((p) =>
+          classify(p, query.dimension!, byProject.get(p.id) ?? noTags).some(
+            ([key]) => key === query.groupKey,
+          ),
+        )
+  const page = query.page ?? 1
+  const items = exporting ? selected : selected.slice((page - 1) * 25, page * 25)
+  return {
+    total: summarize(selected, maySeeAmount),
+    page,
+    pageSize: 25,
+    maySeeAmount,
+    rows: items.map((r) => {
+      const t = byProject.get(r.id) ?? noTags
+      return {
+        id: r.id,
+        name: r.name,
+        code: r.code,
+        sourceId: r.sourceId,
+        districtName: r.districtName,
+        districtCode: r.districtCode,
+        serviceFieldCode: r.serviceFieldCode,
+        objectCodes: t.OBJECT,
+        brandCodes: t.BRAND,
+        signerName: r.signerName,
+        signerId: r.signerId,
+        signedOn: r.signedOn,
+        status: r.status,
+        ...(maySeeAmount ? { amount: r.contractAmount } : {}),
+      }
+    }),
   }
 }

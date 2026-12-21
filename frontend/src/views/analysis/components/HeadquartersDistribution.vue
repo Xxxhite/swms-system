@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import HeadquartersDistributionDetails from './HeadquartersDistributionDetails.vue'
+import { downloadHeadquarters } from './headquarters-download'
 import HeadquartersFollowups from './HeadquartersFollowups.vue'
 import { useRoute } from 'vue-router'
 import HeadquartersReceivableRisk from './HeadquartersReceivableRisk.vue'
@@ -28,6 +30,16 @@ const section = ref<'distribution' | 'outcomes' | 'risk' | 'followups'>(
     route.query.section === 'followups' ? 'followups' : 'distribution',
 )
 const store = useUserStore()
+const details = ref<{
+    dimension: keyof HeadquartersDistribution['groups']
+    groupKey: string
+    name: string
+}>()
+const detailOpen = ref(false)
+function drill(groupKey: string, name: string) {
+    details.value = { dimension: group.value, groupKey, name }
+    detailOpen.value = true
+}
 const canViewRisk = computed(
     () =>
         store.hasPermission('headquarters:project:amount') &&
@@ -140,13 +152,26 @@ onMounted(() => void refresh())
             <el-select v-model="group" aria-label="分布维度">
                 <el-option v-for="(name, key) in names" :key="key" :label="name" :value="key" />
             </el-select>
+            <el-button
+                v-if="store.hasPermission('analysis:report:export')"
+                @click="downloadHeadquarters('distribution', { ...requested })"
+            >
+                导出当前分布明细
+            </el-button>
             <el-table :data="groupRows" empty-text="无匹配项目">
                 <el-table-column prop="name" label="分组" />
-                <el-table-column prop="count" label="项目数" />
+                <el-table-column label="项目数">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="drill(row.key, row.name)">
+                            {{ row.count }}
+                        </el-button>
+                    </template>
+                </el-table-column>
                 <el-table-column v-if="report.maySeeAmount" prop="amount" label="初始合同额">
                     <template #default="{ row }">{{ row.amount ?? '待补录' }}</template>
                 </el-table-column>
             </el-table>
         </template>
+        <HeadquartersDistributionDetails v-model="detailOpen" :base="requested" :group="details" />
     </section>
 </template>

@@ -102,7 +102,43 @@ export interface HeadquartersFollowup {
     completedAt: string | null
     version: number
 }
+export type HeadquartersDimension = keyof HeadquartersDistribution['groups']
+export interface HeadquartersDetailRow {
+    id: number
+    name: string
+    code: string
+    sourceId: number | null
+    districtName: string | null
+    districtCode: string | null
+    serviceFieldCode: string | null
+    objectCodes: string[]
+    brandCodes: string[]
+    signerName: string | null
+    signerId: number | null
+    signedOn: string | null
+    status: string | null
+    amount?: string | null
+}
+export interface HeadquartersDetailReport {
+    total: HeadquartersReportTotal
+    page: number
+    pageSize: number
+    maySeeAmount: boolean
+    rows: HeadquartersDetailRow[]
+}
 export const headquartersAnalysisApi = {
+    distributionDetails: (
+        q: HeadquartersReportQuery & {
+            dimension?: HeadquartersDimension
+            groupKey?: string
+            page?: number
+        },
+    ): Promise<HeadquartersDetailReport> =>
+        http.get('/analysis/headquarters/distribution/details', { ...q }),
+    exportReport: (
+        kind: 'distribution' | 'outcomes' | 'risk',
+        q: Record<string, unknown>,
+    ): Promise<Blob> => http.download('/analysis/headquarters/exports/' + kind, q),
     followups: (filters: { mine?: boolean; open?: boolean }): Promise<HeadquartersFollowup[]> =>
         http.get('/analysis/headquarters/followups', filters),
     followupCandidates: (id: number, financial: boolean): Promise<{ id: number; name: string }[]> =>

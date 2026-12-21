@@ -8,7 +8,11 @@ import {
   headquartersProjects as projects,
   organizations,
   users,
+  resources,
 } from "@/db/schema"
+import { resourceScope } from "@/modules/resource/resource.repository"
+import { requirePermission, type Actor } from "@/utils/authorization"
+import { AppError } from "@/utils/errors"
 import type { Database } from "@/modules/identity/identity.repository"
 import type { HeadquartersDraft, HeadquartersQuery } from "./headquarters.validation"
 
@@ -178,18 +182,66 @@ export class HeadquartersRepository {
     return !!row
   }
 
-  async createDraft(actorId: number, orgId: number, code: string, draft: HeadquartersDraft) {
-    const [project] = await this.database
-      .insert(projects)
-      .values({
-        ...draft,
-        code,
-        ownerOrgId: orgId,
-        directorId: actorId,
-        status: "DRAFT",
-      })
-      .$returningId()
-    return { id: project.id, code, version: 1 }
+  partnerOptions(actor: Actor, keyword?: string) {
+    const match = keyword?.trim()
+    return this.database
+      .select({ id: resources.id, name: resources.name, region: resources.region })
+      .from(resources)
+      .where(
+        and(
+          resourceScope(actor),
+          eq(resources.status, "ACTIVE"),
+          match ? sql`locate(${match}, ${resources.name}) > 0` : undefined,
+        ),
+      )
+      .orderBy(resources.name, resources.id)
+      .limit(50)
+  }
+
+  async visiblePartner(actor: Actor, id: number) {
+    const [row] = await this.database
+      .select({ id: resources.id })
+      .from(resources)
+      .where(and(eq(resources.id, id), eq(resources.status, "ACTIVE"), resourceScope(actor)))
+      .limit(1)
+    return row?.id
+  }
+
+  private async linkedPartner(
+    tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
+    actor: Actor,
+    id: number,
+  ) {
+    requirePermission(actor, "resource:view")
+    const [row] = await tx
+      .select({ name: resources.name })
+      .from(resources)
+      .where(and(eq(resources.id, id), eq(resources.status, "ACTIVE"), resourceScope(actor)))
+      .for("update")
+    if (!row) throw AppError.notFound("合作资源不可用或不在可读范围")
+    return { partnerId: id, partnerNameSnapshot: row.name }
+  }
+
+  async createDraft(actor: Actor, orgId: number, code: string, draft: HeadquartersDraft) {
+    return this.database.transaction(async (tx) => {
+      const { partnerId, ...values } = draft
+      const partner =
+        partnerId === undefined || partnerId === null
+          ? { partnerId: null }
+          : await this.linkedPartner(tx, actor, partnerId)
+      const [project] = await tx
+        .insert(projects)
+        .values({
+          ...values,
+          ...partner,
+          code,
+          ownerOrgId: orgId,
+          directorId: actor.user.id,
+          status: "DRAFT",
+        })
+        .$returningId()
+      return { id: project.id, code, version: 1 }
+    })
   }
 
   async getDraft(actorId: number, id: number, amount: boolean) {
@@ -202,6 +254,7 @@ export class HeadquartersRepository {
         category: projects.category,
         signingEntity: projects.signingEntity,
         partnerNameSnapshot: projects.partnerNameSnapshot,
+        partnerId: projects.partnerId,
         startDate: projects.startDate,
         endDate: projects.endDate,
         districtCode: projects.districtCode,
@@ -214,14 +267,30 @@ export class HeadquartersRepository {
     return row
   }
 
-  async updateDraft(actorId: number, id: number, version: number, draft: HeadquartersDraft) {
-    const [result] = await this.database
-      .update(projects)
-      .set({
-        ...draft,
-        version: version + 1,
-      })
-      .where(and(ownDraft(actorId, id), eq(projects.version, version)))
-    return result.affectedRows === 1
+  async updateDraft(actor: Actor, id: number, version: number, draft: HeadquartersDraft) {
+    return this.database.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          partnerId: projects.partnerId,
+          partnerNameSnapshot: projects.partnerNameSnapshot,
+        })
+        .from(projects)
+        .where(and(ownDraft(actor.user.id, id), eq(projects.version, version)))
+        .for("update")
+      if (!current) return false
+      const { partnerId, partnerNameSnapshot, ...values } = draft
+      let partner =
+        typeof partnerId === "number"
+          ? await this.linkedPartner(tx, actor, partnerId)
+          : { partnerId: null as number | null, partnerNameSnapshot: partnerNameSnapshot ?? null }
+      if (partnerId === undefined && current.partnerId !== null) partner = current
+      if (partnerId === null && current.partnerId !== null)
+        requirePermission(actor, "resource:view")
+      const [result] = await tx
+        .update(projects)
+        .set({ ...values, ...partner, version: version + 1 })
+        .where(and(ownDraft(actor.user.id, id), eq(projects.version, version)))
+      return result.affectedRows === 1
+    })
   }
 }

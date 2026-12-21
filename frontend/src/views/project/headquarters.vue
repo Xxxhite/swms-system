@@ -114,6 +114,35 @@ function changeSize() {
 
 const canDraft = computed(() => canView.value && store.hasPermission('headquarters:project:draft'))
 const canAmount = computed(() => store.hasPermission('headquarters:project:amount'))
+const canChoosePartner = computed(() => store.hasPermission('resource:view'))
+const partnerOptions = ref<{ id: number; name: string; region: string }[]>([])
+const partnerLinked = ref(false)
+const partnerId = ref<number>()
+const partnerChange = ref<number | null>()
+let partnerRequest = 0
+async function loadPartners(keyword?: string) {
+    if (!canChoosePartner.value) return
+    const id = ++partnerRequest
+    try {
+        const list = await headquartersApi.partnerOptions(keyword)
+        if (id === partnerRequest && dialog.value) partnerOptions.value = list
+    } catch {
+        /* 请求层提示 */
+    }
+}
+function choosePartner(id: number) {
+    const selected = partnerOptions.value.find((o) => o.id === id)
+    if (!selected) return
+    partnerChange.value = selected.id
+    partnerId.value = selected.id
+    partnerLinked.value = true
+    draft.value.partnerNameSnapshot = selected.name
+}
+function detachPartner() {
+    partnerId.value = undefined
+    partnerLinked.value = false
+    partnerChange.value = null
+}
 const blankDraft = (): HeadquartersDraft => ({
     name: '',
     category: 'HEADQUARTERS',
@@ -134,6 +163,11 @@ const draftError = ref('')
 function newDraft() {
     editing.value = undefined
     draft.value = blankDraft()
+    partnerLinked.value = false
+    partnerId.value = undefined
+    partnerChange.value = undefined
+    partnerOptions.value = []
+    partnerRequest++
     draftError.value = ''
     dialog.value = true
 }
@@ -142,7 +176,22 @@ async function openDraft(id: number) {
     if (opening.value) return
     opening.value = true
     try {
-        const { version, code: _code, id: projectId, ...data } = await headquartersApi.draft(id)
+        const {
+            version,
+            code: _code,
+            id: projectId,
+            partnerId: savedPartner,
+            partnerLinked: linked,
+            ...data
+        } = await headquartersApi.draft(id)
+        partnerLinked.value = linked
+        partnerId.value = savedPartner ?? undefined
+        partnerOptions.value =
+            savedPartner && data.partnerNameSnapshot
+                ? [{ id: savedPartner, name: data.partnerNameSnapshot, region: '' }]
+                : []
+        partnerChange.value = undefined
+        partnerRequest++
         void _code
         editing.value = { id: projectId, version }
         draft.value = data
@@ -178,6 +227,7 @@ async function saveDraft() {
     const data: HeadquartersDraft = {
         ...values,
         name,
+        ...(partnerChange.value === undefined ? {} : { partnerId: partnerChange.value }),
         districtCode: values.districtCode || null,
         startDate: values.startDate || null,
         endDate: values.endDate || null,
@@ -799,8 +849,35 @@ onMounted(() => {
                 <el-form-item label="签约主体">
                     <el-input v-model="draft.signingEntity" maxlength="150" />
                 </el-form-item>
-                <el-form-item label="合作方名称">
-                    <el-input v-model="draft.partnerNameSnapshot" maxlength="150" />
+                <el-form-item v-if="canChoosePartner" label="从单位资源选择合作方">
+                    <el-select
+                        :model-value="partnerId"
+                        filterable
+                        remote
+                        :remote-method="loadPartners"
+                        @visible-change="
+                            (open) => {
+                                if (open) void loadPartners()
+                            }
+                        "
+                        @change="choosePartner"
+                        placeholder="可选：搜索已授权单位"
+                    >
+                        <el-option
+                            v-for="item in partnerOptions"
+                            :key="item.id"
+                            :value="item.id"
+                            :label="item.region ? item.name + ' · ' + item.region : item.name"
+                        />
+                    </el-select>
+                    <el-button v-if="partnerLinked" link @click="detachPartner">改为手填</el-button>
+                </el-form-item>
+                <el-form-item :label="partnerLinked ? '合作方名称快照' : '合作方名称'">
+                    <el-input
+                        v-model="draft.partnerNameSnapshot"
+                        maxlength="150"
+                        :readonly="partnerLinked"
+                    />
                 </el-form-item>
                 <el-form-item label="服务区县">
                     <RegionSelect v-model="draft.districtCode" terminal :disabled="saving" />

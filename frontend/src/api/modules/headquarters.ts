@@ -42,6 +42,7 @@ export interface HeadquartersDraft {
     category: HeadquartersRow['category']
     signingEntity?: string | null
     partnerNameSnapshot?: string | null
+    partnerId?: number | null
     districtCode?: string | null
     startDate?: string | null
     endDate?: string | null
@@ -403,6 +404,8 @@ export interface HeadquartersReceiptReview {
     previous: { amount: string; receivedDate: string }
 }
 export const headquartersApi = {
+    partnerOptions: (keyword?: string): Promise<{ id: number; name: string; region: string }[]> =>
+        http.get('/headquarters/projects/partner-options', { keyword }),
     confirmInstallmentDate: (
         id: number,
         input: { version: number; installmentId: number; dueDate: string },
@@ -624,8 +627,9 @@ export const headquartersApi = {
         http.put('/headquarters/projects/' + id + '/members', input),
     draft: (
         id: number,
-    ): Promise<HeadquartersDraft & { id: number; code: string; version: number }> =>
-        http.get('/headquarters/projects/' + id),
+    ): Promise<
+        HeadquartersDraft & { id: number; code: string; version: number; partnerLinked: boolean }
+    > => http.get('/headquarters/projects/' + id),
     createDraft: (
         draft: HeadquartersDraft,
     ): Promise<{ id: number; code: string; version: number }> =>

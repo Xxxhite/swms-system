@@ -59,12 +59,7 @@ export class HeadquartersService {
     if (!org || !(await this.repository.activeOrganization(org)))
       throw AppError.forbidden("请先为当前账号配置启用的任职组织")
     const code = "HQ-" + crypto.randomUUID().replaceAll("-", "").slice(0, 24).toUpperCase()
-    return this.repository.createDraft(
-      actor.user.id,
-      org,
-      code,
-      await this.draftValues(actor, draft),
-    )
+    return this.repository.createDraft(actor, org, code, await this.draftValues(actor, draft))
   }
 
   async getDraft(actor: Actor, id: number) {
@@ -75,19 +70,29 @@ export class HeadquartersService {
       actor.profile.permissions.includes(headquartersAmountPermission),
     )
     if (!row) throw AppError.notFound("可编辑草稿不存在")
-    return row
+    const { partnerId, ...result } = row
+    const visible =
+      partnerId !== null && actor.profile.permissions.includes("resource:view")
+        ? await this.repository.visiblePartner(actor, partnerId)
+        : undefined
+    return {
+      ...result,
+      partnerLinked: partnerId !== null,
+      ...(visible === undefined ? {} : { partnerId: visible }),
+    }
+  }
+
+  partnerOptions(actor: Actor, query: { keyword?: string }) {
+    this.requireDraft(actor)
+    requirePermission(actor, "resource:view")
+    return this.repository.partnerOptions(actor, query.keyword)
   }
 
   async updateDraft(actor: Actor, id: number, version: number, draft: HeadquartersDraft) {
     const row = await this.getDraft(actor, id)
     if (
       row.version !== version ||
-      !(await this.repository.updateDraft(
-        actor.user.id,
-        id,
-        version,
-        await this.draftValues(actor, draft),
-      ))
+      !(await this.repository.updateDraft(actor, id, version, await this.draftValues(actor, draft)))
     )
       throw AppError.conflict("草稿已更新，请重新打开后再保存")
     return { id, version: version + 1 }

@@ -25,6 +25,7 @@ const draftFields = {
   category: t.Union([t.Literal("HEADQUARTERS"), t.Literal("FUND")]),
   signingEntity: nullableText(150),
   partnerNameSnapshot: nullableText(150),
+  partnerId: t.Optional(t.Union([t.Integer({ minimum: 1, maximum: 4294967295 }), t.Null()])),
   districtCode: nullableText(24),
   startDate: nullableDate,
   endDate: nullableDate,

@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersMaterialsDialog from './components/HeadquartersMaterialsDialog.vue'
 import HeadquartersChangesDialog from './components/HeadquartersChangesDialog.vue'
 import HeadquartersOutcomeReviewInbox from './components/HeadquartersOutcomeReviewInbox.vue'
 import HeadquartersOutcomesDialog from './components/HeadquartersOutcomesDialog.vue'
@@ -222,6 +223,18 @@ const canRequestChange = computed(
 const canReviewChanges = computed(
     () => canView.value && store.hasPermission('headquarters:project:change-review'),
 )
+const canAccessMaterialAdministration = computed(
+    () =>
+        canView.value &&
+        (store.hasPermission('headquarters:project:material-manage') ||
+            store.hasPermission('headquarters:project:material-check')),
+)
+const materialsOpen = ref(false)
+const materialsProjectId = ref<number>()
+function openMaterials(id: number) {
+    materialsProjectId.value = id
+    materialsOpen.value = true
+}
 const changeOpen = ref(false)
 const changeReviewOpen = ref(false)
 const changeProjectId = ref<number>()
@@ -595,6 +608,19 @@ onMounted(() => {
                             >
                                 项目变更
                             </el-button>
+                            <el-button
+                                v-if="
+                                    (row.ownProject ||
+                                        row.memberProject ||
+                                        canAccessMaterialAdministration) &&
+                                    row.status === 'EXECUTING'
+                                "
+                                link
+                                type="primary"
+                                @click="openMaterials(row.id)"
+                            >
+                                内部材料
+                            </el-button>
                         </template>
                     </el-table-column>
                 </ResponsiveTable>
@@ -675,6 +701,7 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersMaterialsDialog v-model="materialsOpen" :id="materialsProjectId" />
         <HeadquartersChangesDialog v-model="changeOpen" :id="changeProjectId" />
         <HeadquartersChangesDialog v-model="changeReviewOpen" reviewing @changed="load" />
         <HeadquartersOutcomeReviewInbox v-model="outcomeReviewsOpen" />

@@ -20,7 +20,24 @@ export const headquartersOutcomeReviewPermission = "headquarters:project:outcome
 export const headquartersChangePermission = "headquarters:project:change"
 export const headquartersChangeReviewPermission = "headquarters:project:change-review"
 
+export const headquartersMaterialManagePermission = "headquarters:project:material-manage"
+export const headquartersMaterialCheckPermission = "headquarters:project:material-check"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersMaterialManagePermission,
+    name: "配置总部项目材料清单",
+    module: "headquarters",
+    resource: "project",
+    action: "material-manage",
+  },
+  {
+    code: headquartersMaterialCheckPermission,
+    name: "内部核对总部项目材料",
+    module: "headquarters",
+    resource: "project",
+    action: "material-check",
+  },
   {
     code: headquartersChangePermission,
     name: "申请负责的总部项目执行变更",

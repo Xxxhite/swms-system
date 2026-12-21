@@ -222,7 +222,54 @@ type HeadquartersChangeInput =
     | { kind: 'TARGET'; metricId: number; quantity: string }
     | { kind: 'TARGET'; metricId: number; criterion: string }
 
+export interface HeadquartersMaterialItem {
+    id: number
+    name: string
+    required: boolean
+    responsibleId: number
+    responsibleName: string
+    canUpload: boolean
+    file: {
+        revision: number
+        name: string
+        size: number
+        uploadedAt: string
+        reviewStatus: 'ACCEPTED' | 'RETURNED' | null
+        reviewReason: string | null
+        checkedAt: string | null
+        checkedBy: number | null
+        checkedByName: string | null
+    } | null
+}
+export interface HeadquartersMaterials {
+    canManage: boolean
+    canCheck: boolean
+    rows: HeadquartersMaterialItem[]
+    candidates: { id: number; name: string }[]
+}
 export const headquartersApi = {
+    materials: (id: number): Promise<HeadquartersMaterials> =>
+        http.get('/headquarters/projects/' + id + '/materials'),
+    addMaterial: (
+        id: number,
+        input: { name: string; required: boolean; responsibleId: number },
+    ): Promise<unknown> => http.post('/headquarters/projects/' + id + '/materials', input),
+    uploadMaterial: (id: number, itemId: number, file: File): Promise<unknown> => {
+        const form = new FormData()
+        form.append('file', file)
+        return http.post('/headquarters/projects/' + id + '/materials/' + itemId + '/file', form, {
+            timeout: 60000,
+        })
+    },
+    downloadMaterial: (id: number, itemId: number): Promise<Blob> =>
+        http.download('/headquarters/projects/' + id + '/materials/' + itemId + '/file'),
+    checkMaterial: (
+        id: number,
+        itemId: number,
+        input: { revision: number; decision: 'ACCEPTED' | 'RETURNED'; reason?: string },
+    ): Promise<unknown> =>
+        http.post('/headquarters/projects/' + id + '/materials/' + itemId + '/check', input),
+
     changes: (id: number): Promise<HeadquartersChanges> =>
         http.get('/headquarters/projects/' + id + '/changes'),
     requestChange: (

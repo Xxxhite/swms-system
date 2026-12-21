@@ -6,9 +6,22 @@ import { projectDistribution, headquartersReportQuery } from "./headquarters-ana
 
 import { headquartersProgress, headquartersProgressQuery } from "./headquarters-analysis-progress"
 
+import { headquartersRisk, headquartersRiskQuery } from "./headquarters-analysis-risk"
+
 export function createHeadquartersAnalysisRoutes() {
   return new Elysia({ prefix: "/analysis/headquarters", tags: ["总部管理分析"] })
     .use(createAuthentication())
+    .get(
+      "/receivable-risk",
+      async ({ actor, query }) =>
+        ok(
+          await db.transaction((tx) => headquartersRisk(tx, actor, query), {
+            isolationLevel: "repeatable read",
+            accessMode: "read only",
+          }),
+        ),
+      { auth: "active", query: headquartersRiskQuery },
+    )
     .get(
       "/outcome-deviation",
       async ({ actor, query }) =>

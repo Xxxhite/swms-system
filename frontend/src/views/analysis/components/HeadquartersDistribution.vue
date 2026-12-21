@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import HeadquartersReceivableRisk from './HeadquartersReceivableRisk.vue'
+import { useUserStore } from '@/stores/user'
 import HeadquartersOutcomeDeviation from './HeadquartersOutcomeDeviation.vue'
 import {
     headquartersAnalysisApi,
@@ -19,7 +21,13 @@ const filters = ref({
 })
 const report = ref<HeadquartersDistribution>()
 const requested = ref<HeadquartersReportQuery>({})
-const section = ref<'distribution' | 'outcomes'>('distribution')
+const section = ref<'distribution' | 'outcomes' | 'risk'>('distribution')
+const store = useUserStore()
+const canViewRisk = computed(
+    () =>
+        store.hasPermission('headquarters:project:amount') &&
+        store.hasPermission('headquarters:project:receivable-view'),
+)
 const busy = ref(false)
 const group = ref<keyof HeadquartersDistribution['groups']>('sources')
 const names = {
@@ -92,8 +100,13 @@ onMounted(() => void refresh())
         <el-radio-group v-model="section" aria-label="总部分析类型">
             <el-radio-button value="distribution">项目分布与签约</el-radio-button>
             <el-radio-button value="outcomes">成果偏差</el-radio-button>
+            <el-radio-button v-if="canViewRisk" value="risk">回款风险</el-radio-button>
         </el-radio-group>
         <HeadquartersOutcomeDeviation v-if="section === 'outcomes'" :base="requested" />
+        <HeadquartersReceivableRisk
+            v-else-if="section === 'risk' && canViewRisk"
+            :base="requested"
+        />
         <template v-else-if="report">
             <p>
                 项目 {{ report.total.count }} 项；有签约日期

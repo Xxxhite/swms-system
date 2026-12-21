@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import {
+    headquartersAnalysisApi,
+    type HeadquartersRiskReport,
+    type HeadquartersReportQuery,
+} from '@/api/modules/headquarters-analysis'
+const props = defineProps<{ base: HeadquartersReportQuery }>()
+const filters = ref({ receivedFrom: '', receivedTo: '' })
+const report = ref<HeadquartersRiskReport>()
+const busy = ref(false)
+let revision = 0
+async function refresh() {
+    const issued = ++revision
+    busy.value = true
+    try {
+        const result = await headquartersAnalysisApi.receivableRisk({
+            ...props.base,
+            receivedFrom: filters.value.receivedFrom || undefined,
+            receivedTo: filters.value.receivedTo || undefined,
+        })
+        if (issued === revision) report.value = result
+    } catch {
+        /* 请求层提示 */
+    } finally {
+        if (issued === revision) busy.value = false
+    }
+}
+watch(
+    () => props.base,
+    () => void refresh(),
+    { immediate: true },
+)
+</script>
+<template>
+    <section v-loading="busy">
+        <h3>回款风险</h3>
+        <p v-if="report">
+            账龄按
+            {{
+                report.asOf
+            }}（UTC+8）和当前有效到账计算。到账日筛选仅用于区间实收，不将旧或未到期的款项挪入逾期。
+        </p>
+        <el-form inline label-position="top" @submit.prevent="refresh">
+            <el-form-item label="实际到账从">
+                <el-input v-model="filters.receivedFrom" type="date" />
+            </el-form-item>
+            <el-form-item label="实际到账到">
+                <el-input v-model="filters.receivedTo" type="date" />
+            </el-form-item>
+            <el-button native-type="submit" type="primary">筛选到账</el-button>
+        </el-form>
+        <el-table v-if="report" :data="report.rows" empty-text="无匹配的授权项目">
+            <el-table-column prop="name" label="项目" />
+            <el-table-column prop="contract" label="合同初始额" />
+            <el-table-column prop="settlement" label="批准结项额" />
+            <el-table-column prop="receivable" label="有效应收" />
+            <el-table-column prop="paid" label="有效实收" />
+            <el-table-column
+                v-if="report.rows.some((row) => row.receivedInPeriod !== null)"
+                prop="receivedInPeriod"
+                label="区间实收"
+            />
+            <el-table-column prop="balance" label="应收差额" />
+            <el-table-column prop="overdue" label="逾期余额" />
+            <el-table-column prop="pendingDates" label="待定期次" />
+            <el-table-column label="备注">
+                <template #default="{ row }">
+                    <span v-if="row.overpaid">超收待核对。</span>
+                    <span v-if="row.differenceReason">{{ row.differenceReason }}</span>
+                </template>
+            </el-table-column>
+        </el-table>
+    </section>
+</template>

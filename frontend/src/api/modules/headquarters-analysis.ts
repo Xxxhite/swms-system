@@ -46,7 +46,42 @@ export interface HeadquartersOutcomeReport {
     qualitative: (OutcomeBase & { criterion: string; facts: number })[]
     unconfigured: OutcomeBase[]
 }
+export type HeadquartersRiskRow = {
+    id: number
+    name: string
+    code: string
+    status: string | null
+    contract: string | null
+    settlement: string | null
+    differenceReason: string | null
+    receivable: string | null
+    paid: string
+    receivedInPeriod: string | null
+    balance: string | null
+    overdue: string
+    pendingDates: number
+    overpaid: boolean
+    rate: string | null
+    installments: {
+        id: number
+        name: string
+        dueDate: string | null
+        amount: string
+        paid: string
+        overdueDays: number | null
+        overdueBalance: string
+        settledDeltaDays: number | null
+    }[]
+}
+export interface HeadquartersRiskReport {
+    asOf: string
+    rows: HeadquartersRiskRow[]
+}
 export const headquartersAnalysisApi = {
+    receivableRisk: (
+        query: HeadquartersReportQuery & { receivedFrom?: string; receivedTo?: string },
+    ): Promise<HeadquartersRiskReport> =>
+        http.get('/analysis/headquarters/receivable-risk', { ...query }),
     outcomeDeviation: (
         query: HeadquartersReportQuery & {
             serviceFrom?: string

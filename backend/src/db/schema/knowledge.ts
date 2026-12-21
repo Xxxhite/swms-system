@@ -1,4 +1,15 @@
-import { datetime, index, int, mysqlTable, uniqueIndex, varchar } from "drizzle-orm/mysql-core"
+import {
+  datetime,
+  foreignKey,
+  index,
+  int,
+  mysqlTable,
+  uniqueIndex,
+  varchar,
+  text,
+  primaryKey,
+  mysqlEnum,
+} from "drizzle-orm/mysql-core"
 import { organizations, users } from "./identity"
 import { businessTimestamps } from "./project"
 
@@ -20,5 +31,77 @@ export const knowledgeCategories = mysqlTable(
   (t) => [
     uniqueIndex("knowledge_category_org_name").on(t.ownerOrgId, t.name),
     index("knowledge_category_scope").on(t.ownerOrgId, t.archivedAt),
+  ],
+)
+
+export const knowledgeDocuments = mysqlTable(
+  "knowledge_documents",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    ownerOrgId: int("owner_org_id", { unsigned: true })
+      .notNull()
+      .references(() => organizations.id),
+    createdBy: int("created_by", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    publishedVersionId: int("published_version_id", { unsigned: true }),
+    archivedAt: datetime("archived_at", { mode: "date", fsp: 3 }),
+    ...businessTimestamps(),
+  },
+  (t) => [index("knowledge_document_org").on(t.ownerOrgId, t.archivedAt)],
+)
+
+export const knowledgeVersions = mysqlTable(
+  "knowledge_versions",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    documentId: int("document_id", { unsigned: true })
+      .notNull()
+      .references(() => knowledgeDocuments.id),
+    revision: int("revision", { unsigned: true }).notNull(),
+    title: varchar("title", { length: 150 }).notNull(),
+    summary: varchar("summary", { length: 500 }).notNull(),
+    body: text("body").notNull(),
+    keywords: varchar("keywords", { length: 500 }).notNull(),
+    serviceField: varchar("service_field", { length: 100 }).notNull().default(""),
+    audience: varchar("audience", { length: 100 }).notNull().default(""),
+    sourceNote: varchar("source_note", { length: 500 }).notNull().default(""),
+    storageKey: varchar("storage_key", { length: 36 }),
+    fileName: varchar("file_name", { length: 255 }),
+    fileSize: int("file_size", { unsigned: true }),
+    fileType: varchar("file_type", { length: 100 }),
+    creatorId: int("creator_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    status: mysqlEnum("status", ["DRAFT", "PENDING", "APPROVED", "RETURNED"])
+      .notNull()
+      .default("DRAFT"),
+    createdAt: datetime("created_at", { mode: "date", fsp: 3 })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [uniqueIndex("knowledge_doc_revision_uq").on(t.documentId, t.revision)],
+)
+
+export const knowledgeVersionCategories = mysqlTable(
+  "knowledge_version_categories",
+  {
+    versionId: int("version_id", { unsigned: true }).notNull(),
+    categoryId: int("category_id", { unsigned: true }).notNull(),
+    categoryName: varchar("category_name", { length: 100 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.versionId, t.categoryId], name: "knowledge_version_category_pk" }),
+    index("knowledge_version_cat_idx").on(t.categoryId),
+    foreignKey({
+      name: "knowledge_ver_version_fk",
+      columns: [t.versionId],
+      foreignColumns: [knowledgeVersions.id],
+    }),
+    foreignKey({
+      name: "knowledge_ver_category_fk",
+      columns: [t.categoryId],
+      foreignColumns: [knowledgeCategories.id],
+    }),
   ],
 )

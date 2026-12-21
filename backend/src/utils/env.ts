@@ -10,6 +10,7 @@ function toPositiveInt(value: string | undefined, fallback: number): number {
 }
 
 export const env = {
+  knowledgeUploadDir: process.env.KNOWLEDGE_UPLOAD_DIR?.trim() || "./storage/knowledge",
   executionUploadDir: process.env.EXECUTION_UPLOAD_DIR?.trim() || "./storage/execution",
   executionUploadMaxBytes: toPositiveInt(process.env.EXECUTION_UPLOAD_MAX_BYTES, 10 * 1024 * 1024),
   headquartersUploadDir: process.env.HEADQUARTERS_UPLOAD_DIR?.trim() || "./storage/headquarters",

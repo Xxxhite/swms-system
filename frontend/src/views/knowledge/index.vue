@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import KnowledgeDrafts from './KnowledgeDrafts.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { knowledgeApi, type KnowledgeCategory } from '@/api/modules/knowledge'
 import { useUserStore } from '@/stores/user'
@@ -63,4 +64,5 @@ async function save() {
             <el-table-column prop="description" label="说明" />
         </el-table>
     </section>
+    <KnowledgeDrafts v-if="store.hasPermission('knowledge:document:maintain')" :categories="rows" />
 </template>

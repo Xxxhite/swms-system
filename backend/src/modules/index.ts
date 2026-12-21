@@ -1,3 +1,4 @@
+import { createHeadquartersRoutes } from "./headquarters/headquarters.route"
 import { createFeedbackRoutes } from "./feedback/feedback.route"
 import { createManagementRoutes } from "./management/management.route"
 import { createDashboardRoutes } from "./dashboard/dashboard.route"
@@ -38,6 +39,7 @@ export const modules: AnyElysia[] = [
   createFeedbackRoutes(),
   createManagementRoutes(),
   createDashboardRoutes(),
+  createHeadquartersRoutes(),
   createRegistrationRoutes(),
   createRegionRoutes(),
   createAuthRoutes(),

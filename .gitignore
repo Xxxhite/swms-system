@@ -17,6 +17,7 @@ coverage/
 *.iml
 .vscode/*
 !.vscode/extensions.json
+.editorconfig
 
 # 日志与系统文件
 *.log

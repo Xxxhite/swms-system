@@ -12,6 +12,12 @@ import HeadquartersReceipts from './HeadquartersReceipts.vue'
 const state = ref<HeadquartersInstallments>()
 const rows = ref<HeadquartersInstallmentInput[]>([])
 const busy = ref(false)
+const dating = ref<{ installmentId: number; dueDate: string }>()
+const tailLabels = {
+    NOT_CONFIGURED: '必需材料未配置',
+    INCOMPLETE: '必需材料未齐套',
+    READY: '必需材料齐套，可申请尾款',
+}
 async function load(id: number) {
     const updated = await headquartersApi.installments(id)
     if (!visible.value || props.id !== id) return
@@ -27,6 +33,7 @@ async function load(id: number) {
 }
 watch([visible, () => props.id], ([open, id]) => {
     state.value = undefined
+    dating.value = undefined
     rows.value = []
     if (open && id)
         void load(id).catch(() => {
@@ -43,6 +50,24 @@ function append() {
             condition: '',
             isTail: false,
         })
+}
+async function confirmDate() {
+    const id = props.id
+    if (!id || !state.value?.canConfirmDate || !dating.value?.dueDate || busy.value) return
+    busy.value = true
+    try {
+        await headquartersApi.confirmInstallmentDate(id, {
+            ...dating.value,
+            version: state.value.version,
+        })
+        await load(id)
+        dating.value = undefined
+        emit('changed')
+    } catch {
+        /* 保留确认值 */
+    } finally {
+        busy.value = false
+    }
 }
 async function save() {
     const id = props.id
@@ -79,8 +104,15 @@ async function save() {
                 · 已保存分期合计：{{ state.total }}
             </p>
             <p>
-                已收：{{ state.paid }} · 应收差额：{{ state.balance }}
+                已收：{{ state.paid }} · 应收差额：{{ state.balance ?? '未配置' }}
                 <span v-if="state.overpaid">· 超收差异待核对</span>
+            </p>
+            <p>
+                统计日：{{ state.asOf }}（UTC+8） · 逾期余额：{{ state.overdue }}
+                <span v-if="state.paidRatio !== null">· 回款比例：{{ state.paidRatio }}%</span>
+            </p>
+            <p v-if="state.tailMaterials">
+                {{ tailLabels[state.tailMaterials] }}。材料提示不代表已付款，也不阻止据实登记。
             </p>
             <p>分期合计须等于合同应收。没有约定日期时需注明支付条件，保留为待定，不记作逾期。</p>
             <el-form v-if="state.canEdit" label-position="top" @submit.prevent="save">
@@ -112,10 +144,47 @@ async function save() {
                         · {{ row.amount }} · {{ row.dueDate ?? '日期待定' }}
                         <span v-if="row.isTail">· 尾款</span>
                         <p v-if="row.condition">{{ row.condition }}</p>
+                        <p>
+                            已收 {{ row.paid }} · 差额 {{ row.balance }}
+                            <span v-if="row.ageBand">
+                                · 逾期 {{ row.overdueDays }} 天（{{ row.ageBand }}）
+                            </span>
+                            <span v-if="row.settledDeltaDays !== null">
+                                ·
+                                {{
+                                    row.settledDeltaDays === 0
+                                        ? '按期结清'
+                                        : row.settledDeltaDays > 0
+                                          ? '延迟 ' + row.settledDeltaDays + ' 天'
+                                          : '提前 ' + -row.settledDeltaDays + ' 天'
+                                }}
+                            </span>
+                            <span v-if="row.overpaid">· 超收差异待核对</span>
+                        </p>
+                        <el-button
+                            v-if="!row.dueDate && state.canConfirmDate"
+                            @click="dating = { installmentId: row.id, dueDate: '' }"
+                        >
+                            确认条件期日期
+                        </el-button>
                     </li>
                 </ul>
             </template>
         </template>
+        <el-form v-if="dating" label-position="top" @submit.prevent="confirmDate">
+            <el-form-item label="条件期确定日期">
+                <el-input v-model="dating.dueDate" type="date" />
+            </el-form-item>
+            <el-button
+                native-type="submit"
+                type="primary"
+                :loading="busy"
+                :disabled="!dating.dueDate"
+            >
+                保存确定日期
+            </el-button>
+            <el-button @click="dating = undefined">取消</el-button>
+        </el-form>
         <HeadquartersReceipts
             v-if="visible && id && state?.rows.length"
             :key="id"

@@ -392,6 +392,8 @@ export const headquartersInstallments = mysqlTable(
     name: varchar("name", { length: 150 }).notNull(),
     amount: decimal("amount", { precision: 14, scale: 2 }).notNull(),
     dueDate: date("due_date", { mode: "string" }),
+    dueDateSetBy: int("due_date_set_by", { unsigned: true }).references(() => users.id),
+    dueDateSetAt: datetime("due_date_set_at", { mode: "date", fsp: 3 }),
     condition: varchar("payment_condition", { length: 500 }),
     isTail: boolean("is_tail").notNull().default(false),
     position: int("position", { unsigned: true }).notNull(),

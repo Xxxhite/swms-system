@@ -347,7 +347,12 @@ export interface HeadquartersInstallmentInput {
 export interface HeadquartersInstallments {
     initialReceivable: string | null
     paid: string
-    balance: string
+    balance: string | null
+    asOf: string
+    overdue: string
+    paidRatio: string | null
+    tailMaterials: 'NOT_CONFIGURED' | 'INCOMPLETE' | 'READY' | null
+    canConfirmDate: boolean
     overpaid: boolean
     canReceive: boolean
     version: number
@@ -359,6 +364,15 @@ export interface HeadquartersInstallments {
         id: number
         condition: string | null
         schedule: 'DATED' | 'CONDITIONAL'
+        paid: string
+        balance: string
+        overpaid: boolean
+        settled: boolean
+        lastDate: string | null
+        overdueDays: number | null
+        ageBand: string | null
+        settledDeltaDays: number | null
+        overdueBalance: string
     })[]
 }
 type ReceiptInput = {
@@ -389,6 +403,10 @@ export interface HeadquartersReceiptReview {
     previous: { amount: string; receivedDate: string }
 }
 export const headquartersApi = {
+    confirmInstallmentDate: (
+        id: number,
+        input: { version: number; installmentId: number; dueDate: string },
+    ): Promise<unknown> => http.patch('/headquarters/projects/' + id + '/installments/date', input),
     receipts: (id: number): Promise<HeadquartersReceipt[]> =>
         http.get('/headquarters/projects/' + id + '/receipts'),
     receiptReviewers: (id: number): Promise<{ id: number; name: string }[]> =>

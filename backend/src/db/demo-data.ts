@@ -65,6 +65,7 @@ export const demoResetTables = [
   s.resourceContacts,
   s.resources,
   s.projects,
+  s.headquartersProjectPlans,
   s.headquartersProjectTags,
   s.headquartersProjectMembers,
   s.headquartersProjects,

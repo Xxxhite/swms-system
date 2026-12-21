@@ -15,6 +15,7 @@ export interface HeadquartersRow {
     status: string | null
     editable: boolean
     ownProject: boolean
+    memberProject: boolean
     serviceFieldCode: string | null
     objectCodes: string[]
     brandCodes: string[]
@@ -75,7 +76,44 @@ export interface HeadquartersDimensions {
     brandCodes: string[]
 }
 
+export interface HeadquartersMilestone {
+    title: string
+    dueDate: string
+}
+export interface HeadquartersPlanDraft {
+    version: number
+    summary: string
+    milestones: HeadquartersMilestone[]
+}
+export interface HeadquartersPlanDetails {
+    id: number
+    name: string
+    status: string | null
+    version: number
+    startDate: string | null
+    endDate: string | null
+    canEdit: boolean
+    plan: {
+        summary: string
+        milestones: HeadquartersMilestone[]
+        confirmedAt: string | null
+        confirmedByName: string | null
+    } | null
+}
+
 export const headquartersApi = {
+    plan: (id: number): Promise<HeadquartersPlanDetails> =>
+        http.get('/headquarters/projects/' + id + '/plan'),
+    savePlan: (
+        id: number,
+        input: HeadquartersPlanDraft,
+    ): Promise<{ id: number; version: number }> =>
+        http.put('/headquarters/projects/' + id + '/plan', input),
+    confirmPlan: (
+        id: number,
+        version: number,
+    ): Promise<{ id: number; version: number; confirmedAt: string }> =>
+        http.post('/headquarters/projects/' + id + '/plan/confirm', { version }),
     dimensionOptions: (): Promise<HeadquartersDimensionOptions> =>
         http.get('/headquarters/projects/dimension-options'),
     dimensions: (id: number): Promise<HeadquartersDimensions> =>

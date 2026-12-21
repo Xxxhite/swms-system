@@ -31,12 +31,13 @@ export class HeadquartersRepository {
       select 1 from ${headquartersProjectTags} where ${headquartersProjectTags.projectId} = ${projects.id}
         and ${headquartersProjectTags.kind} = ${kind} and ${headquartersProjectTags.code} = ${code}
     )`
+    const isMember = sql`exists (select 1 from ${headquartersProjectMembers}
+      where ${headquartersProjectMembers.projectId} = ${projects.id}
+        and ${headquartersProjectMembers.userId} = ${actorId})`
     const where = and(
       or(
         assigned(actorId),
-        sql`exists (select 1 from ${headquartersProjectMembers}
-          where ${headquartersProjectMembers.projectId} = ${projects.id}
-            and ${headquartersProjectMembers.userId} = ${actorId})`,
+        isMember,
         managedOrgIds.length ? inArray(projects.ownerOrgId, managedOrgIds) : undefined,
       ),
       keyword
@@ -94,6 +95,7 @@ export class HeadquartersRepository {
                 ? sql<number>`if(${projects.status} in ('DRAFT', 'RETURNED') and ${assigned(actorId)}, 1, 0)`
                 : sql<number>`0`
               ).as("editable"),
+              memberProject: sql<number>`if(${isMember}, 1, 0)`.as("member_project"),
               ownProject: sql<number>`if(${assigned(actorId)}, 1, 0)`.as("own_project"),
               updatedAt: projects.updatedAt,
             })
@@ -130,6 +132,7 @@ export class HeadquartersRepository {
             ...row,
             editable: Boolean(row.editable),
             ownProject: Boolean(row.ownProject),
+            memberProject: Boolean(row.memberProject),
             objectCodes: tagRows
               .filter((tag) => tag.projectId === row.id && tag.kind === "OBJECT")
               .map((tag) => tag.code),

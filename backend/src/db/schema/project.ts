@@ -213,6 +213,24 @@ export const headquartersProjectTags = mysqlTable(
     primaryKey({ columns: [t.projectId, t.kind, t.code], name: "hq_project_tag_pk" }),
   ],
 )
+/** 单个项目的实施计划及已确认基线；后续修订不得直接覆盖。 */
+export const headquartersProjectPlans = mysqlTable(
+  "headquarters_project_plans",
+  {
+    projectId: int("project_id", { unsigned: true }).primaryKey(),
+    summary: text("summary").notNull(),
+    milestones: json("milestones").$type<Array<{ title: string; dueDate: string }>>().notNull(),
+    confirmedAt: datetime("confirmed_at", { mode: "date", fsp: 3 }),
+    confirmedBy: int("confirmed_by", { unsigned: true }).references(() => users.id),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId],
+      foreignColumns: [headquartersProjects.id],
+      name: "hq_plan_project_fk",
+    }),
+  ],
+)
 /** 成员有效归属按人员校验；历史关系保留，团队可服务于多个不同时段项目。 */
 export const projectMemberships = mysqlTable(
   "contract_memberships",

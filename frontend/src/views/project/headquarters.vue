@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersPlanDialog from './components/HeadquartersPlanDialog.vue'
 import HeadquartersDimensionsDialog from './components/HeadquartersDimensionsDialog.vue'
 import HeadquartersMembersDialog from './components/HeadquartersMembersDialog.vue'
 import HeadquartersApprovalInbox from './components/HeadquartersApprovalInbox.vue'
@@ -202,6 +203,12 @@ const membersProjectId = ref<number>()
 function openMembers(id: number) {
     membersProjectId.value = id
     membersOpen.value = true
+}
+const planOpen = ref(false)
+const planProjectId = ref<number>()
+function openPlan(id: number) {
+    planProjectId.value = id
+    planOpen.value = true
 }
 const approvalOpen = ref(false)
 const submission = ref<{ id: number; name: string; version: number }>()
@@ -500,7 +507,18 @@ onMounted(() => {
                             >
                                 地区维度
                             </el-button>
-                            <span v-if="!row.ownProject">—</span>
+                            <el-button
+                                v-if="
+                                    (row.ownProject || row.memberProject) &&
+                                    row.status === 'PREPARING'
+                                "
+                                link
+                                type="primary"
+                                @click="openPlan(row.id)"
+                            >
+                                实施计划
+                            </el-button>
+                            <span v-else-if="!row.ownProject">—</span>
                         </template>
                     </el-table-column>
                 </ResponsiveTable>
@@ -581,6 +599,7 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersPlanDialog v-model="planOpen" :id="planProjectId" @changed="load" />
         <HeadquartersMembersDialog
             v-if="canManageMembers"
             v-model="membersOpen"

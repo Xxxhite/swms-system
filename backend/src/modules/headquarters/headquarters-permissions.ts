@@ -11,7 +11,16 @@ export const headquartersMembersPermission = "headquarters:project:members"
 
 export const headquartersDimensionsPermission = "headquarters:project:dimensions"
 
+export const headquartersPlanPermission = "headquarters:project:plan"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersPlanPermission,
+    name: "管理本人负责的总部项目实施计划",
+    module: "headquarters",
+    resource: "project",
+    action: "plan",
+  },
   {
     code: headquartersDimensionsPermission,
     name: "维护本人总部项目地区与分类维度",

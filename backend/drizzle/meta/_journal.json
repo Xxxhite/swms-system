@@ -197,6 +197,13 @@
       "when": 1797872725155,
       "tag": "0027_headquarters_termination_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1797873115261,
+      "tag": "0028_headquarters_receivable_installments",
+      "breakpoints": true
     }
   ]
 }

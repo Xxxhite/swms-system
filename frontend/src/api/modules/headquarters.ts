@@ -320,7 +320,35 @@ export type HeadquartersDispositionTask =
           shortfallReason: string | null
       }
     | { id: number; projectName: string; kind: 'TERMINATION'; reason: string }
+
+export interface HeadquartersInstallmentInput {
+    id: number | null
+    name: string
+    amount: string
+    dueDate: string | null
+    condition?: string
+    isTail: boolean
+}
+export interface HeadquartersInstallments {
+    version: number
+    status: string | null
+    receivable: string | null
+    total: string
+    canEdit: boolean
+    rows: (Omit<HeadquartersInstallmentInput, 'condition'> & {
+        id: number
+        condition: string | null
+        schedule: 'DATED' | 'CONDITIONAL'
+    })[]
+}
 export const headquartersApi = {
+    installments: (id: number): Promise<HeadquartersInstallments> =>
+        http.get('/headquarters/projects/' + id + '/installments'),
+    saveInstallments: (
+        id: number,
+        input: { version: number; rows: HeadquartersInstallmentInput[] },
+    ): Promise<unknown> => http.put('/headquarters/projects/' + id + '/installments', input),
+
     termination: (id: number): Promise<HeadquartersTermination> =>
         http.get('/headquarters/projects/' + id + '/termination'),
     submitTermination: (

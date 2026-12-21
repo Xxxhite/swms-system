@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersInstallmentsDialog from './components/HeadquartersInstallmentsDialog.vue'
 import HeadquartersDispositionDialog from './components/HeadquartersDispositionDialog.vue'
 import HeadquartersClosureDialog from './components/HeadquartersClosureDialog.vue'
 import HeadquartersAssessmentDialog from './components/HeadquartersAssessmentDialog.vue'
@@ -268,6 +269,18 @@ function openTermination(id: number) {
 function openDisposition(mode: 'CLOSURE' | 'TERMINATION') {
     dispositionMode.value = mode
     dispositionOpen.value = true
+}
+const canViewReceivables = computed(
+    () =>
+        canView.value &&
+        store.hasPermission('headquarters:project:amount') &&
+        store.hasPermission('headquarters:project:receivable-view'),
+)
+const installmentsOpen = ref(false)
+const installmentsProjectId = ref<number>()
+function openInstallments(id: number) {
+    installmentsProjectId.value = id
+    installmentsOpen.value = true
 }
 const historyStates = [
     'EXECUTING',
@@ -720,6 +733,17 @@ onMounted(() => {
                             >
                                 项目终止
                             </el-button>
+                            <el-button
+                                v-if="
+                                    canViewReceivables &&
+                                    ['PREPARING', ...historyStates].includes(row.status ?? '')
+                                "
+                                link
+                                type="primary"
+                                @click="openInstallments(row.id)"
+                            >
+                                应收分期
+                            </el-button>
                         </template>
                     </el-table-column>
                 </ResponsiveTable>
@@ -799,6 +823,11 @@ onMounted(() => {
             :id="dimensionsProjectId"
             :options="dimensionOptions"
             @saved="load"
+        />
+        <HeadquartersInstallmentsDialog
+            v-model="installmentsOpen"
+            :id="installmentsProjectId"
+            @changed="load"
         />
         <HeadquartersDispositionDialog
             v-model="terminationOpen"

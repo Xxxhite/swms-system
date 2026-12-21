@@ -1,6 +1,7 @@
 import { regionColumns, administrativeRegions } from "./region"
 import {
   foreignKey,
+  boolean,
   date,
   double,
   datetime,
@@ -374,5 +375,30 @@ export const headquartersTerminations = mysqlTable(
     }),
     index("hq_terminate_project_idx").on(t.projectId, t.id),
     index("hq_terminate_reviewer_idx").on(t.reviewerId, t.status, t.id),
+  ],
+)
+
+/** 总部应收计划期次。回款流水和结项调差独立记录，不以项目阶段推断已收。 */
+export const headquartersInstallments = mysqlTable(
+  "hq_installments",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true }).notNull(),
+    name: varchar("name", { length: 150 }).notNull(),
+    amount: decimal("amount", { precision: 14, scale: 2 }).notNull(),
+    dueDate: date("due_date", { mode: "string" }),
+    condition: varchar("payment_condition", { length: 500 }),
+    isTail: boolean("is_tail").notNull().default(false),
+    position: int("position", { unsigned: true }).notNull(),
+    active: boolean("active").notNull().default(true),
+    ...businessTimestamps(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.projectId],
+      foreignColumns: [headquartersProjects.id],
+      name: "hq_installment_project_fk",
+    }),
+    index("hq_installment_project_idx").on(t.projectId, t.active, t.position),
   ],
 )

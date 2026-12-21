@@ -2,6 +2,7 @@ import { createHeadquartersApprovalRoutes } from "./headquarters/headquarters-ap
 import { createHeadquartersMemberRoutes } from "./headquarters/headquarters-members.route"
 import { createHeadquartersDimensionRoutes } from "./headquarters/headquarters-dimensions.route"
 import { createHeadquartersMetricRoutes } from "./headquarters/headquarters-metric.route"
+import { createHeadquartersReceivableRoutes } from "./headquarters/headquarters-receivable.route"
 import { createHeadquartersDispositionRoutes } from "./headquarters/headquarters-disposition.route"
 import { createHeadquartersClosureRoutes } from "./headquarters/headquarters-closure.route"
 import { createHeadquartersAssessmentRoutes } from "./headquarters/headquarters-assessment.route"
@@ -60,6 +61,7 @@ export const modules: AnyElysia[] = [
   createHeadquartersAssessmentRoutes(),
   createHeadquartersClosureRoutes(),
   createHeadquartersDispositionRoutes(),
+  createHeadquartersReceivableRoutes(),
   createHeadquartersMetricRoutes(),
   createHeadquartersDimensionRoutes(),
   createHeadquartersMemberRoutes(),

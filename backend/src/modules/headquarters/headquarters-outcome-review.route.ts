@@ -147,6 +147,9 @@ export function createHeadquartersOutcomeReviewRoutes() {
                 unit: metrics.unit,
                 serviceDate: outcomes.serviceDate,
                 sourceDescription: outcomes.sourceDescription,
+                sourceKey: outcomes.sourceKey,
+                replacesId: outcomes.replacesId,
+                correctionReason: outcomes.correctionReason,
                 quantity: outcomes.quantity,
                 description: outcomes.description,
               })
@@ -271,6 +274,7 @@ export function createHeadquartersOutcomeReviewRoutes() {
             const [item] = await tx
               .select({
                 creator: outcomes.createdBy,
+                replacesId: outcomes.replacesId,
                 status: outcomes.status,
                 version: outcomes.version,
               })
@@ -299,6 +303,19 @@ export function createHeadquartersOutcomeReviewRoutes() {
               review.status !== "PENDING"
             )
               throw AppError.conflict("该轮已处理或项目已变化")
+            if (body.decision === "CONFIRMED" && item.replacesId !== null) {
+              const [prior] = await tx
+                .select({ status: outcomes.status, version: outcomes.version })
+                .from(outcomes)
+                .where(eq(outcomes.id, item.replacesId))
+                .for("update")
+              if (!prior || prior.status !== "CONFIRMED")
+                throw AppError.conflict("被替代版本不再有效，请核对更正链")
+              await tx
+                .update(outcomes)
+                .set({ status: "SUPERSEDED", version: prior.version + 1 })
+                .where(eq(outcomes.id, item.replacesId))
+            }
             await tx
               .update(reviews)
               .set({ status: body.decision, reason, decidedAt: new Date() })

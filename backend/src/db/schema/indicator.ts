@@ -152,6 +152,9 @@ export const headquartersOutcomes = mysqlTable(
       .references(() => users.id),
     serviceDate: date("service_date", { mode: "string" }).notNull(),
     sourceDescription: varchar("source_description", { length: 500 }).notNull(),
+    sourceKey: varchar("source_key", { length: 64 }),
+    replacesId: int("replaces_id", { unsigned: true }),
+    correctionReason: varchar("correction_reason", { length: 500 }),
     quantity: decimal("quantity", { precision: 12, scale: 2 }),
     description: text("description"),
     requestKey: varchar("request_key", { length: 64 }).notNull(),
@@ -164,6 +167,9 @@ export const headquartersOutcomes = mysqlTable(
       foreignColumns: [headquartersProjectMetrics.id],
       name: "hq_outcome_metric_fk",
     }),
+    foreignKey({ columns: [t.replacesId], foreignColumns: [t.id], name: "hq_outcome_replaces_fk" }),
+    uniqueIndex("hq_outcome_replaces_uq").on(t.replacesId),
+    uniqueIndex("hq_outcome_metric_source_uq").on(t.metricId, t.sourceKey),
     uniqueIndex("hq_outcome_request_uq").on(t.createdBy, t.requestKey),
     index("hq_outcome_owner_id_idx").on(t.createdBy, t.id),
     check(
@@ -192,6 +198,9 @@ export const headquartersOutcomeReviews = mysqlTable(
         unit: string
         serviceDate: string
         sourceDescription: string
+        correctionReason?: string | null
+        sourceKey?: string | null
+        replacesId?: number | null
         quantity: string | null
         description: string | null
       }>()

@@ -28,6 +28,7 @@ const input = t.Object(
     sourceDescription: t.String({ minLength: 1, maxLength: 500 }),
     quantity: t.Optional(t.String({ maxLength: 13 })),
     description: t.Optional(t.String({ maxLength: 4000 })),
+    sourceKey: t.String({ minLength: 1, maxLength: 64 }),
     requestKey: t.String({ minLength: 16, maxLength: 64, pattern: "^[a-zA-Z0-9_-]+$" }),
   },
   { additionalProperties: false },
@@ -135,6 +136,9 @@ export function createHeadquartersOutcomeRoutes() {
             quantity: outcomes.quantity,
             description: outcomes.description,
             sourceDescription: outcomes.sourceDescription,
+            sourceKey: outcomes.sourceKey,
+            replacesId: outcomes.replacesId,
+            correctionReason: outcomes.correctionReason,
             status: outcomes.status,
           })
           .from(outcomes)
@@ -166,6 +170,9 @@ export function createHeadquartersOutcomeRoutes() {
         requirePermission(actor, headquartersOutcomePermission)
         const actorId = actor.user.id
         const sourceDescription = body.sourceDescription.trim()
+        const sourceKey = body.sourceKey.trim().toLowerCase()
+        if (!/^[a-z0-9][a-z0-9_.:-]*$/.test(sourceKey))
+          throw AppError.badRequest("来源标识须为稳定记录编号，仅可用字母、数字与 . _ : -")
         if (!sourceDescription) throw AppError.badRequest("请输入成果来源依据")
         return ok(
           await db.transaction(async (tx) => {
@@ -194,6 +201,12 @@ export function createHeadquartersOutcomeRoutes() {
               .where(and(eq(metrics.id, body.metricId), eq(metrics.projectId, id)))
             if (!metric) throw AppError.notFound("项目指标不存在")
             const values = outcomeValues(metric.kind, body)
+            const [duplicateSource] = await tx
+              .select({ id: outcomes.id })
+              .from(outcomes)
+              .where(and(eq(outcomes.metricId, body.metricId), eq(outcomes.sourceKey, sourceKey)))
+              .for("update")
+            if (duplicateSource) throw AppError.conflict("此原指标已登记同一来源，请核对原成果")
             const [existing] = await tx
               .select({ id: outcomes.id })
               .from(outcomes)
@@ -207,6 +220,7 @@ export function createHeadquartersOutcomeRoutes() {
                 serviceDate: body.serviceDate,
                 sourceDescription,
                 requestKey: body.requestKey,
+                sourceKey,
                 ...values,
               })
               .$returningId()
@@ -287,6 +301,88 @@ export function createHeadquartersOutcomeRoutes() {
             sourceDescription: input.properties.sourceDescription,
             quantity: input.properties.quantity,
             description: input.properties.description,
+          },
+          { additionalProperties: false },
+        ),
+      },
+    )
+
+    .post(
+      "/:id/outcomes/:outcomeId/correction",
+      async ({ actor, params: { id, outcomeId }, body }) => {
+        requirePermission(actor, headquartersViewPermission)
+        requirePermission(actor, headquartersOutcomePermission)
+        const actorId = actor.user.id
+        const reason = body.reason.trim()
+        if (!reason) throw AppError.badRequest("请输入更正原因")
+        return ok(
+          await db.transaction(async (tx) => {
+            const [project] = await tx
+              .select({ status: projects.status })
+              .from(projects)
+              .where(and(eq(projects.id, id), headquartersOutcomeMemberScope(actorId)))
+              .for("update")
+            if (!project) throw AppError.notFound("可更正成果不存在")
+            const [prior] = await tx
+              .select({
+                status: outcomes.status,
+                version: outcomes.version,
+                metricId: outcomes.metricId,
+                serviceDate: outcomes.serviceDate,
+                sourceDescription: outcomes.sourceDescription,
+                quantity: outcomes.quantity,
+                description: outcomes.description,
+              })
+              .from(outcomes)
+              .innerJoin(metrics, eq(metrics.id, outcomes.metricId))
+              .where(
+                and(
+                  eq(metrics.projectId, id),
+                  eq(outcomes.id, outcomeId),
+                  eq(outcomes.createdBy, actorId),
+                ),
+              )
+              .for("update")
+            if (!prior) throw AppError.notFound("可更正成果不存在")
+            if (
+              project.status !== "EXECUTING" ||
+              prior.status !== "CONFIRMED" ||
+              prior.version !== body.version
+            )
+              throw AppError.conflict("仅可更正当前有效版本，请刷新")
+            const [replacement] = await tx
+              .select({ id: outcomes.id })
+              .from(outcomes)
+              .where(eq(outcomes.replacesId, outcomeId))
+            if (replacement) throw AppError.conflict("已有更正版本，请在该版本继续处理")
+            const [row] = await tx
+              .insert(outcomes)
+              .values({
+                metricId: prior.metricId,
+                createdBy: actorId,
+                serviceDate: prior.serviceDate,
+                sourceDescription: prior.sourceDescription,
+                quantity: prior.quantity,
+                description: prior.description,
+                replacesId: outcomeId,
+                correctionReason: reason,
+                requestKey: crypto.randomUUID(),
+              })
+              .$returningId()
+            return { id: row!.id, status: "DRAFT", replacesId: outcomeId }
+          }),
+        )
+      },
+      {
+        auth: "active",
+        params: t.Object({
+          id: headquartersId.properties.id,
+          outcomeId: headquartersId.properties.id,
+        }),
+        body: t.Object(
+          {
+            version: t.Integer({ minimum: 1 }),
+            reason: t.String({ minLength: 1, maxLength: 500 }),
           },
           { additionalProperties: false },
         ),

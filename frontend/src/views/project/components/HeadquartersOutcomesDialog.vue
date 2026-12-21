@@ -13,6 +13,7 @@ const form = ref({
     metricId: undefined as number | undefined,
     serviceDate: '',
     sourceDescription: '',
+    sourceKey: '',
     quantity: '',
     description: '',
 })
@@ -21,6 +22,7 @@ const statuses: Record<string, string> = {
     DRAFT: '草稿',
     PENDING: '待确认',
     CONFIRMED: '已确认',
+    SUPERSEDED: '已被替代',
     RETURNED: '已退回',
 }
 const currentReview = ref<OutcomeReviewState>()
@@ -43,6 +45,7 @@ function editOutcome(row: HeadquartersOutcomes['rows'][number]) {
         metricId: row.metricId,
         serviceDate: row.serviceDate,
         sourceDescription: row.sourceDescription,
+        sourceKey: row.sourceKey ?? '',
         quantity: row.quantity ?? '',
         description: row.description ?? '',
     }
@@ -71,6 +74,35 @@ async function submit() {
     if (submitted) await inspect(outcomeId)
 }
 
+const correction = ref<{ id: number; version: number }>()
+const correctionReason = ref('')
+function openCorrection(row: HeadquartersOutcomes['rows'][number]) {
+    correction.value = { id: row.id, version: row.version }
+    correctionReason.value = ''
+}
+async function createCorrection() {
+    const id = props.id
+    const target = correction.value
+    if (!id || !target || !correctionReason.value.trim() || busy.value) return
+    busy.value = true
+    try {
+        const result = await headquartersApi.correctOutcome(
+            id,
+            target.id,
+            target.version,
+            correctionReason.value.trim(),
+        )
+        correction.value = undefined
+        await load(id)
+        const row = data.value?.rows.find((item) => item.id === result.id)
+        if (row) editOutcome(row)
+    } catch {
+        /* 请求层已提示 */
+    } finally {
+        busy.value = false
+    }
+}
+
 const requestKey = ref('')
 const busy = ref(false)
 const selected = computed(() => data.value?.options.find((item) => item.id === form.value.metricId))
@@ -79,6 +111,7 @@ function reset() {
         metricId: undefined,
         serviceDate: '',
         sourceDescription: '',
+        sourceKey: '',
         quantity: '',
         description: '',
     }
@@ -95,6 +128,7 @@ async function load(id: number) {
 watch([visible, () => props.id], ([open, id]) => {
     data.value = undefined
     editing.value = undefined
+    correction.value = undefined
     currentReview.value = undefined
     reviewOutcomeId.value = undefined
     reset()
@@ -106,7 +140,7 @@ watch([visible, () => props.id], ([open, id]) => {
 async function save() {
     const id = props.id
     if (!id || !selected.value || busy.value) return
-    const { serviceDate, sourceDescription, quantity, description } = form.value
+    const { serviceDate, sourceDescription, sourceKey, quantity, description } = form.value
     if (!serviceDate || !sourceDescription.trim()) return
     const value =
         selected.value.kind === 'QUANTITATIVE'
@@ -127,6 +161,7 @@ async function save() {
                 serviceDate,
                 sourceDescription: sourceDescription.trim(),
                 requestKey: requestKey.value,
+                sourceKey: sourceKey.trim(),
                 ...value,
             })
         editing.value = undefined
@@ -166,6 +201,13 @@ async function save() {
                         :max="data.endDate ?? undefined"
                     />
                 </el-form-item>
+                <el-form-item v-if="!editing" label="稳定来源标识">
+                    <el-input
+                        v-model="form.sourceKey"
+                        maxlength="64"
+                        placeholder="同一来源始终使用同一编号，如 activity-20260305-a"
+                    />
+                </el-form-item>
                 <el-form-item label="来源依据">
                     <el-input
                         v-model="form.sourceDescription"
@@ -187,7 +229,12 @@ async function save() {
                     type="primary"
                     native-type="submit"
                     :loading="busy"
-                    :disabled="!selected || !form.serviceDate || !form.sourceDescription.trim()"
+                    :disabled="
+                        !selected ||
+                        !form.serviceDate ||
+                        !form.sourceDescription.trim() ||
+                        (!editing && !form.sourceKey.trim())
+                    "
                 >
                     {{ editing ? '保存修改' : '保存成果草稿' }}
                 </el-button>
@@ -207,6 +254,17 @@ async function save() {
                     >
                         编辑成果
                     </el-button>
+                    <el-button
+                        v-if="data.canCreate && row.status === 'CONFIRMED'"
+                        link
+                        @click="openCorrection(row)"
+                    >
+                        发起更正
+                    </el-button>
+                    <p v-if="row.replacesId">
+                        替代成果 #{{ row.replacesId }} · {{ row.correctionReason }}
+                    </p>
+                    <p v-if="row.sourceKey">来源标识：{{ row.sourceKey }}</p>
                     <p>{{ row.sourceDescription }}</p>
                     <p>
                         {{
@@ -216,6 +274,19 @@ async function save() {
                 </li>
             </ul>
 
+            <el-form v-if="correction" label-position="top" @submit.prevent="createCorrection">
+                <el-form-item :label="'更正原成果 #' + correction.id + ' 的原因'">
+                    <el-input v-model="correctionReason" type="textarea" maxlength="500" />
+                </el-form-item>
+                <el-button
+                    type="primary"
+                    native-type="submit"
+                    :loading="busy"
+                    :disabled="!correctionReason.trim()"
+                >
+                    创建更正草稿
+                </el-button>
+            </el-form>
             <section v-if="currentReview">
                 <h3>成果确认记录</h3>
                 <p v-if="!currentReview.history.length">尚未提交</p>

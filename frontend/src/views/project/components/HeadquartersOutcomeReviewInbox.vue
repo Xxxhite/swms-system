@@ -49,6 +49,9 @@ async function decide(id: number, decision: 'CONFIRMED' | 'RETURNED') {
         <section v-for="item in rows" :key="item.id">
             <h3>{{ item.projectName }} · {{ item.snapshot.metricName }}</h3>
             <p>{{ item.authorName }} · 第 {{ item.round }} 轮 · {{ item.snapshot.serviceDate }}</p>
+            <p v-if="item.snapshot.replacesId">
+                更正成果 #{{ item.snapshot.replacesId }} · {{ item.snapshot.correctionReason }}
+            </p>
             <p>{{ item.snapshot.sourceDescription }}</p>
             <p>
                 {{

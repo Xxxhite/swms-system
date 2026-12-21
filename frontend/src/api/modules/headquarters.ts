@@ -136,6 +136,9 @@ export interface OutcomeReviewSnapshot {
     unit: string
     serviceDate: string
     sourceDescription: string
+    sourceKey?: string | null
+    replacesId?: number | null
+    correctionReason?: string | null
     quantity: string | null
     description: string | null
 }
@@ -172,6 +175,9 @@ export interface HeadquartersOutcomes {
         unit: string
         serviceDate: string
         sourceDescription: string
+        sourceKey: string | null
+        replacesId: number | null
+        correctionReason: string | null
         quantity: string | null
         description: string | null
         status: string
@@ -215,6 +221,16 @@ export const headquartersApi = {
         http.post('/headquarters/projects/' + id + '/start', { version }),
     outcomes: (id: number): Promise<HeadquartersOutcomes> =>
         http.get('/headquarters/projects/' + id + '/outcomes'),
+    correctOutcome: (
+        id: number,
+        outcomeId: number,
+        version: number,
+        reason: string,
+    ): Promise<{ id: number }> =>
+        http.post('/headquarters/projects/' + id + '/outcomes/' + outcomeId + '/correction', {
+            version,
+            reason,
+        }),
     createOutcome: (
         id: number,
         input: {
@@ -222,6 +238,7 @@ export const headquartersApi = {
             serviceDate: string
             sourceDescription: string
             requestKey: string
+            sourceKey: string
             quantity?: string
             description?: string
         },

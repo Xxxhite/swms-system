@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useUserStore } from '@/stores/user'
 import type { ReportKind } from '@/api/management-types'
 import { reportLabels } from '@/api/management-types'
+import HeadquartersDistribution from './components/HeadquartersDistribution.vue'
 import QualityReport from './components/QualityReport.vue'
 import ReportView from './components/ReportView.vue'
 const store = useUserStore()
@@ -18,7 +19,7 @@ const kinds = computed(
                 (kind === 'resources' && store.hasPermission('resource:view')),
         ) as [ReportKind, string][],
 )
-const active = ref<ReportKind | 'quality'>('progress')
+const active = ref<ReportKind | 'quality' | 'headquarters'>('progress')
 </script>
 <template>
     <el-card>
@@ -39,8 +40,14 @@ const active = ref<ReportKind | 'quality'>('progress')
                     label="质量反馈"
                     name="quality"
                 />
+                <el-tab-pane
+                    v-if="store.hasPermission('headquarters:project:view')"
+                    label="总部项目分析"
+                    name="headquarters"
+                />
             </el-tabs>
-            <QualityReport v-if="active === 'quality'" />
+            <HeadquartersDistribution v-if="active === 'headquarters'" />
+            <QualityReport v-else-if="active === 'quality'" />
             <ReportView v-else :key="active" :kind="active" />
         </template>
         <el-empty v-else description="暂无分析查询权限" />

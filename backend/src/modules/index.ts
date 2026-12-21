@@ -1,3 +1,4 @@
+import { createHeadquartersAnalysisRoutes } from "./headquarters/headquarters-analysis.route"
 import { createHeadquartersApprovalRoutes } from "./headquarters/headquarters-approval.route"
 import { createHeadquartersMemberRoutes } from "./headquarters/headquarters-members.route"
 import { createHeadquartersDimensionRoutes } from "./headquarters/headquarters-dimensions.route"
@@ -53,6 +54,7 @@ export const modules: AnyElysia[] = [
   createManagementRoutes(),
   createDashboardRoutes(),
   createHeadquartersRoutes(),
+  createHeadquartersAnalysisRoutes(),
   createHeadquartersPlanRoutes(),
   createHeadquartersOutcomeRoutes(),
   createHeadquartersOutcomeReviewRoutes(),

@@ -33,7 +33,25 @@ const input = t.Object(
   { additionalProperties: false },
 )
 
-const memberScope = (actorId: number) => sql`
+function outcomeValues(
+  kind: "QUANTITATIVE" | "QUALITATIVE",
+  body: { quantity?: string; description?: string },
+) {
+  const description = body.description?.trim()
+  const quantity = body.quantity
+  if (kind === "QUANTITATIVE") {
+    if (
+      body.description !== undefined ||
+      quantity === undefined ||
+      !/^(?:0|[1-9][0-9]{0,9})(?:[.][0-9]{1,2})?$/.test(quantity)
+    )
+      throw AppError.badRequest("定量成果须填写非负数量，最多两位小数")
+  } else if (!description || quantity !== undefined)
+    throw AppError.badRequest("定性成果须填写事实描述")
+  return { quantity: quantity ?? null, description: description ?? null }
+}
+
+export const headquartersOutcomeMemberScope = (actorId: number) => sql`
   (${projects.managerId} = ${actorId} or exists (
     select 1 from ${members} where ${members.projectId} = ${projects.id} and ${members.userId} = ${actorId}
   ))`
@@ -104,11 +122,13 @@ export function createHeadquartersOutcomeRoutes() {
             endDate: projects.endDate,
           })
           .from(projects)
-          .where(and(eq(projects.id, id), memberScope(actorId)))
+          .where(and(eq(projects.id, id), headquartersOutcomeMemberScope(actorId)))
         if (!project) throw AppError.notFound("可登记成果的项目不存在")
         const rows = await db
           .select({
             id: outcomes.id,
+            metricId: outcomes.metricId,
+            version: outcomes.version,
             metricName: metrics.name,
             unit: metrics.unit,
             serviceDate: outcomes.serviceDate,
@@ -156,7 +176,7 @@ export function createHeadquartersOutcomeRoutes() {
                 end: projects.endDate,
               })
               .from(projects)
-              .where(and(eq(projects.id, id), memberScope(actorId)))
+              .where(and(eq(projects.id, id), headquartersOutcomeMemberScope(actorId)))
               .for("update")
             if (!project) throw AppError.notFound("可登记成果的项目不存在")
             if (project.status !== "EXECUTING") throw AppError.conflict("仅执行中的项目可登记成果")
@@ -173,17 +193,7 @@ export function createHeadquartersOutcomeRoutes() {
               .innerJoin(targets, eq(metrics.id, targets.metricId))
               .where(and(eq(metrics.id, body.metricId), eq(metrics.projectId, id)))
             if (!metric) throw AppError.notFound("项目指标不存在")
-            const description = body.description?.trim()
-            const quantity = body.quantity
-            if (metric.kind === "QUANTITATIVE") {
-              if (
-                body.description !== undefined ||
-                quantity === undefined ||
-                !/^(?:0|[1-9][0-9]{0,9})(?:[.][0-9]{1,2})?$/.test(quantity)
-              )
-                throw AppError.badRequest("定量成果须填写非负数量，最多两位小数")
-            } else if (!description || quantity !== undefined)
-              throw AppError.badRequest("定性成果须填写事实描述")
+            const values = outcomeValues(metric.kind, body)
             const [existing] = await tx
               .select({ id: outcomes.id })
               .from(outcomes)
@@ -197,8 +207,7 @@ export function createHeadquartersOutcomeRoutes() {
                 serviceDate: body.serviceDate,
                 sourceDescription,
                 requestKey: body.requestKey,
-                quantity: quantity ?? null,
-                description: description ?? null,
+                ...values,
               })
               .$returningId()
             return { id: created!.id, status: "DRAFT" }
@@ -206,5 +215,81 @@ export function createHeadquartersOutcomeRoutes() {
         )
       },
       { auth: "active", params: headquartersId, body: input },
+    )
+
+    .patch(
+      "/:id/outcomes/:outcomeId",
+      async ({ actor, params: { id, outcomeId }, body }) => {
+        requirePermission(actor, headquartersViewPermission)
+        requirePermission(actor, headquartersOutcomePermission)
+        const actorId = actor.user.id
+        const sourceDescription = body.sourceDescription.trim()
+        if (!sourceDescription) throw AppError.badRequest("请输入成果来源依据")
+        return ok(
+          await db.transaction(async (tx) => {
+            const [project] = await tx
+              .select({ status: projects.status, start: projects.startDate, end: projects.endDate })
+              .from(projects)
+              .where(and(eq(projects.id, id), headquartersOutcomeMemberScope(actorId)))
+              .for("update")
+            if (!project) throw AppError.notFound("成果不存在")
+            const [item] = await tx
+              .select({ status: outcomes.status, version: outcomes.version, kind: targets.kind })
+              .from(outcomes)
+              .innerJoin(metrics, eq(metrics.id, outcomes.metricId))
+              .innerJoin(targets, eq(targets.metricId, metrics.id))
+              .where(
+                and(
+                  eq(metrics.projectId, id),
+                  eq(outcomes.id, outcomeId),
+                  eq(outcomes.createdBy, actorId),
+                ),
+              )
+              .for("update")
+            if (!item) throw AppError.notFound("成果不存在")
+            if (
+              project.status !== "EXECUTING" ||
+              item.version !== body.version ||
+              !["DRAFT", "RETURNED"].includes(item.status)
+            )
+              throw AppError.conflict("成果已变化，或当前不可编辑")
+            if (
+              !project.start ||
+              !project.end ||
+              body.serviceDate < project.start ||
+              body.serviceDate > project.end
+            )
+              throw AppError.badRequest("服务日期须在项目服务周期内")
+            const values = outcomeValues(item.kind, body)
+            await tx
+              .update(outcomes)
+              .set({
+                serviceDate: body.serviceDate,
+                sourceDescription,
+                ...values,
+                version: item.version + 1,
+              })
+              .where(eq(outcomes.id, outcomeId))
+            return { id: outcomeId, version: item.version + 1 }
+          }),
+        )
+      },
+      {
+        auth: "active",
+        params: t.Object({
+          id: headquartersId.properties.id,
+          outcomeId: headquartersId.properties.id,
+        }),
+        body: t.Object(
+          {
+            version: t.Integer({ minimum: 1 }),
+            serviceDate: input.properties.serviceDate,
+            sourceDescription: input.properties.sourceDescription,
+            quantity: input.properties.quantity,
+            description: input.properties.description,
+          },
+          { additionalProperties: false },
+        ),
+      },
     )
 }

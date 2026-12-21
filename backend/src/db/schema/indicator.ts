@@ -7,6 +7,7 @@ import {
   foreignKey,
   index,
   int,
+  json,
   mysqlEnum,
   mysqlTable,
   text,
@@ -172,5 +173,41 @@ export const headquartersOutcomes = mysqlTable(
       or (${t.quantity} is null and ${t.description} is not null and char_length(trim(${t.description})) > 0)
     `,
     ),
+  ],
+)
+
+/** 每次提交保存不可变内容快照；退回后开启新轮次，不覆盖原提交。 */
+export const headquartersOutcomeReviews = mysqlTable(
+  "hq_outcome_reviews",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    outcomeId: int("outcome_id", { unsigned: true }).notNull(),
+    round: int("round", { unsigned: true }).notNull(),
+    reviewerId: int("reviewer_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    snapshot: json("snapshot")
+      .$type<{
+        metricName: string
+        unit: string
+        serviceDate: string
+        sourceDescription: string
+        quantity: string | null
+        description: string | null
+      }>()
+      .notNull(),
+    status: mysqlEnum("status", ["PENDING", "CONFIRMED", "RETURNED"]).notNull().default("PENDING"),
+    reason: varchar("reason", { length: 500 }),
+    submittedAt: datetime("submitted_at", { mode: "date", fsp: 3 }).notNull(),
+    decidedAt: datetime("decided_at", { mode: "date", fsp: 3 }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.outcomeId],
+      foreignColumns: [headquartersOutcomes.id],
+      name: "hq_review_outcome_fk",
+    }),
+    uniqueIndex("hq_review_round_uq").on(t.outcomeId, t.round),
+    index("hq_review_reviewer_idx").on(t.reviewerId, t.status, t.id),
   ],
 )

@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { headquartersApi, type HeadquartersOutcomes } from '@/api/modules/headquarters'
+import {
+    headquartersApi,
+    type HeadquartersOutcomes,
+    type OutcomeReviewState,
+} from '@/api/modules/headquarters'
 
 const props = defineProps<{ id: number | undefined }>()
 const visible = defineModel<boolean>({ default: false })
@@ -12,6 +16,61 @@ const form = ref({
     quantity: '',
     description: '',
 })
+
+const statuses: Record<string, string> = {
+    DRAFT: '草稿',
+    PENDING: '待确认',
+    CONFIRMED: '已确认',
+    RETURNED: '已退回',
+}
+const currentReview = ref<OutcomeReviewState>()
+const reviewOutcomeId = ref<number>()
+const reviewerId = ref<number>()
+const editing = ref<{ id: number; version: number }>()
+async function inspect(outcomeId: number) {
+    if (!props.id || busy.value) return
+    reviewOutcomeId.value = outcomeId
+    currentReview.value = undefined
+    reviewerId.value = undefined
+    const state = await headquartersApi.outcomeReview(props.id, outcomeId).catch(() => undefined)
+    if (reviewOutcomeId.value === outcomeId) currentReview.value = state
+}
+function editOutcome(row: HeadquartersOutcomes['rows'][number]) {
+    editing.value = { id: row.id, version: row.version }
+    currentReview.value = undefined
+    reviewOutcomeId.value = undefined
+    form.value = {
+        metricId: row.metricId,
+        serviceDate: row.serviceDate,
+        sourceDescription: row.sourceDescription,
+        quantity: row.quantity ?? '',
+        description: row.description ?? '',
+    }
+}
+async function submit() {
+    const id = props.id
+    const outcomeId = reviewOutcomeId.value
+    if (!id || !outcomeId || !currentReview.value?.canSubmit || !reviewerId.value || busy.value)
+        return
+    busy.value = true
+    let submitted = false
+    try {
+        await headquartersApi.submitOutcome(
+            id,
+            outcomeId,
+            currentReview.value.version,
+            reviewerId.value,
+        )
+        submitted = true
+        await load(id)
+    } catch {
+        /* 请求层已提示 */
+    } finally {
+        busy.value = false
+    }
+    if (submitted) await inspect(outcomeId)
+}
+
 const requestKey = ref('')
 const busy = ref(false)
 const selected = computed(() => data.value?.options.find((item) => item.id === form.value.metricId))
@@ -25,12 +84,19 @@ function reset() {
     }
     requestKey.value = crypto.randomUUID()
 }
+function cancelEdit() {
+    editing.value = undefined
+    reset()
+}
 async function load(id: number) {
     const result = await headquartersApi.outcomes(id)
     if (visible.value && props.id === id) data.value = result
 }
 watch([visible, () => props.id], ([open, id]) => {
     data.value = undefined
+    editing.value = undefined
+    currentReview.value = undefined
+    reviewOutcomeId.value = undefined
     reset()
     if (open && id)
         void load(id).catch(() => {
@@ -48,13 +114,22 @@ async function save() {
             : { description: description.trim() }
     busy.value = true
     try {
-        await headquartersApi.createOutcome(id, {
-            metricId: selected.value.id,
-            serviceDate,
-            sourceDescription: sourceDescription.trim(),
-            requestKey: requestKey.value,
-            ...value,
-        })
+        if (editing.value)
+            await headquartersApi.updateOutcome(id, editing.value.id, {
+                version: editing.value.version,
+                serviceDate,
+                sourceDescription,
+                ...value,
+            })
+        else
+            await headquartersApi.createOutcome(id, {
+                metricId: selected.value.id,
+                serviceDate,
+                sourceDescription: sourceDescription.trim(),
+                requestKey: requestKey.value,
+                ...value,
+            })
+        editing.value = undefined
         reset()
         await load(id)
     } catch {
@@ -70,7 +145,11 @@ async function save() {
         <template v-if="data">
             <el-form v-if="data.canCreate" label-position="top" @submit.prevent="save">
                 <el-form-item label="原项目指标">
-                    <el-select v-model="form.metricId" placeholder="选择原项目指标">
+                    <el-select
+                        v-model="form.metricId"
+                        :disabled="Boolean(editing)"
+                        placeholder="选择原项目指标"
+                    >
                         <el-option
                             v-for="option in data.options"
                             :key="option.id"
@@ -110,15 +189,24 @@ async function save() {
                     :loading="busy"
                     :disabled="!selected || !form.serviceDate || !form.sourceDescription.trim()"
                 >
-                    保存成果草稿
+                    {{ editing ? '保存修改' : '保存成果草稿' }}
                 </el-button>
             </el-form>
+            <el-button v-if="editing" @click="cancelEdit">取消编辑</el-button>
             <h3>我登记的成果（最近 100 条）</h3>
             <el-empty v-if="!data.rows.length" description="暂无本人登记记录" />
             <ul v-else>
                 <li v-for="row in data.rows" :key="row.id">
                     <strong>{{ row.metricName }}</strong>
-                    · {{ row.serviceDate }} · {{ row.status === 'DRAFT' ? '草稿' : row.status }}
+                    · {{ row.serviceDate }} · {{ statuses[row.status] ?? row.status }}
+                    <el-button link type="primary" @click="inspect(row.id)">确认记录</el-button>
+                    <el-button
+                        v-if="data.canCreate && ['DRAFT', 'RETURNED'].includes(row.status)"
+                        link
+                        @click="editOutcome(row)"
+                    >
+                        编辑成果
+                    </el-button>
                     <p>{{ row.sourceDescription }}</p>
                     <p>
                         {{
@@ -127,6 +215,44 @@ async function save() {
                     </p>
                 </li>
             </ul>
+
+            <section v-if="currentReview">
+                <h3>成果确认记录</h3>
+                <p v-if="!currentReview.history.length">尚未提交</p>
+                <ul v-else>
+                    <li v-for="round in currentReview.history" :key="round.round">
+                        第 {{ round.round }} 轮 · {{ statuses[round.status] }} ·
+                        {{ round.reviewerName }}
+                        <p v-if="round.reason">退回原因：{{ round.reason }}</p>
+                        <p>
+                            {{ round.snapshot.serviceDate }} ·
+                            {{ round.snapshot.sourceDescription }}
+                        </p>
+                        <p>{{ round.snapshot.quantity ?? round.snapshot.description }}</p>
+                    </li>
+                </ul>
+                <template v-if="currentReview.canSubmit">
+                    <p v-if="!currentReview.candidates.length">
+                        暂无具备权限的确认人，请核对项目职责及授权。
+                    </p>
+                    <el-select v-else v-model="reviewerId" placeholder="选择确认人">
+                        <el-option
+                            v-for="item in currentReview.candidates"
+                            :key="item.id"
+                            :value="item.id"
+                            :label="item.name"
+                        />
+                    </el-select>
+                    <el-button
+                        type="primary"
+                        :loading="busy"
+                        :disabled="!reviewerId"
+                        @click="submit"
+                    >
+                        提交成果确认
+                    </el-button>
+                </template>
+            </section>
         </template>
     </el-dialog>
 </template>

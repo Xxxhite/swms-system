@@ -131,6 +131,34 @@ export interface HeadquartersMetrics {
     standards: { id: number; code: string; name: string; definition: string; unit: string }[]
 }
 
+export interface OutcomeReviewSnapshot {
+    metricName: string
+    unit: string
+    serviceDate: string
+    sourceDescription: string
+    quantity: string | null
+    description: string | null
+}
+export interface OutcomeReviewState {
+    canSubmit: boolean
+    version: number
+    candidates: { id: number; name: string }[]
+    history: {
+        round: number
+        status: string
+        reason: string | null
+        reviewerName: string
+        snapshot: OutcomeReviewSnapshot
+    }[]
+}
+export interface OutcomeReviewTask {
+    id: number
+    round: number
+    snapshot: OutcomeReviewSnapshot
+    projectName: string
+    authorName: string
+}
+
 export interface HeadquartersOutcomes {
     canCreate: boolean
     startDate: string | null
@@ -138,6 +166,8 @@ export interface HeadquartersOutcomes {
     options: { id: number; name: string; unit: string; kind: 'QUANTITATIVE' | 'QUALITATIVE' }[]
     rows: {
         id: number
+        metricId: number
+        version: number
         metricName: string
         unit: string
         serviceDate: string
@@ -149,6 +179,38 @@ export interface HeadquartersOutcomes {
 }
 
 export const headquartersApi = {
+    outcomeReview: (id: number, outcomeId: number): Promise<OutcomeReviewState> =>
+        http.get('/headquarters/projects/' + id + '/outcomes/' + outcomeId + '/review'),
+    submitOutcome: (
+        id: number,
+        outcomeId: number,
+        version: number,
+        reviewerId: number,
+    ): Promise<unknown> =>
+        http.post('/headquarters/projects/' + id + '/outcomes/' + outcomeId + '/submit', {
+            version,
+            reviewerId,
+        }),
+    updateOutcome: (
+        id: number,
+        outcomeId: number,
+        payload: {
+            version: number
+            serviceDate: string
+            sourceDescription: string
+            quantity?: string
+            description?: string
+        },
+    ): Promise<unknown> =>
+        http.patch('/headquarters/projects/' + id + '/outcomes/' + outcomeId, payload),
+    outcomeReviews: (): Promise<OutcomeReviewTask[]> => http.get('/headquarters/outcome-reviews'),
+    decideOutcome: (
+        id: number,
+        decision: 'CONFIRMED' | 'RETURNED',
+        reason?: string,
+    ): Promise<unknown> =>
+        http.post('/headquarters/outcome-reviews/' + id + '/decision', { decision, reason }),
+
     start: (id: number, version: number): Promise<{ version: number }> =>
         http.post('/headquarters/projects/' + id + '/start', { version }),
     outcomes: (id: number): Promise<HeadquartersOutcomes> =>

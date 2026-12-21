@@ -15,7 +15,16 @@ export const headquartersPlanPermission = "headquarters:project:plan"
 
 export const headquartersOutcomePermission = "headquarters:project:outcome"
 
+export const headquartersOutcomeReviewPermission = "headquarters:project:outcome-review"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersOutcomeReviewPermission,
+    name: "确认经授权指派的总部项目成果",
+    module: "headquarters",
+    resource: "project",
+    action: "outcome-review",
+  },
   {
     code: headquartersOutcomePermission,
     name: "登记本人参与的总部项目成果",

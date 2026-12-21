@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersOutcomeReviewInbox from './components/HeadquartersOutcomeReviewInbox.vue'
 import HeadquartersOutcomesDialog from './components/HeadquartersOutcomesDialog.vue'
 import HeadquartersMetricsDialog from './components/HeadquartersMetricsDialog.vue'
 import HeadquartersPlanDialog from './components/HeadquartersPlanDialog.vue'
@@ -210,6 +211,10 @@ function openMembers(id: number) {
 const canRegisterOutcome = computed(
     () => canView.value && store.hasPermission('headquarters:project:outcome'),
 )
+const canReviewOutcomes = computed(
+    () => canView.value && store.hasPermission('headquarters:project:outcome-review'),
+)
+const outcomeReviewsOpen = ref(false)
 const outcomesOpen = ref(false)
 const outcomesProjectId = ref<number>()
 function openOutcomes(id: number) {
@@ -314,6 +319,9 @@ onMounted(() => {
             <template v-if="!useMock && (canDraft || canApprove)" #actions>
                 <el-button v-if="canDraft" type="primary" @click="newDraft">新建草稿</el-button>
                 <el-button v-if="canApprove" @click="approvalOpen = true">立项审批</el-button>
+                <el-button v-if="canReviewOutcomes" @click="outcomeReviewsOpen = true">
+                    待确认成果
+                </el-button>
             </template>
         </PageHeader>
         <el-card>
@@ -640,6 +648,7 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersOutcomeReviewInbox v-model="outcomeReviewsOpen" />
         <HeadquartersOutcomesDialog v-model="outcomesOpen" :id="outcomesProjectId" />
         <HeadquartersMetricsDialog v-model="metricsOpen" :id="metricsProjectId" @changed="load" />
         <HeadquartersPlanDialog v-model="planOpen" :id="planProjectId" @changed="load" />

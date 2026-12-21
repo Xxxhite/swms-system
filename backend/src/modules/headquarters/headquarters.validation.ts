@@ -14,3 +14,29 @@ export const headquartersQuery = t.Object({
 })
 
 export type HeadquartersQuery = Static<typeof headquartersQuery>
+
+const nullableText = (maxLength: number) => t.Optional(t.Union([t.String({ maxLength }), t.Null()]))
+const nullableDate = t.Optional(t.Union([t.String({ format: "date" }), t.Null()]))
+const draftFields = {
+  name: t.String({ minLength: 1, maxLength: 150 }),
+  category: t.Union([t.Literal("HEADQUARTERS"), t.Literal("FUND")]),
+  signingEntity: nullableText(150),
+  partnerNameSnapshot: nullableText(150),
+  districtCode: nullableText(24),
+  startDate: nullableDate,
+  endDate: nullableDate,
+  purpose: nullableText(4000),
+  contractAmount: t.Optional(
+    t.Union([t.String({ pattern: "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$" }), t.Null()]),
+  ),
+}
+
+export const headquartersDraft = t.Object(draftFields, { additionalProperties: false })
+export const headquartersDraftUpdate = t.Object(
+  { ...draftFields, version: t.Integer({ minimum: 1 }) },
+  { additionalProperties: false },
+)
+export const headquartersId = t.Object({
+  id: t.Numeric({ minimum: 1, multipleOf: 1, maximum: 4294967295 }),
+})
+export type HeadquartersDraft = Static<typeof headquartersDraft>

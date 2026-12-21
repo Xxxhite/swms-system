@@ -3,7 +3,12 @@ import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
 import { ok } from "@/utils/response"
 import { HeadquartersService } from "./headquarters.service"
-import { headquartersQuery } from "./headquarters.validation"
+import {
+  headquartersDraft,
+  headquartersDraftUpdate,
+  headquartersId,
+  headquartersQuery,
+} from "./headquarters.validation"
 
 export function createHeadquartersRoutes(
   service = new HeadquartersService(),
@@ -15,4 +20,22 @@ export function createHeadquartersRoutes(
       auth: "active",
       query: headquartersQuery,
     })
+    .get("/:id", async ({ actor, params }) => ok(await service.getDraft(actor, params.id)), {
+      auth: "active",
+      params: headquartersId,
+    })
+    .post("/", async ({ actor, body }) => ok(await service.createDraft(actor, body)), {
+      auth: "active",
+      body: headquartersDraft,
+    })
+    .patch(
+      "/:id",
+      async ({ actor, params, body: { version, ...draft } }) =>
+        ok(await service.updateDraft(actor, params.id, version, draft)),
+      {
+        auth: "active",
+        params: headquartersId,
+        body: headquartersDraftUpdate,
+      },
+    )
 }

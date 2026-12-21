@@ -160,6 +160,10 @@ export function createHttp(instance: AxiosInstance) {
         put<T>(url: string, data?: unknown): Promise<T> {
             return unwrap<T>(instance.put<ApiResponse<T>>(url, data))
         },
+        /** 部分更新业务数据。 */
+        patch<T>(url: string, data?: unknown): Promise<T> {
+            return unwrap<T>(instance.patch<ApiResponse<T>>(url, data))
+        },
         /** 发送 DELETE 请求，将版本等校验参数放入查询字符串。 */
         delete<T>(url: string, params?: Record<string, unknown>): Promise<T> {
             return unwrap<T>(instance.delete<ApiResponse<T>>(url, { params }))

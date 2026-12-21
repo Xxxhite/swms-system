@@ -13,6 +13,7 @@ export interface HeadquartersRow {
     startDate: string | null
     endDate: string | null
     status: string | null
+    editable: boolean
 }
 
 export interface HeadquartersQuery {
@@ -27,7 +28,32 @@ export interface HeadquartersQuery {
     dateTo?: string
 }
 
+export interface HeadquartersDraft {
+    name: string
+    category: HeadquartersRow['category']
+    signingEntity?: string | null
+    partnerNameSnapshot?: string | null
+    districtCode?: string | null
+    startDate?: string | null
+    endDate?: string | null
+    purpose?: string | null
+    contractAmount?: string | null
+}
+
 export const headquartersApi = {
+    draft: (
+        id: number,
+    ): Promise<HeadquartersDraft & { id: number; code: string; version: number }> =>
+        http.get('/headquarters/projects/' + id),
+    createDraft: (
+        draft: HeadquartersDraft,
+    ): Promise<{ id: number; code: string; version: number }> =>
+        http.post('/headquarters/projects', draft),
+    updateDraft: (
+        id: number,
+        draft: HeadquartersDraft & { version: number },
+    ): Promise<{ id: number; version: number }> =>
+        http.patch('/headquarters/projects/' + id, draft),
     list: (query: HeadquartersQuery): Promise<PageResult<HeadquartersRow>> =>
         http.get('/headquarters/projects', { ...query }),
 }

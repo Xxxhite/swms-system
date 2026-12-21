@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import 'element-plus/es/components/message/style/css'
 import { useMock } from '@/api/config'
 import {
     headquartersApi,
+    type HeadquartersDraft,
     type HeadquartersQuery,
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
@@ -84,12 +87,110 @@ function changeSize() {
     void load()
 }
 
+const canDraft = computed(() => canView.value && store.hasPermission('headquarters:project:draft'))
+const canAmount = computed(() => store.hasPermission('headquarters:project:amount'))
+const blankDraft = (): HeadquartersDraft => ({
+    name: '',
+    category: 'HEADQUARTERS',
+    signingEntity: '',
+    partnerNameSnapshot: '',
+    districtCode: null,
+    startDate: null,
+    endDate: null,
+    purpose: '',
+})
+const draft = ref<HeadquartersDraft>(blankDraft())
+const editing = ref<{ id: number; version: number }>()
+const dialog = ref(false)
+const saving = ref(false)
+const opening = ref(false)
+const draftError = ref('')
+
+function newDraft() {
+    editing.value = undefined
+    draft.value = blankDraft()
+    draftError.value = ''
+    dialog.value = true
+}
+
+async function openDraft(id: number) {
+    if (opening.value) return
+    opening.value = true
+    try {
+        const { version, code: _code, id: projectId, ...data } = await headquartersApi.draft(id)
+        void _code
+        editing.value = { id: projectId, version }
+        draft.value = data
+        draftError.value = ''
+        dialog.value = true
+    } catch {
+        /* 请求层已提示 */
+    } finally {
+        opening.value = false
+    }
+}
+
+async function saveDraft() {
+    if (saving.value) return
+    const { contractAmount, ...values } = draft.value
+    const name = values.name.trim()
+    if (!name) {
+        draftError.value = '请输入项目名称'
+        return
+    }
+    if (values.startDate && values.endDate && values.startDate > values.endDate) {
+        draftError.value = '开始日期不能晚于结束日期'
+        return
+    }
+    if (
+        canAmount.value &&
+        contractAmount &&
+        !/^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$/.test(contractAmount)
+    ) {
+        draftError.value = '合同金额最多 12 位整数、2 位小数'
+        return
+    }
+    const data: HeadquartersDraft = {
+        ...values,
+        name,
+        districtCode: values.districtCode || null,
+        startDate: values.startDate || null,
+        endDate: values.endDate || null,
+        ...(canAmount.value ? { contractAmount: contractAmount || null } : {}),
+    }
+    draftError.value = ''
+    saving.value = true
+    try {
+        if (editing.value) {
+            await headquartersApi.updateDraft(editing.value.id, {
+                ...data,
+                version: editing.value.version,
+            })
+            dialog.value = false
+            void load()
+        } else {
+            await headquartersApi.createDraft(data)
+            dialog.value = false
+            reset()
+        }
+        ElMessage.success('草稿已保存')
+    } catch {
+        /* 保存失败时保留原表单，错误由请求层提示 */
+    } finally {
+        saving.value = false
+    }
+}
+
 onMounted(load)
 </script>
 
 <template>
     <section>
-        <PageHeader title="总部项目管理" />
+        <PageHeader title="总部项目管理">
+            <template v-if="!useMock && canDraft" #actions>
+                <el-button type="primary" @click="newDraft">新建草稿</el-button>
+            </template>
+        </PageHeader>
         <el-card>
             <el-alert
                 v-if="useMock"
@@ -187,6 +288,21 @@ onMounted(load)
                             }}
                         </template>
                     </el-table-column>
+                    <!-- @vue-generic {HeadquartersRow} -->
+                    <el-table-column v-if="canDraft" label="操作" min-width="105">
+                        <template #default="{ row }">
+                            <el-button
+                                v-if="row.editable"
+                                link
+                                type="primary"
+                                :disabled="opening"
+                                @click="openDraft(row.id)"
+                            >
+                                编辑草稿
+                            </el-button>
+                            <span v-else>—</span>
+                        </template>
+                    </el-table-column>
                 </ResponsiveTable>
                 <ResponsivePagination
                     v-model:current-page="query.page"
@@ -200,5 +316,74 @@ onMounted(load)
                 />
             </template>
         </el-card>
+        <el-dialog
+            v-model="dialog"
+            :title="editing ? '编辑草稿' : '新建草稿'"
+            width="min(560px, calc(100vw - 32px))"
+            :close-on-click-modal="!saving"
+            :close-on-press-escape="!saving"
+            :show-close="!saving"
+        >
+            <el-form label-position="top" :disabled="saving" @submit.prevent="saveDraft">
+                <el-alert
+                    v-if="draftError"
+                    :title="draftError"
+                    type="error"
+                    :closable="false"
+                    class="draft-error"
+                />
+                <el-form-item label="项目名称" required>
+                    <el-input v-model="draft.name" maxlength="150" />
+                </el-form-item>
+                <el-form-item label="分类" required>
+                    <el-select v-model="draft.category">
+                        <el-option
+                            v-for="(label, value) in categories"
+                            :key="value"
+                            :label="label"
+                            :value="value"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="签约主体">
+                    <el-input v-model="draft.signingEntity" maxlength="150" />
+                </el-form-item>
+                <el-form-item label="合作方名称">
+                    <el-input v-model="draft.partnerNameSnapshot" maxlength="150" />
+                </el-form-item>
+                <el-form-item label="服务区县">
+                    <RegionSelect v-model="draft.districtCode" terminal :disabled="saving" />
+                </el-form-item>
+                <el-form-item label="服务开始日期">
+                    <el-date-picker v-model="draft.startDate" value-format="YYYY-MM-DD" />
+                </el-form-item>
+                <el-form-item label="服务结束日期">
+                    <el-date-picker v-model="draft.endDate" value-format="YYYY-MM-DD" />
+                </el-form-item>
+                <el-form-item v-if="canAmount" label="合同金额（元）">
+                    <el-input v-model="draft.contractAmount" inputmode="decimal" maxlength="15" />
+                </el-form-item>
+                <el-form-item label="需求与目标">
+                    <el-input v-model="draft.purpose" type="textarea" maxlength="4000" />
+                </el-form-item>
+                <div class="draft-actions">
+                    <el-button :disabled="saving" @click="dialog = false">取消</el-button>
+                    <el-button type="primary" native-type="submit" :loading="saving">
+                        保存草稿
+                    </el-button>
+                </div>
+            </el-form>
+        </el-dialog>
     </section>
 </template>
+
+<style scoped>
+.draft-error {
+    margin-bottom: 12px;
+}
+
+.draft-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+</style>

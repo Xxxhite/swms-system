@@ -8,23 +8,26 @@ import {
   users,
 } from "@/db/schema"
 import type { Database } from "@/modules/identity/identity.repository"
-import type { HeadquartersQuery } from "./headquarters.validation"
+import type { HeadquartersDraft, HeadquartersQuery } from "./headquarters.validation"
 
 const director = alias(users, "project_director")
 const manager = alias(users, "project_manager")
 const city = alias(administrativeRegions, "project_city")
+const assigned = (actorId: number) =>
+  or(eq(projects.directorId, actorId), eq(projects.managerId, actorId))
+const ownDraft = (actorId: number, id: number) =>
+  and(eq(projects.id, id), eq(projects.status, "DRAFT"), assigned(actorId))
 
 export class HeadquartersRepository {
   constructor(private readonly database: Database = db) {}
 
-  async list(actorId: number, managedOrgIds: number[], query: HeadquartersQuery) {
+  async list(actorId: number, managedOrgIds: number[], query: HeadquartersQuery, canEdit: boolean) {
     const { page = 1, pageSize = 20, category, regionCode, status, dateFrom, dateTo } = query
     const keyword = query.keyword?.trim()
     const owner = query.owner?.trim()
     const where = and(
       or(
-        eq(projects.directorId, actorId),
-        eq(projects.managerId, actorId),
+        assigned(actorId),
         managedOrgIds.length ? inArray(projects.ownerOrgId, managedOrgIds) : undefined,
       ),
       keyword
@@ -74,6 +77,10 @@ export class HeadquartersRepository {
               startDate: projects.startDate,
               endDate: projects.endDate,
               status: projects.status,
+              editable: (canEdit
+                ? sql<number>`if(${projects.status} = 'DRAFT' and ${assigned(actorId)}, 1, 0)`
+                : sql<number>`0`
+              ).as("editable"),
               updatedAt: projects.updatedAt,
             })
             .from(projects)
@@ -92,9 +99,86 @@ export class HeadquartersRepository {
           .orderBy(desc(matching.updatedAt), desc(matching.id))
           .limit(pageSize)
           .offset((page - 1) * pageSize)
-        return { list, total: result?.total ?? 0, page, pageSize }
+        return {
+          list: list.map((row) => ({ ...row, editable: Boolean(row.editable) })),
+          total: result?.total ?? 0,
+          page,
+          pageSize,
+        }
       },
       { isolationLevel: "repeatable read", accessMode: "read only" },
     )
+  }
+
+  async activeOrganization(id: number) {
+    const [row] = await this.database
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(and(eq(organizations.id, id), eq(organizations.status, "ACTIVE")))
+      .limit(1)
+    return !!row
+  }
+
+  async activeDistrict(code: string) {
+    const [row] = await this.database
+      .select({ code: administrativeRegions.code })
+      .from(administrativeRegions)
+      .where(
+        and(
+          eq(administrativeRegions.code, code),
+          eq(administrativeRegions.enabled, true),
+          eq(administrativeRegions.kind, "ADMIN"),
+          eq(administrativeRegions.level, 3),
+        ),
+      )
+      .limit(1)
+    return !!row
+  }
+
+  async createDraft(actorId: number, orgId: number, code: string, draft: HeadquartersDraft) {
+    const [project] = await this.database
+      .insert(projects)
+      .values({
+        ...draft,
+        code,
+        ownerOrgId: orgId,
+        directorId: actorId,
+        status: "DRAFT",
+      })
+      .$returningId()
+    return { id: project.id, code, version: 1 }
+  }
+
+  async getDraft(actorId: number, id: number, amount: boolean) {
+    const [row] = await this.database
+      .select({
+        id: projects.id,
+        code: projects.code,
+        version: projects.version,
+        name: projects.name,
+        category: projects.category,
+        signingEntity: projects.signingEntity,
+        partnerNameSnapshot: projects.partnerNameSnapshot,
+        startDate: projects.startDate,
+        endDate: projects.endDate,
+        districtCode: projects.districtCode,
+        purpose: projects.purpose,
+        ...(amount ? { contractAmount: projects.contractAmount } : {}),
+      })
+      .from(projects)
+      .where(ownDraft(actorId, id))
+      .limit(1)
+    return row
+  }
+
+  async updateDraft(actorId: number, id: number, version: number, draft: HeadquartersDraft) {
+    const [result] = await this.database
+      .update(projects)
+      .set({
+        ...draft,
+        version: version + 1,
+      })
+      .where(and(ownDraft(actorId, id), eq(projects.version, version)))
+    return result.affectedRows === 1
   }
 }

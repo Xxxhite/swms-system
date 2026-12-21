@@ -45,7 +45,55 @@ export interface KnowledgeReviewRequest {
     reviewerId: number
 }
 
+export interface PublishedKnowledge {
+    id: number
+    revision: number
+    versionId: number
+    title: string
+    summary: string
+    serviceField: string
+    audience: string
+    fileName: string | null
+}
+export type KnowledgeDownloadEvent = {
+    id: number
+    revision: number
+    fileName: string
+    actorId: number
+    occurredAt: string
+    review: number | null
+}
+
+export function saveKnowledgeAttachment(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
 export const knowledgeApi = {
+    findPublished: (params: {
+        q?: string
+        categoryId?: number
+        page: number
+        limit: number
+    }): Promise<{ items: PublishedKnowledge[]; total: number }> =>
+        http.get('/knowledge/documents', params),
+    publishedDetail: (
+        id: number,
+    ): Promise<
+        PublishedKnowledge & {
+            body: string
+            sourceNote: string
+            categories: { id: number; name: string }[]
+        }
+    > => http.get('/knowledge/documents/' + id),
+    downloadPublished: (id: number) => http.download('/knowledge/documents/' + id + '/download'),
+    downloadReview: (id: number) => http.download('/knowledge/requests/' + id + '/download'),
+    downloadHistory: (id: number): Promise<KnowledgeDownloadEvent[]> =>
+        http.get('/knowledge/drafts/' + id + '/download-history'),
+
     requests: (): Promise<KnowledgeReviewRequest[]> => http.get('/knowledge/requests'),
     requestCategory: (
         id: number,

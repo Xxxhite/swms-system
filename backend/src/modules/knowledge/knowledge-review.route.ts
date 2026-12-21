@@ -57,7 +57,7 @@ const decisionInput = t.Object(
   { additionalProperties: false },
 )
 
-async function supervisor(tx: Tx, applicantId: number, ownerOrgId: number) {
+export async function resolveKnowledgeSupervisor(tx: Tx, applicantId: number, ownerOrgId: number) {
   const [applicant] = await tx
     .select({ supervisorId: users.supervisorId })
     .from(users)
@@ -214,7 +214,10 @@ export function createKnowledgeReviewRoutes() {
                 !knowledgeOrgIds(actor).includes(r.ownerOrgId)
               )
                 throw AppError.notFound("审批不可见")
-              if ((await supervisor(tx, r.applicantId, r.ownerOrgId)) !== actor.user.id)
+              if (
+                (await resolveKnowledgeSupervisor(tx, r.applicantId, r.ownerOrgId)) !==
+                actor.user.id
+              )
                 throw AppError.forbidden("直属主管已变更")
               if (r.versionId === null || r.documentId === null) return null
               const [version] = await tx
@@ -251,7 +254,11 @@ export function createKnowledgeReviewRoutes() {
             const category = await categoryChange(tx, id, actor)
             if (category.version !== body.version) throw AppError.conflict("目录版本已变化")
             await pending(tx, requests.categoryId, id)
-            const reviewerId = await supervisor(tx, actor.user.id, category.ownerOrgId)
+            const reviewerId = await resolveKnowledgeSupervisor(
+              tx,
+              actor.user.id,
+              category.ownerOrgId,
+            )
             const next = body.name?.trim() ?? null
             if (body.kind === "CATEGORY_RENAME" && !next)
               throw AppError.badRequest("请填写拟用分类名")
@@ -305,7 +312,7 @@ export function createKnowledgeReviewRoutes() {
               await tx.update(versions).set({ status: "PENDING" }).where(eq(versions.id, latest.id))
             } else if (body.revisionId !== undefined)
               throw AppError.badRequest("删除申请针对资料，不是单个版本")
-            const reviewerId = await supervisor(tx, actor.user.id, doc.ownerOrgId)
+            const reviewerId = await resolveKnowledgeSupervisor(tx, actor.user.id, doc.ownerOrgId)
             const [created] = await tx
               .insert(requests)
               .values({
@@ -342,7 +349,9 @@ export function createKnowledgeReviewRoutes() {
               .for("update")
             if (!r || r.applicantId === actor.user.id) throw AppError.notFound("审批不可见")
             if (r.status !== "PENDING") throw AppError.conflict("审批已处理")
-            if ((await supervisor(tx, r.applicantId, r.ownerOrgId)) !== actor.user.id)
+            if (
+              (await resolveKnowledgeSupervisor(tx, r.applicantId, r.ownerOrgId)) !== actor.user.id
+            )
               throw AppError.forbidden("直属主管已变更")
             const approved = body.status === "APPROVED"
             if (r.categoryId !== null) {

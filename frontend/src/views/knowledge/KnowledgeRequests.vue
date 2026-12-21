@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { knowledgeApi, type KnowledgeReviewRequest } from '@/api/modules/knowledge'
-const props = defineProps<{ refresh: number; reviewerId?: number }>()
+import {
+    knowledgeApi,
+    saveKnowledgeAttachment,
+    type KnowledgeReviewRequest,
+} from '@/api/modules/knowledge'
+const props = defineProps<{ refresh: number; reviewerId?: number; canDownload: boolean }>()
 const emit = defineEmits<{ decided: [] }>()
 const rows = ref<KnowledgeReviewRequest[]>([])
 const labels = {
@@ -15,6 +19,14 @@ const states = { PENDING: '待确认', APPROVED: '已同意', RETURNED: '已退�
 const busy = ref(false)
 const detail = ref<Awaited<ReturnType<typeof knowledgeApi.reviewDetails>>>(null)
 const showing = ref(false)
+const activeRequestId = ref<number>()
+async function download() {
+    if (activeRequestId.value && detail.value?.fileName)
+        saveKnowledgeAttachment(
+            await knowledgeApi.downloadReview(activeRequestId.value),
+            detail.value.fileName,
+        )
+}
 async function load() {
     rows.value = await knowledgeApi.requests()
 }
@@ -25,6 +37,7 @@ watch(
 )
 async function preview(id: number) {
     detail.value = await knowledgeApi.reviewDetails(id)
+    activeRequestId.value = id
     showing.value = true
 }
 async function decide(id: number, status: 'APPROVED' | 'RETURNED') {
@@ -91,6 +104,9 @@ async function decide(id: number, status: 'APPROVED' | 'RETURNED') {
             <p>{{ detail.summary }}</p>
             <p style="white-space: pre-wrap">{{ detail.body }}</p>
             <p>分类：{{ detail.categories.join('、') }}</p>
+            <el-button v-if="props.canDownload && detail.fileName" @click="download">
+                下载送审附件
+            </el-button>
             <p>附件：{{ detail.fileName ?? '无' }}</p>
         </template>
     </el-dialog>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import KnowledgeSearch from './KnowledgeSearch.vue'
 import KnowledgeRequests from './KnowledgeRequests.vue'
 import KnowledgeDrafts from './KnowledgeDrafts.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -118,6 +119,7 @@ function reloadReviewPage() {
             </el-table-column>
         </el-table>
     </section>
+    <KnowledgeSearch v-if="store.hasPermission('knowledge:document:download')" :categories="rows" />
     <KnowledgeDrafts
         v-if="store.hasPermission('knowledge:document:maintain')"
         :categories="rows"
@@ -130,6 +132,7 @@ function reloadReviewPage() {
             store.hasPermission('knowledge:document:maintain')
         "
         :refresh="refreshRequests"
+        :can-download="store.hasPermission('knowledge:document:download')"
         :reviewer-id="
             store.hasPermission('knowledge:change:approve') ? store.profile?.id : undefined
         "

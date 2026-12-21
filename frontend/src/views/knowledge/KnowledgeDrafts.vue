@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import {
     knowledgeApi,
     type KnowledgeCategory,
+    type KnowledgeDownloadEvent,
     type KnowledgeDraft,
     type KnowledgeDraftDetail,
 } from '@/api/modules/knowledge'
@@ -55,6 +56,7 @@ function create() {
 async function show(id: number) {
     try {
         const data = await knowledgeApi.draft(id)
+        downloadHistory.value = undefined
         detail.value = data
         editing.value = false
         open.value = true
@@ -108,6 +110,10 @@ async function save() {
     } finally {
         busy.value = false
     }
+}
+const downloadHistory = ref<KnowledgeDownloadEvent[]>()
+async function showDownloadHistory() {
+    if (detail.value) downloadHistory.value = await knowledgeApi.downloadHistory(detail.value.id)
 }
 const emit = defineEmits<{ requested: [] }>()
 async function requestReview(kind: 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE') {
@@ -196,6 +202,21 @@ async function requestReview(kind: 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE') {
                 >
                     申请移除资料
                 </el-button>
+                <el-button @click="showDownloadHistory">查看下载历史</el-button>
+                <el-table v-if="downloadHistory" :data="downloadHistory" empty-text="无下载记录">
+                    <el-table-column prop="revision" label="版本" />
+                    <el-table-column prop="fileName" label="文件" />
+                    <el-table-column prop="actorId" label="下载人员编号" />
+                    <el-table-column label="时间">
+                        <template #default="{ row }">
+                            {{
+                                new Date(row.occurredAt).toLocaleString('zh-CN', {
+                                    timeZone: 'Asia/Shanghai',
+                                })
+                            }}
+                        </template>
+                    </el-table-column>
+                </el-table>
                 <ul>
                     <li v-for="v in detail.versions" :key="v.id">
                         v{{ v.revision }} · {{ v.title }} · {{ v.status }} ·

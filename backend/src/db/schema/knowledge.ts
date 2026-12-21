@@ -161,3 +161,37 @@ export const knowledgeReviewRequests = mysqlTable(
     index("knowledge_review_document").on(t.documentId, t.status),
   ],
 )
+
+export const knowledgeDownloadEvents = mysqlTable(
+  "knowledge_download_events",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    documentId: int("document_id", { unsigned: true }).notNull(),
+    versionId: int("version_id", { unsigned: true }).notNull(),
+    requestId: int("request_id", { unsigned: true }),
+    actorId: int("actor_id", { unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    occurredAt: datetime("occurred_at", { mode: "date", fsp: 3 })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    foreignKey({
+      name: "knowledge_download_doc_fk",
+      columns: [t.documentId],
+      foreignColumns: [knowledgeDocuments.id],
+    }),
+    foreignKey({
+      name: "knowledge_download_ver_fk",
+      columns: [t.versionId],
+      foreignColumns: [knowledgeVersions.id],
+    }),
+    foreignKey({
+      name: "knowledge_download_req_fk",
+      columns: [t.requestId],
+      foreignColumns: [knowledgeReviewRequests.id],
+    }),
+    index("knowledge_download_doc_time_idx").on(t.documentId, t.occurredAt, t.id),
+  ],
+)

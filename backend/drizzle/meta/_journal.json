@@ -183,6 +183,13 @@
       "when": 1797872332828,
       "tag": "0025_headquarters_optional_assessments",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1797872522250,
+      "tag": "0026_headquarters_closure_requests",
+      "breakpoints": true
     }
   ]
 }

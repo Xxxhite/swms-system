@@ -11,6 +11,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
+import HeadquartersClosureDialog from './components/HeadquartersClosureDialog.vue'
 import HeadquartersAssessmentDialog from './components/HeadquartersAssessmentDialog.vue'
 import HeadquartersMaterialsDialog from './components/HeadquartersMaterialsDialog.vue'
 import HeadquartersChangesDialog from './components/HeadquartersChangesDialog.vue'
@@ -37,6 +38,7 @@ const statuses: Record<string, string> = {
     PENDING: '待立项审批',
     PREPARING: '筹备中',
     EXECUTING: '执行中',
+    CLOSURE_PENDING: '待结项验收',
     RETURNED: '已退回',
     UNFILLED: '待补录',
 }
@@ -233,6 +235,18 @@ const canAccessMaterialAdministration = computed(
 const canAssess = computed(
     () => canView.value && store.hasPermission('headquarters:project:assessment'),
 )
+const canSubmitClosure = computed(
+    () =>
+        canView.value &&
+        store.hasPermission('headquarters:project:closure') &&
+        store.hasPermission('headquarters:project:amount'),
+)
+const closureOpen = ref(false)
+const closureProjectId = ref<number>()
+function openClosure(id: number) {
+    closureProjectId.value = id
+    closureOpen.value = true
+}
 const assessmentOpen = ref(false)
 const assessmentProjectId = ref<number>()
 function openAssessment(id: number) {
@@ -639,6 +653,18 @@ onMounted(() => {
                             >
                                 可选评估
                             </el-button>
+                            <el-button
+                                v-if="
+                                    canSubmitClosure &&
+                                    row.managerProject &&
+                                    ['EXECUTING', 'CLOSURE_PENDING'].includes(row.status ?? '')
+                                "
+                                link
+                                type="primary"
+                                @click="openClosure(row.id)"
+                            >
+                                结项说明
+                            </el-button>
                         </template>
                     </el-table-column>
                 </ResponsiveTable>
@@ -719,6 +745,7 @@ onMounted(() => {
             :options="dimensionOptions"
             @saved="load"
         />
+        <HeadquartersClosureDialog v-model="closureOpen" :id="closureProjectId" @changed="load" />
         <HeadquartersAssessmentDialog v-model="assessmentOpen" :id="assessmentProjectId" />
         <HeadquartersMaterialsDialog v-model="materialsOpen" :id="materialsProjectId" />
         <HeadquartersChangesDialog v-model="changeOpen" :id="changeProjectId" />

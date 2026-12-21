@@ -25,7 +25,24 @@ export const headquartersMaterialCheckPermission = "headquarters:project:materia
 
 export const headquartersAssessmentPermission = "headquarters:project:assessment"
 
+export const headquartersClosurePermission = "headquarters:project:closure"
+export const headquartersClosureReviewPermission = "headquarters:project:closure-review"
+
 export const headquartersPermissionEntries = [
+  {
+    code: headquartersClosurePermission,
+    name: "提交本人总部项目结项",
+    module: "headquarters",
+    resource: "project",
+    action: "closure",
+  },
+  {
+    code: headquartersClosureReviewPermission,
+    name: "验收明确指派的总部结项",
+    module: "headquarters",
+    resource: "project",
+    action: "closure-review",
+  },
   {
     code: headquartersAssessmentPermission,
     name: "登记总部项目可选阶段评估",

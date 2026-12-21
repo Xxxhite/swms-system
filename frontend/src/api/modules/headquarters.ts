@@ -262,7 +262,53 @@ export interface HeadquartersAssessments {
     }[]
     candidates: { id: number; materialName: string; name: string; revision: number }[]
 }
+
+export interface HeadquartersClosure {
+    status: string | null
+    version: number
+    baselineAmount: string | null
+    canSubmit: boolean
+    candidates: { id: number; name: string }[]
+    ready: {
+        material: { id: number; name: string; status: 'MISSING' | 'UNCHECKED' | 'RETURNED' }[]
+        pendingChanges: { id: number }[]
+        pendingOutcomes: { id: number; name: string }[]
+        shortfalls: {
+            metricId: number
+            name: string
+            unit: string
+            quantity: string
+            target: string
+        }[]
+    } | null
+    rows: {
+        id: number
+        status: 'PENDING' | 'APPROVED' | 'RETURNED'
+        report: string
+        actualDate: string
+        actualAmount: string
+        baselineAmount: string | null
+        differenceReason: string | null
+        shortfallReason: string | null
+        reviewReason: string | null
+    }[]
+}
 export const headquartersApi = {
+    closure: (id: number): Promise<HeadquartersClosure> =>
+        http.get('/headquarters/projects/' + id + '/closure'),
+    submitClosure: (
+        id: number,
+        input: {
+            version: number
+            reviewerId: number
+            report: string
+            actualDate: string
+            actualAmount: string
+            differenceReason: string
+            shortfallReason: string
+        },
+    ): Promise<unknown> => http.post('/headquarters/projects/' + id + '/closure', input),
+
     assessments: (id: number): Promise<HeadquartersAssessments> =>
         http.get('/headquarters/projects/' + id + '/evaluations'),
     recordAssessment: (

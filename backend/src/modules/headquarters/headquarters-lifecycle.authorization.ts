@@ -10,7 +10,7 @@ import {
 } from "@/db/schema"
 import { headquartersViewPermission } from "./headquarters-permissions"
 
-function hasStoredPermission(code: string) {
+export function hasStoredPermission(code: string) {
   return sql`(
     exists (select 1 from ${userExtraPermissions} where ${userExtraPermissions.userId}=${users.id} and ${userExtraPermissions.permissionCode}=${code})
     or exists (select 1 from ${userRoles} join ${roles} on ${roles.id}=${userRoles.roleId}

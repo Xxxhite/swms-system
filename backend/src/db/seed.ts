@@ -1,3 +1,4 @@
+import { knowledgePermissions } from "@/modules/knowledge/knowledge-permissions"
 import { headquartersPermissionEntries } from "@/modules/headquarters/headquarters-permissions"
 import { permissions } from "./schema"
 import { grantFeedbackPermissions } from "@/modules/feedback/feedback.seed"
@@ -11,7 +12,14 @@ import { seedIdentity } from "@/modules/identity/identity.seed.repository"
 
 // 显式初始化入口：从本地环境取密码，完成或失败后均关闭数据库连接池。
 try {
-  if (process.argv.includes("--headquarters-permissions")) {
+  if (process.argv.includes("--knowledge-permissions")) {
+    for (const entry of knowledgePermissions)
+      await db
+        .insert(permissions)
+        .values(entry)
+        .onDuplicateKeyUpdate({ set: { name: entry.name } })
+    console.log("知识管理权限目录已登记，未向任何角色或账号授权")
+  } else if (process.argv.includes("--headquarters-permissions")) {
     // Only register permissions. Grants are explicit through role or user administration.
     for (const entry of headquartersPermissionEntries)
       await db

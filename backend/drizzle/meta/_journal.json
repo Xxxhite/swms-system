@@ -232,6 +232,13 @@
       "when": 1797874958594,
       "tag": "0032_headquarters_management_followups",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "5",
+      "when": 1797876074903,
+      "tag": "0033_knowledge_catalog",
+      "breakpoints": true
     }
   ]
 }

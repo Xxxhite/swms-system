@@ -1,3 +1,4 @@
+import { createKnowledgeCatalogRoutes } from "./knowledge/knowledge-catalog.route"
 import { createHeadquartersFollowupRoutes } from "./headquarters/headquarters-followup.route"
 import { createHeadquartersAnalysisRoutes } from "./headquarters/headquarters-analysis.route"
 import { createHeadquartersApprovalRoutes } from "./headquarters/headquarters-approval.route"
@@ -55,6 +56,7 @@ export const modules: AnyElysia[] = [
   createManagementRoutes(),
   createDashboardRoutes(),
   createHeadquartersRoutes(),
+  createKnowledgeCatalogRoutes(),
   createHeadquartersAnalysisRoutes(),
   createHeadquartersFollowupRoutes(),
   createHeadquartersPlanRoutes(),

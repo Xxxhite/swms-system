@@ -17,3 +17,4 @@ export * from "./region"
 
 export * from "./management"
 export * from "./feedback"
+export * from "./knowledge"

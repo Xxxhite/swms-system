@@ -151,6 +151,7 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
         '/service/records': () => import('@/views/service/monthly-reports/index.vue'),
         '/service/approvals': () => import('@/views/approval/index.vue'),
         '/analysis': () => import('@/views/analysis/index.vue'),
+        '/knowledge': () => import('@/views/knowledge/index.vue'),
         '/system/organizations': () => import('@/views/system/organizations/index.vue'),
         '/system/users': () => import('@/views/system/users/index.vue'),
         '/system/registrations': () => import('@/views/system/users/index.vue'),

@@ -26,7 +26,35 @@ export interface HeadquartersDistribution {
         HeadquartersReportGroup[]
     >
 }
+type OutcomeBase = {
+    id: number
+    name: string
+    unit: string
+    projectId: number
+    projectName: string
+    standardId: number | null
+    standardName: string | null
+}
+export interface HeadquartersOutcomeReport {
+    quantitative: (OutcomeBase & {
+        target: string
+        completed: string
+        facts: number
+        shortfall: string
+        rate: string
+    })[]
+    qualitative: (OutcomeBase & { criterion: string; facts: number })[]
+    unconfigured: OutcomeBase[]
+}
 export const headquartersAnalysisApi = {
+    outcomeDeviation: (
+        query: HeadquartersReportQuery & {
+            serviceFrom?: string
+            serviceTo?: string
+            managerId?: number
+        },
+    ): Promise<HeadquartersOutcomeReport> =>
+        http.get('/analysis/headquarters/outcome-deviation', { ...query }),
     distribution: (query: HeadquartersReportQuery): Promise<HeadquartersDistribution> =>
         http.get('/analysis/headquarters/distribution', { ...query }),
 }

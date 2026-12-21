@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import HeadquartersOutcomeDeviation from './HeadquartersOutcomeDeviation.vue'
 import {
     headquartersAnalysisApi,
     type HeadquartersDistribution,
@@ -18,6 +19,7 @@ const filters = ref({
 })
 const report = ref<HeadquartersDistribution>()
 const requested = ref<HeadquartersReportQuery>({})
+const section = ref<'distribution' | 'outcomes'>('distribution')
 const busy = ref(false)
 const group = ref<keyof HeadquartersDistribution['groups']>('sources')
 const names = {
@@ -87,7 +89,12 @@ onMounted(() => void refresh())
             </el-form-item>
             <el-button native-type="submit" type="primary">统计</el-button>
         </el-form>
-        <template v-if="report">
+        <el-radio-group v-model="section" aria-label="总部分析类型">
+            <el-radio-button value="distribution">项目分布与签约</el-radio-button>
+            <el-radio-button value="outcomes">成果偏差</el-radio-button>
+        </el-radio-group>
+        <HeadquartersOutcomeDeviation v-if="section === 'outcomes'" :base="requested" />
+        <template v-else-if="report">
             <p>
                 项目 {{ report.total.count }} 项；有签约日期
                 {{ report.signed.count }} 项，日期待补录 {{ report.signedUnknown }} 项。

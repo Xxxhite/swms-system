@@ -182,9 +182,12 @@ const { isMobile } = useViewport()
                         <el-button @click="reset">重置</el-button>
                     </el-form-item>
                 </FilterPanel>
+                <div class="approval-list-status" role="status">
+                    {{ loading ? '正在更新审批列表…' : '' }}
+                </div>
                 <ResponsiveTable
                     :ref="setTableRef"
-                    v-loading="loading"
+                    :aria-busy="loading"
                     :data="rows"
                     :span-method="taskSpan"
                     :default-sort="defaultSort"
@@ -253,7 +256,7 @@ const { isMobile } = useViewport()
                     <!-- @vue-generic {ApprovalTask} -->
                     <el-table-column label="操作" width="120" fixed="right">
                         <template #default="{ row }">
-                            <el-button link type="primary" @click="open(row)">
+                            <el-button link type="primary" :disabled="loading" @click="open(row)">
                                 {{
                                     row.status === 'PENDING' && row.canDecide !== false
                                         ? '查看并处理'
@@ -381,6 +384,10 @@ const { isMobile } = useViewport()
     </section>
 </template>
 <style scoped>
+.approval-list-status {
+    min-height: 1.5em;
+    color: var(--el-text-color-secondary);
+}
 .quantity {
     white-space: nowrap;
 }

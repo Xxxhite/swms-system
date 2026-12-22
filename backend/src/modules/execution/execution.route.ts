@@ -6,10 +6,10 @@ import { idParam, shortText } from "@/modules/project/project.validation"
 import { ok } from "@/utils/response"
 import { env } from "@/utils/env"
 import { ExecutionService } from "./execution.service"
-import { ParticipantService } from "./participant.service"
-import { CredentialService } from "./credential.service"
-import { EvidenceService } from "./evidence.service"
-import { ExceptionService } from "./exception.service"
+import { ParticipantService } from "./registration/participant.service"
+import { CredentialService } from "./credentials/credential.service"
+import { EvidenceService } from "./evidence/evidence.service"
+import { ExceptionService } from "./anomalies/exception.service"
 import {
   requestFields,
   lifecycleBody,

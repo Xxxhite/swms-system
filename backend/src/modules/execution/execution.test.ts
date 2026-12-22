@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { defaultPolicy, distanceMeters, geoChecks, validatePolicy } from "./execution-geo"
+import { defaultPolicy, distanceMeters, geoChecks, validatePolicy } from "./evidence/execution-geo"
 describe("现场定位与策略", () => {
   const at = new Date("2026-11-03T10:00:00+08:00")
   test("WGS84距离、精度、旧采样与设备时钟分别标记", () => {

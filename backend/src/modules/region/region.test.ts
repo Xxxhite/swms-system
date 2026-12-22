@@ -2,7 +2,7 @@ import { suggestRegion } from "./region.normalize.repository"
 import { describe, expect, test } from "bun:test"
 import { regionDataset } from "./region.seed"
 import { regionAddress, regionMatches, regionPath, regionTree } from "./region.shared"
-import { defaultPolicy, geoChecks } from "@/modules/execution/execution-geo"
+import { defaultPolicy, geoChecks } from "@/modules/execution/evidence/execution-geo"
 
 describe("地区主数据与地址语义", () => {
   test("旧地址映射只接受唯一候选，简称及含糊文字分别处理", () => {

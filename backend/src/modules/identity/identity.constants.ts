@@ -1,4 +1,4 @@
-import { headquartersPermissionEntries } from "@/modules/headquarters/headquarters-permissions"
+import { headquartersPermissionEntries } from "@/modules/headquarters/shared/headquarters-permissions"
 import { knowledgePermissions } from "@/modules/knowledge/knowledge-permissions"
 import { feedbackPermissionEntries } from "@/modules/feedback/feedback-permissions"
 import { managementPermissionEntries } from "@/modules/management/management-permissions"

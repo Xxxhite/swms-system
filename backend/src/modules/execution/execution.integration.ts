@@ -14,9 +14,9 @@ import { businessDate, nextDay } from "@/modules/task/task-calendar"
 import { env } from "@/utils/env"
 import { grantExecutionPermissions } from "./execution.seed"
 import { ExecutionService } from "./execution.service"
-import { EvidenceService } from "./evidence.service"
+import { EvidenceService } from "./evidence/evidence.service"
 import { readdir } from "node:fs/promises"
-import { credentialHash } from "./credential.service"
+import { credentialHash } from "./credentials/credential.service"
 
 export function registerExecutionTests(
   context: () => {

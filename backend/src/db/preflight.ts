@@ -8,12 +8,12 @@ import { db, pool } from "./index"
 import * as schema from "./schema"
 import { loadState } from "@/modules/identity/identity.repository"
 import { actorFrom } from "@/modules/identity/identity.service"
-import { HeadquartersService } from "@/modules/headquarters/headquarters.service"
+import { HeadquartersService } from "@/modules/headquarters/project/headquarters.service"
 import {
   headquartersPermissionEntries,
   headquartersViewPermission,
   headquartersScopePermission,
-} from "@/modules/headquarters/headquarters-permissions"
+} from "@/modules/headquarters/shared/headquarters-permissions"
 import {
   knowledgePermissions,
   knowledgeView,

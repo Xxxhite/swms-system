@@ -1,5 +1,5 @@
 import { knowledgePermissions } from "@/modules/knowledge/knowledge-permissions"
-import { headquartersPermissionEntries } from "@/modules/headquarters/headquarters-permissions"
+import { headquartersPermissionEntries } from "@/modules/headquarters/shared/headquarters-permissions"
 import { permissions } from "./schema"
 import { grantFeedbackPermissions } from "@/modules/feedback/feedback.seed"
 import { grantManagementPermissions } from "@/modules/management/management.seed"

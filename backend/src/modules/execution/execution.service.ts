@@ -20,7 +20,7 @@ import {
   canDetail,
   type ExecutionTask,
 } from "./execution.authorization"
-import { geoChecks, validatePolicy, exceptionLabels } from "./execution-geo"
+import { geoChecks, validatePolicy, exceptionLabels } from "./evidence/execution-geo"
 import {
   legacyExecution,
   executionRead,

@@ -5,7 +5,7 @@ import { identityService, type IdentityService } from "@/modules/identity/identi
 import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
 import { idParam } from "@/modules/project/project.validation"
 import { ok } from "@/utils/response"
-import { EvidenceService } from "@/modules/execution/evidence.service"
+import { EvidenceService } from "@/modules/execution/evidence/evidence.service"
 import { OutcomeService } from "./outcome.service"
 import { ruleBody, outcomeBody, outcomeSubmitBody } from "./outcome.validation"
 export function createOutcomeRoutes(

@@ -6,7 +6,7 @@ import {
 import { ManagementService } from "./management.service"
 import { IdentityRepository } from "@/modules/identity/identity.repository"
 import { IdentityService } from "@/modules/identity/identity.service"
-import { calculateReport } from "@/modules/analysis/management.calculation"
+import { calculateReport } from "@/modules/analysis/management/management.calculation"
 import { nextDay } from "@/modules/task/task-calendar"
 import type { Actor } from "@/utils/authorization"
 import { beforeAll, describe, expect, test } from "bun:test"

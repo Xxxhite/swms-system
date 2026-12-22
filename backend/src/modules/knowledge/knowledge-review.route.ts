@@ -15,7 +15,7 @@ import {
 import { createAuthentication } from "@/plugins/auth"
 import { requirePermission, type Actor } from "@/utils/authorization"
 import { canSupervise } from "@/modules/identity/identity.constants"
-import { hasStoredPermission } from "@/modules/headquarters/headquarters-lifecycle.authorization"
+import { hasStoredPermission } from "@/modules/headquarters/shared/headquarters-lifecycle.authorization"
 import { AppError } from "@/utils/errors"
 import { ok } from "@/utils/response"
 import { env } from "@/utils/env"

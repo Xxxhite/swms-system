@@ -2,7 +2,7 @@ import { registrationPriority } from "@/modules/outcome/outcome.status"
 import { canReadResource } from "@/modules/resource/resource.service"
 import { sourceReadable } from "@/modules/management/management.authorization"
 import type { Actor } from "@/utils/authorization"
-import { calculateReport } from "@/modules/analysis/management.calculation"
+import { calculateReport } from "@/modules/analysis/management/management.calculation"
 import {
   ManagementRepository,
   managementRepository,

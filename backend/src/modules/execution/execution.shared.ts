@@ -6,7 +6,7 @@ import type {
   ProjectRepository,
 } from "@/modules/project/project.repository"
 import type { ExecutionPolicy } from "@/db/schema"
-import { defaultPolicy } from "./execution-geo"
+import { defaultPolicy } from "./evidence/execution-geo"
 import type { ExecutionTask } from "./execution.authorization"
 export async function safeExecution<T>(work: () => Promise<T>): Promise<T> {
   try {

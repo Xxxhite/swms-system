@@ -9,7 +9,13 @@ const emit = defineEmits<{ navigate: [] }>(),
     <nav class="navigation-menu" aria-label="业务导航">
         <div class="navigation-menu__brand">
             <router-link to="/dashboard" title="返回工作台" @click="emit('navigate')">
-                <span class="navigation-menu__brand-mark" aria-hidden="true">温</span>
+                <img
+                    class="navigation-menu__brand-mark"
+                    src="/favicon.png"
+                    alt=""
+                    width="40"
+                    height="40"
+                />
                 <span class="navigation-menu__brand-copy">
                     <strong>温馨社工</strong>
                     <small>服务管理系统</small>
@@ -88,15 +94,6 @@ const emit = defineEmits<{ navigate: [] }>(),
     align-items: center;
     gap: 8px;
 }
-.navigation-menu__brand .navigation-menu__brand-mark {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    background: var(--swms-sidebar-active);
-    color: var(--swms-sidebar-bg);
-    border-radius: var(--swms-radius-md);
-}
 .navigation-menu :deep(.el-menu-item),
 .navigation-menu :deep(.el-sub-menu__title) {
     height: 42px;
@@ -125,15 +122,15 @@ const emit = defineEmits<{ navigate: [] }>(),
     gap: 9px;
 }
 .navigation-menu__brand-mark {
-    flex: 0 0 33px;
-    height: 33px;
-    display: grid;
-    place-items: center;
+    display: block;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 3px;
+    object-fit: contain;
     border-radius: 9px;
-    background: var(--swms-sidebar-active);
-    color: var(--swms-sidebar-bg);
-    font-size: 17px;
-    font-weight: 750;
+    background: var(--el-color-white);
 }
 .navigation-menu__brand-copy {
     min-width: 0;

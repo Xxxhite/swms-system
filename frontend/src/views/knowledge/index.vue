@@ -13,10 +13,22 @@ const name = ref('')
 const description = ref('')
 const busy = ref(false)
 const adding = ref(false)
+const loadingCategories = ref(false)
+const categoryLoadFailed = ref(false)
 async function load() {
-    rows.value = await knowledgeApi.categories()
+    if (loadingCategories.value) return
+    loadingCategories.value = true
+    categoryLoadFailed.value = false
+    try {
+        rows.value = await knowledgeApi.categories()
+    } catch {
+        rows.value = []
+        categoryLoadFailed.value = true
+    } finally {
+        loadingCategories.value = false
+    }
 }
-onMounted(() => void load().catch(() => {}))
+onMounted(() => void load())
 async function save() {
     if (!name.value.trim() || busy.value) return
     busy.value = true
@@ -68,7 +80,7 @@ async function requestCategory(
     }
 }
 function reloadReviewPage() {
-    void load().catch(() => {})
+    void load()
     refreshRequests.value++
 }
 </script>
@@ -97,7 +109,16 @@ function reloadReviewPage() {
                 </el-button>
             </el-form>
         </el-dialog>
-        <el-table :data="rows" empty-text="暂无授权分类">
+        <div v-if="categoryLoadFailed" role="alert">
+            知识分类加载失败。
+            <el-button link type="primary" @click="load">重试加载分类</el-button>
+        </div>
+        <el-table
+            v-else
+            :data="rows"
+            :aria-busy="loadingCategories"
+            :empty-text="loadingCategories ? '正在加载知识分类…' : '暂无授权分类'"
+        >
             <el-table-column prop="name" label="分类" />
             <el-table-column prop="orgName" label="所属组织" />
             <el-table-column prop="description" label="说明" />

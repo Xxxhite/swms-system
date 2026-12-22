@@ -68,6 +68,16 @@ const fieldNames = {
     signedFrom: '签约日期从',
     signedTo: '签约日期到',
 }
+const showAdvanced = ref(false)
+const commonFields = ['keyword', 'regionCode', 'signedFrom', 'signedTo']
+const advancedCount = computed(
+    () =>
+        Object.keys(fieldNames).filter(
+            (key) =>
+                !commonFields.includes(key) &&
+                requested.value[key as keyof HeadquartersReportQuery] !== undefined,
+        ).length,
+)
 let version = 0
 function query() {
     const f = filters.value
@@ -104,21 +114,59 @@ onMounted(() => void refresh())
 <template>
     <section v-loading="busy">
         <h3>总部项目分布与签约</h3>
+        <dl
+            v-if="section === 'distribution' && report"
+            class="distribution-summary"
+            aria-label="当前统计结论"
+        >
+            <div>
+                <dt>项目总数</dt>
+                <dd>{{ report.total.count }} 项</dd>
+            </div>
+            <div>
+                <dt>有签约日期</dt>
+                <dd>{{ report.signed.count }} 项</dd>
+            </div>
+            <div>
+                <dt>日期待补录</dt>
+                <dd>{{ report.signedUnknown }} 项</dd>
+            </div>
+            <template v-if="report.maySeeAmount">
+                <div>
+                    <dt>初始合同金额</dt>
+                    <dd>{{ report.total.amount ?? '无已填金额' }}</dd>
+                    <small>{{ report.total.amountKnown }} 项已填</small>
+                </div>
+                <div>
+                    <dt>有签约日期项目的合同金额</dt>
+                    <dd>{{ report.signed.amount ?? '无已填金额' }}</dd>
+                </div>
+            </template>
+        </dl>
         <el-form
             class="distribution-filters filter-form"
             label-position="top"
             @submit.prevent="refresh"
         >
-            <el-form-item v-for="(name, key) in fieldNames" :key="key" :label="name">
+            <el-form-item
+                v-for="(name, key) in fieldNames"
+                v-show="commonFields.includes(key) || showAdvanced"
+                :key="key"
+                :label="name"
+            >
                 <el-input
                     v-model="filters[key]"
                     :type="key === 'signedFrom' || key === 'signedTo' ? 'date' : 'text'"
                     clearable
                 />
             </el-form-item>
-            <el-form-item label=" ">
+            <div class="distribution-filter-actions">
                 <el-button native-type="submit" type="primary">统计</el-button>
-            </el-form-item>
+                <el-button :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
+                    {{ showAdvanced ? '收起高级筛选' : '高级筛选'
+                    }}{{ advancedCount ? ' · 已应用 ' + advancedCount + ' 项' : '' }}
+                </el-button>
+            </div>
         </el-form>
         <el-radio-group v-model="section" aria-label="总部分析类型">
             <el-radio-button value="distribution">项目分布与签约</el-radio-button>
@@ -142,28 +190,20 @@ onMounted(() => void refresh())
             "
         />
         <template v-else-if="report">
-            <p class="distribution-summary">
-                项目 {{ report.total.count }} 项；有签约日期
-                {{ report.signed.count }} 项，日期待补录 {{ report.signedUnknown }} 项。
-            </p>
-            <p v-if="report.maySeeAmount">
-                初始合同金额：{{ report.total.amount ?? '无已填金额' }}（{{
-                    report.total.amountKnown
-                }}
-                项已填）；有签约日期项目的合同金额：{{ report.signed.amount ?? '无已填金额' }}。
-            </p>
             <p>
                 总数和合同额按项目记一次。多对象或多品牌分组可交叉，不可将各组直接相加。签约日期与项目创建时间、服务日期分开。
             </p>
-            <el-select v-model="group" aria-label="分布维度">
-                <el-option v-for="(name, key) in names" :key="key" :label="name" :value="key" />
-            </el-select>
-            <el-button
-                v-if="store.hasPermission('analysis:report:export')"
-                @click="downloadHeadquarters('distribution', { ...requested })"
-            >
-                导出当前分布明细
-            </el-button>
+            <div class="distribution-results-actions">
+                <el-select v-model="group" aria-label="分布维度">
+                    <el-option v-for="(name, key) in names" :key="key" :label="name" :value="key" />
+                </el-select>
+                <el-button
+                    v-if="store.hasPermission('analysis:report:export')"
+                    @click="downloadHeadquarters('distribution', { ...requested })"
+                >
+                    导出当前分布明细
+                </el-button>
+            </div>
             <el-table :data="groupRows" empty-text="无匹配项目">
                 <el-table-column prop="name" label="分组" />
                 <el-table-column label="项目数">
@@ -193,10 +233,48 @@ onMounted(() => void refresh())
     margin-bottom: 16px;
 }
 .distribution-summary {
-    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+    gap: 8px 12px;
+    margin: 0 0 14px;
+    padding: 10px 13px;
+    border: 1px solid #d7e9df;
     border-radius: 8px;
     background: #e9f3ed;
     color: #214f44;
-    font-weight: 650;
+}
+.distribution-summary dt {
+    font-size: 12px;
+}
+.distribution-summary dd {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+.distribution-summary small {
+    color: #496960;
+}
+.distribution-results-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.distribution-results-actions .el-select {
+    width: min(100%, 240px);
+}
+.distribution-results-actions .el-button + .el-button {
+    margin-left: 0;
+}
+.distribution-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    grid-column: 1 / -1;
+}
+.distribution-filter-actions .el-button + .el-button {
+    margin-left: 0;
 }
 </style>

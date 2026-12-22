@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { ElMessageBox, type ButtonInstance } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
 
@@ -11,6 +11,15 @@ import { useUserStore } from '@/stores/user'
 
 const { isMobile, isNarrow } = useViewport()
 const menuOpen = ref(false)
+const menuTrigger = ref<ButtonInstance>()
+function restoreMenuFocus() {
+    requestAnimationFrame(() => {
+        if (!menuOpen.value && isNarrow.value) {
+            const button = menuTrigger.value?.$el as HTMLElement | undefined
+            button?.focus()
+        }
+    })
+}
 const route = useRoute()
 const router = useRouter()
 const mainContent = ref<HTMLElement>()
@@ -81,6 +90,7 @@ async function handleCommand(command: string): Promise<void> {
             title="导航菜单"
             class="layout-drawer"
             append-to-body
+            @closed="restoreMenuFocus"
         >
             <NavigationMenu :active="activeMenu" closable @navigate="menuOpen = false" />
         </el-drawer>
@@ -89,6 +99,7 @@ async function handleCommand(command: string): Promise<void> {
             <el-header class="layout__header">
                 <el-button
                     v-if="isNarrow"
+                    ref="menuTrigger"
                     class="layout__menu-button"
                     aria-label="打开导航菜单"
                     :aria-expanded="menuOpen"

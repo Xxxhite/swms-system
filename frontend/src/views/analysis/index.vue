@@ -32,7 +32,30 @@ const active = ref<ReportKind | 'quality' | 'headquarters'>(
     <PageHeader title="数据分析" description="按业务专题查看正式统计、明细与风险跟进。" />
     <el-card>
         <template v-if="store.hasPermission('analysis:report:view')">
-            <el-tabs v-model="active">
+            <label class="analysis-mobile-topic">
+                <span>分析专题</span>
+                <select v-model="active" aria-label="分析专题">
+                    <option v-for="[kind, title] in kinds" :key="kind" :value="kind">
+                        {{ title }}
+                    </option>
+                    <option
+                        v-if="
+                            store.hasPermission('service:feedback:view') ||
+                            store.hasPermission('resource:view')
+                        "
+                        value="quality"
+                    >
+                        质量反馈
+                    </option>
+                    <option
+                        v-if="store.hasPermission('headquarters:project:view')"
+                        value="headquarters"
+                    >
+                        总部项目分析
+                    </option>
+                </select>
+            </label>
+            <el-tabs v-model="active" class="analysis-tabs">
                 <el-tab-pane
                     v-for="[kind, title] in kinds"
                     :key="kind"
@@ -60,3 +83,32 @@ const active = ref<ReportKind | 'quality' | 'headquarters'>(
         <el-empty v-else description="暂无分析查询权限" />
     </el-card>
 </template>
+
+<style scoped>
+.analysis-mobile-topic {
+    display: none;
+}
+@media (max-width: 767px) {
+    .analysis-tabs {
+        display: none;
+    }
+    .analysis-mobile-topic {
+        display: grid;
+        gap: 4px;
+        margin-bottom: 14px;
+        color: var(--el-text-color-secondary);
+        font-size: 13px;
+    }
+    .analysis-mobile-topic select {
+        width: 100%;
+        min-height: 44px;
+        padding: 0 8px;
+        border: 1px solid #aacfc3;
+        border-radius: 8px;
+        background: #eaf5ef;
+        color: #164e44;
+        font: inherit;
+        font-weight: 650;
+    }
+}
+</style>

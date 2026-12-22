@@ -80,7 +80,16 @@
 .layout__content .responsive-pagination {
     padding-top: 1px;
 }
-.layout__content :is(a, button, summary, input, select, [tabindex]):focus-visible {
+.layout__content
+    :is(a, button, summary, input, select, [tabindex]):not(
+        :where(
+            .el-input__inner,
+            .el-textarea__inner,
+            .el-select__input,
+            .el-select__wrapper,
+            .el-range-input
+        )
+    ):focus-visible {
     outline: 2px solid #137466;
     outline-offset: 2px;
 }

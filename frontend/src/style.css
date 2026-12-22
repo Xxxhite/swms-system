@@ -616,7 +616,16 @@ body {
     }
 }
 
-:focus-visible {
+/* Element Plus text controls already draw focus on their component border. */
+:not(
+    :where(
+        .el-input__inner,
+        .el-textarea__inner,
+        .el-select__input,
+        .el-select__wrapper,
+        .el-range-input
+    )
+):focus-visible {
     outline: 2px solid var(--el-color-primary);
     outline-offset: 2px;
 }

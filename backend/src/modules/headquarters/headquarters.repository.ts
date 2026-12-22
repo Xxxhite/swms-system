@@ -14,6 +14,7 @@ import { resourceScope } from "@/modules/resource/resource.repository"
 import { requirePermission, type Actor } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
 import type { Database } from "@/modules/identity/identity.repository"
+import { workspaceConditions } from "./headquarters-workspace"
 import type { HeadquartersDraft, HeadquartersQuery } from "./headquarters.validation"
 
 const director = alias(users, "project_director")
@@ -27,7 +28,13 @@ const ownDraft = (actorId: number, id: number) =>
 export class HeadquartersRepository {
   constructor(private readonly database: Database = db) {}
 
-  async list(actorId: number, managedOrgIds: number[], query: HeadquartersQuery, canEdit: boolean) {
+  async list(
+    actorId: number,
+    managedOrgIds: number[],
+    query: HeadquartersQuery,
+    canEdit: boolean,
+    actor: Actor,
+  ) {
     const { page = 1, pageSize = 20, category, regionCode, status, dateFrom, dateTo } = query
     const keyword = query.keyword?.trim()
     const owner = query.owner?.trim()
@@ -44,6 +51,7 @@ export class HeadquartersRepository {
         isMember,
         managedOrgIds.length ? inArray(projects.ownerOrgId, managedOrgIds) : undefined,
       ),
+      workspaceConditions(actor, query),
       query.projectId === undefined ? undefined : eq(projects.id, query.projectId),
       keyword
         ? or(
@@ -88,6 +96,7 @@ export class HeadquartersRepository {
               code: projects.code,
               name: projects.name,
               category: projects.category,
+              ownerOrgId: projects.ownerOrgId,
               orgName: sql<string | null>`${organizations.name}`.as("org_name"),
               directorName: sql<string | null>`${director.name}`.as("director_name"),
               managerName: sql<string | null>`${manager.name}`.as("manager_name"),

@@ -13,20 +13,17 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
-import HeadquartersReceiptReviewInbox from './components/HeadquartersReceiptReviewInbox.vue'
-import HeadquartersInstallmentsDialog from './components/HeadquartersInstallmentsDialog.vue'
-import HeadquartersDispositionDialog from './components/HeadquartersDispositionDialog.vue'
-import HeadquartersClosureDialog from './components/HeadquartersClosureDialog.vue'
-import HeadquartersAssessmentDialog from './components/HeadquartersAssessmentDialog.vue'
-import HeadquartersMaterialsDialog from './components/HeadquartersMaterialsDialog.vue'
-import HeadquartersChangesDialog from './components/HeadquartersChangesDialog.vue'
-import HeadquartersOutcomeReviewInbox from './components/HeadquartersOutcomeReviewInbox.vue'
-import HeadquartersOutcomesDialog from './components/HeadquartersOutcomesDialog.vue'
-import HeadquartersMetricsDialog from './components/HeadquartersMetricsDialog.vue'
-import HeadquartersPlanDialog from './components/HeadquartersPlanDialog.vue'
-import HeadquartersDimensionsDialog from './components/HeadquartersDimensionsDialog.vue'
-import HeadquartersMembersDialog from './components/HeadquartersMembersDialog.vue'
-import HeadquartersApprovalInbox from './components/HeadquartersApprovalInbox.vue'
+import HeadquartersInstallmentsDialog from './HeadquartersInstallmentsDialog.vue'
+import HeadquartersDispositionDialog from './HeadquartersDispositionDialog.vue'
+import HeadquartersClosureDialog from './HeadquartersClosureDialog.vue'
+import HeadquartersAssessmentDialog from './HeadquartersAssessmentDialog.vue'
+import HeadquartersMaterialsDialog from './HeadquartersMaterialsDialog.vue'
+import HeadquartersChangesDialog from './HeadquartersChangesDialog.vue'
+import HeadquartersOutcomesDialog from './HeadquartersOutcomesDialog.vue'
+import HeadquartersMetricsDialog from './HeadquartersMetricsDialog.vue'
+import HeadquartersPlanDialog from './HeadquartersPlanDialog.vue'
+import HeadquartersDimensionsDialog from './HeadquartersDimensionsDialog.vue'
+import HeadquartersMembersDialog from './HeadquartersMembersDialog.vue'
 import { headquartersApprovalApi, type InitiationHistory } from '@/api/modules/headquartersApproval'
 import { useUserStore } from '@/stores/user'
 import PageHeader from '@/components/PageHeader.vue'
@@ -79,8 +76,7 @@ const sections = [
 ] as const
 type Section = (typeof sections)[number][0]
 const section = computed(() => sections.find(([key]) => route.path.endsWith('/' + key))?.[0])
-const isLedger = computed(() => route.path === '/project')
-const isApprovals = computed(() => route.path === '/headquarters/approvals')
+const isLedger = computed(() => route.path === '/headquarters/projects')
 const projectId = computed(() => Number(route.params.id))
 const detail = ref<HeadquartersRow>()
 const loadError = ref(false)
@@ -91,7 +87,7 @@ async function refreshPanel() {
             type: 'warning',
         })
         panelRevision.value++
-        if (!isApprovals.value) void load()
+        void load()
     } catch {
         /* 用户取消 */
     }
@@ -114,8 +110,27 @@ function navigateApprovals(panel?: string) {
         query: { ...ledgerQuery(), ...(panel ? { panel } : {}) },
     })
 }
+const returnStage = computed(() =>
+    ['delivery', 'closure', 'finance'].includes(String(route.query.from))
+        ? String(route.query.from)
+        : '',
+)
+const returnTitle = computed(() =>
+    returnStage.value === 'delivery'
+        ? '返回计划与成果'
+        : returnStage.value === 'closure'
+          ? '返回履约与结项'
+          : returnStage.value === 'finance'
+            ? '返回应收与回款'
+            : '返回项目台账',
+)
 function backToLedger() {
-    void router.push({ path: '/project', query: ledgerQuery() })
+    const { from: _from, ...filters } = ledgerQuery()
+    void _from
+    void router.push({
+        path: returnStage.value ? '/headquarters/' + returnStage.value : '/headquarters/projects',
+        query: filters,
+    })
 }
 function parseLedger() {
     const input = route.query
@@ -151,16 +166,16 @@ function persistLedger() {
     )
     if (query.page !== 1) target.page = String(query.page)
     if (query.pageSize !== 20) target.pageSize = String(query.pageSize)
-    const resolved = router.resolve({ path: '/project', query: target })
+    const resolved = router.resolve({ path: '/headquarters/projects', query: target })
     if (resolved.fullPath === route.fullPath) void load()
-    else void router.push({ path: '/project', query: target })
+    else void router.push({ path: '/headquarters/projects', query: target })
 }
 
 const canView = computed(() => store.hasPermission('headquarters:project:view'))
 let generation = 0
 
 async function load() {
-    if (useMock || !canView.value || isApprovals.value) return
+    if (useMock || !canView.value) return
     const request = ++generation
     loading.value = true
     loadError.value = false
@@ -487,10 +502,8 @@ const approvalOptions = computed(() =>
         { key: 'receipts', label: '到账更正', allowed: canReviewReceipts.value },
     ].filter((item) => item.allowed),
 )
-const approvalPanel = computed(
-    () =>
-        approvalOptions.value.find((p) => p.key === panelKey.value)?.key ??
-        approvalOptions.value[0]?.key,
+const visibleSections = computed(() =>
+    sections.filter(([key]) => key !== 'finance' || canViewReceivables.value),
 )
 const workOptions = computed(() => {
     const row = detail.value
@@ -581,16 +594,14 @@ watch(
             parseLedger()
             void load()
         } else if (
-            !isApprovals.value &&
-            (!detail.value ||
-                detail.value.id !== projectId.value ||
-                ['/project', '/headquarters/approvals'].includes(previous.split('?')[0] ?? ''))
+            !detail.value ||
+            detail.value.id !== projectId.value ||
+            ['/headquarters/projects', '/headquarters/approvals'].includes(
+                previous.split('?')[0] ?? '',
+            )
         ) {
             detail.value = undefined
             void load()
-        } else if (isApprovals.value) {
-            generation++
-            loading.value = false
         }
     },
 )
@@ -611,31 +622,15 @@ onMounted(() => {
 
 <template>
     <section>
-        <PageHeader
-            :title="
-                isLedger
-                    ? '总部项目管理'
-                    : isApprovals
-                      ? '总部审批中心'
-                      : (detail?.name ?? '总部项目详情')
-            "
-        >
+        <PageHeader :title="isLedger ? '总部项目台账' : (detail?.name ?? '总部项目详情')">
             <template #actions>
-                <el-button v-if="!isLedger" @click="backToLedger">返回项目台账</el-button>
-                <el-button
-                    v-if="(isApprovals && approvalOptions.length) || (!isLedger && detail)"
-                    @click="refreshPanel"
-                >
-                    刷新本区
-                </el-button>
+                <el-button v-if="!isLedger" @click="backToLedger">{{ returnTitle }}</el-button>
+                <el-button v-if="!isLedger && detail" @click="refreshPanel">刷新本区</el-button>
 
                 <el-button v-if="isLedger && !useMock && canDraft" type="primary" @click="newDraft">
                     新建草稿
                 </el-button>
-                <el-button
-                    v-if="!isApprovals && !useMock && approvalOptions.length"
-                    @click="navigateApprovals()"
-                >
+                <el-button v-if="!useMock && approvalOptions.length" @click="navigateApprovals()">
                     审批中心
                 </el-button>
             </template>
@@ -816,68 +811,6 @@ onMounted(() => {
                 />
             </template>
         </el-card>
-        <template v-else-if="isApprovals">
-            <el-alert
-                v-if="!approvalOptions.length"
-                title="当前账号没有总部审批权限。"
-                type="warning"
-                :closable="false"
-            />
-            <template v-else>
-                <p class="hq-section-caption">
-                    按照实际分派处理申请；历史审批与项目业务资料独立保存。
-                </p>
-                <nav class="hq-work-nav" aria-label="审批类型">
-                    <router-link
-                        v-for="item in approvalOptions"
-                        :key="item.key"
-                        :class="{ selected: approvalPanel === item.key }"
-                        :aria-current="approvalPanel === item.key ? 'page' : undefined"
-                        :to="{
-                            path: '/headquarters/approvals',
-                            query: { ...ledgerQuery(), panel: item.key },
-                        }"
-                    >
-                        {{ item.label }}
-                    </router-link>
-                </nav>
-                <div :key="panelRevision">
-                    <HeadquartersApprovalInbox
-                        v-if="approvalPanel === 'initiation'"
-                        :model-value="true"
-                        inline
-                    />
-                    <HeadquartersOutcomeReviewInbox
-                        v-else-if="approvalPanel === 'outcomes'"
-                        :model-value="true"
-                        inline
-                    />
-                    <HeadquartersChangesDialog
-                        v-else-if="approvalPanel === 'changes'"
-                        :model-value="true"
-                        inline
-                        reviewing
-                    />
-                    <HeadquartersDispositionDialog
-                        v-else-if="approvalPanel === 'closure'"
-                        :model-value="true"
-                        inline
-                        reviewing="CLOSURE"
-                    />
-                    <HeadquartersDispositionDialog
-                        v-else-if="approvalPanel === 'termination'"
-                        :model-value="true"
-                        inline
-                        reviewing="TERMINATION"
-                    />
-                    <HeadquartersReceiptReviewInbox
-                        v-else-if="approvalPanel === 'receipts'"
-                        :model-value="true"
-                        inline
-                    />
-                </div>
-            </template>
-        </template>
         <template v-else>
             <el-alert
                 v-if="!canView"
@@ -895,7 +828,7 @@ onMounted(() => {
                 <el-button link type="primary" @click="load">重新加载</el-button>
             </el-alert>
             <el-empty v-else-if="!detail" description="项目不存在或不在当前账号授权范围内">
-                <el-button @click="backToLedger">返回项目台账</el-button>
+                <el-button @click="backToLedger">{{ returnTitle }}</el-button>
             </el-empty>
             <template v-else>
                 <el-card class="hq-project-context">
@@ -909,7 +842,7 @@ onMounted(() => {
                     </div>
                     <nav class="hq-section-nav" aria-label="项目管理分区">
                         <router-link
-                            v-for="[key, label] in sections"
+                            v-for="[key, label] in visibleSections"
                             :key="key"
                             :class="{ selected: section === key }"
                             :aria-current="section === key ? 'page' : undefined"

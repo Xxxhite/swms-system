@@ -53,3 +53,40 @@ test('总部详情与审批路径独立，旧合同包详情兼容路径不冲�
     const denied = menuToRoutes(filterMenuTree(menuTree, [PERM.KNOWLEDGE]))
     expect(denied.map((r) => r.path)).not.toContain('/headquarters/approvals')
 })
+
+test('总部二级工作区按职责注册，财务须同时具有金额和应收权限', () => {
+    const admin = filterMenuTree(menuTree, [
+        'headquarters:project:view',
+        'headquarters:project:approve',
+        'headquarters:project:amount',
+        'headquarters:project:receivable-view',
+    ])
+    expect(admin.find((m) => m.path === '/headquarters')?.children?.map((m) => m.path)).toEqual([
+        '/headquarters/projects',
+        '/headquarters/approvals',
+        '/headquarters/delivery',
+        '/headquarters/closure',
+        '/headquarters/finance',
+    ])
+    const manager = filterMenuTree(menuTree, [
+        'headquarters:project:view',
+        'headquarters:project:amount',
+    ])
+    expect(manager.find((m) => m.path === '/headquarters')?.children?.map((m) => m.path)).toEqual([
+        '/headquarters/projects',
+        '/headquarters/delivery',
+        '/headquarters/closure',
+    ])
+    const reviewer = filterMenuTree(menuTree, ['headquarters:project:approve'])
+    expect(reviewer.find((m) => m.path === '/headquarters')?.children?.map((m) => m.path)).toEqual([
+        '/headquarters/approvals',
+    ])
+    const outcomeReviewer = filterMenuTree(menuTree, [
+        'headquarters:project:view',
+        'headquarters:project:outcome-review',
+    ])
+    expect(
+        outcomeReviewer.find((m) => m.path === '/headquarters')?.children?.map((m) => m.path),
+    ).toContain('/headquarters/approvals')
+    expect(menuToRoutes(admin).map((r) => r.path)).toContain('/project')
+})

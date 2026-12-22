@@ -6,6 +6,7 @@ export interface HeadquartersRow {
     code: string
     name: string
     category: 'HEADQUARTERS' | 'FUND'
+    ownerOrgId: number
     orgName: string | null
     directorName: string | null
     managerName: string | null
@@ -23,6 +24,9 @@ export interface HeadquartersRow {
 }
 
 export interface HeadquartersQuery {
+    workstage?: 'delivery' | 'closure' | 'finance'
+    workState?: string
+    materialOwner?: string
     projectId?: number
     page: number
     pageSize: number

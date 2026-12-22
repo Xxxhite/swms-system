@@ -11,6 +11,8 @@ export interface MenuNode {
     permission?: string
     alternatePermission?: string
     alternatePermissions?: string[]
+    requiredPermissions?: string[]
+    permissionGroups?: string[][]
     children?: MenuNode[]
 }
 
@@ -70,11 +72,56 @@ export const menuTree: MenuNode[] = [
         ],
     },
     {
-        path: '/project',
+        path: '/headquarters',
         title: '总部项目管理',
         icon: 'OfficeBuilding',
-        permission: PERM.PROJECT,
-        alternatePermissions: ['headquarters:project:view', 'headquarters:project:approve'],
+        children: [
+            {
+                path: '/headquarters/projects',
+                title: '总部项目台账',
+                icon: 'FolderOpened',
+                permission: 'headquarters:project:view',
+            },
+            {
+                path: '/headquarters/approvals',
+                title: '项目审批',
+                icon: 'Finished',
+                permissionGroups: [
+                    ['headquarters:project:approve'],
+                    ['headquarters:project:view', 'headquarters:project:outcome-review'],
+                    ['headquarters:project:view', 'headquarters:project:change-review'],
+                    [
+                        'headquarters:project:view',
+                        'headquarters:project:closure-review',
+                        'headquarters:project:amount',
+                    ],
+                    ['headquarters:project:view', 'headquarters:project:terminate-review'],
+                    ['headquarters:project:view', 'headquarters:project:receipt-review'],
+                ],
+            },
+            {
+                path: '/headquarters/delivery',
+                title: '计划与成果',
+                icon: 'Calendar',
+                permission: 'headquarters:project:view',
+            },
+            {
+                path: '/headquarters/closure',
+                title: '履约与结项',
+                icon: 'DocumentChecked',
+                permission: 'headquarters:project:view',
+            },
+            {
+                path: '/headquarters/finance',
+                title: '应收与回款',
+                icon: 'Money',
+                requiredPermissions: [
+                    'headquarters:project:view',
+                    'headquarters:project:amount',
+                    'headquarters:project:receivable-view',
+                ],
+            },
+        ],
     },
     { path: '/resource', title: '资源管理', icon: 'Collection', permission: PERM.RESOURCE },
     { path: '/analysis', title: '数据分析', icon: 'DataAnalysis', permission: PERM.ANALYSIS },
@@ -116,6 +163,15 @@ export function filterMenuTree(nodes: MenuNode[], permissions: string[]): MenuNo
         )
             continue
 
+        if (node.requiredPermissions?.some((permission) => !permissions.includes(permission)))
+            continue
+        if (
+            node.permissionGroups &&
+            !node.permissionGroups.some((group) =>
+                group.every((permission) => permissions.includes(permission)),
+            )
+        )
+            continue
         if (node.children?.length) {
             const children = filterMenuTree(node.children, permissions)
             if (!children.length) continue
@@ -153,7 +209,11 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
             import('@/views/service/management-followups/index.vue'),
         '/service/plans': () => import('@/views/service/plans/index.vue'),
         '/resource': () => import('@/views/resource/index.vue'),
-        '/project': () => import('@/views/project/headquarters.vue'),
+        '/headquarters/projects': () => import('@/views/headquarters/projects/index.vue'),
+        '/headquarters/approvals': () => import('@/views/headquarters/approvals/index.vue'),
+        '/headquarters/delivery': () => import('@/views/headquarters/delivery/index.vue'),
+        '/headquarters/closure': () => import('@/views/headquarters/closure/index.vue'),
+        '/headquarters/finance': () => import('@/views/headquarters/finance/index.vue'),
         '/service/contract-package-projects': () => import('@/views/project/index.vue'),
         '/service/monitor': () => import('@/views/service/monitor/index.vue'),
         '/service/records': () => import('@/views/service/monthly-reports/index.vue'),
@@ -179,13 +239,16 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
             component: () => import('@/views/project/detail.vue'),
             meta: { title: '项目详情', parents: ['服务管理', '合同包项目管理'] },
         })
-    if (routes.some((r) => r.path === '/project')) {
+    const hq = nodes.find((node) => node.path === '/headquarters')
+    if (hq?.children?.length) {
+        const group = routes.find((r) => r.path === '/headquarters')
+        if (group) group.redirect = hq.children[0]!.path
         routes.push({
-            path: '/headquarters/approvals',
-            name: 'HeadquartersApprovals',
-            component: () => import('@/views/project/headquarters.vue'),
-            meta: { title: '总部审批中心', parents: ['总部项目管理'] },
+            path: '/project',
+            redirect: (to) => ({ path: hq.children![0]!.path, query: to.query, hash: to.hash }),
         })
+    }
+    if (routes.some((r) => r.path === '/headquarters/projects')) {
         for (const [section, title] of [
             ['overview', '项目概况'],
             ['delivery', '计划与成果'],
@@ -195,8 +258,8 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
             routes.push({
                 path: '/headquarters/projects/:id/' + section,
                 name: 'Headquarters:' + section,
-                component: () => import('@/views/project/headquarters.vue'),
-                meta: { title, parents: ['总部项目管理'] },
+                component: () => import('@/views/headquarters/projects/detail.vue'),
+                meta: { title, parents: ['总部项目管理', '总部项目台账'] },
             })
     }
     if (routes.some((r) => r.path === '/resource'))

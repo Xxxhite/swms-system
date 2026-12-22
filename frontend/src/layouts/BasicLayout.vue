@@ -38,8 +38,14 @@ watch(isNarrow, () => {
 })
 
 const activeMenu = computed(() =>
-    route.path.startsWith('/headquarters/')
-        ? '/project'
+    route.path.startsWith('/headquarters/projects/')
+        ? userStore.menus
+              .find((m) => m.path === '/headquarters')
+              ?.children?.some(
+                  (m) => m.path === '/headquarters/' + String(route.name).split(':')[1],
+              )
+            ? '/headquarters/' + String(route.name).split(':')[1]
+            : '/headquarters/projects'
         : route.name === 'TaskDetail' || route.name === 'FieldExceptions'
           ? '/activity'
           : route.name === 'PlanDetail'

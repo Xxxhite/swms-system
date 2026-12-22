@@ -24,6 +24,7 @@ export class HeadquartersService {
       managedOrgIds,
       query,
       actor.profile.permissions.includes(headquartersDraftPermission),
+      actor,
     )
   }
 

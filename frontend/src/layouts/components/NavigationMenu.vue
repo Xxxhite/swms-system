@@ -21,7 +21,13 @@ const emit = defineEmits<{ navigate: [] }>(),
         </div>
         <el-scrollbar class="navigation-menu__scroll">
             <el-menu :default-active="active" router @select="emit('navigate')">
-                <el-menu-item index="/dashboard">
+                <el-menu-item
+                    index="/dashboard"
+                    tabindex="0"
+                    @keydown.enter.space.self.prevent="
+                        ($event.currentTarget as HTMLElement).click()
+                    "
+                >
                     <el-icon><HomeFilled /></el-icon>
                     工作台
                 </el-menu-item>
@@ -33,11 +39,14 @@ const emit = defineEmits<{ navigate: [] }>(),
 <style scoped>
 .navigation-menu {
     height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     background: var(--swms-sidebar-bg);
 }
 .navigation-menu__brand {
+    flex-shrink: 0;
     min-height: 60px;
     display: flex;
     align-items: center;
@@ -56,8 +65,14 @@ const emit = defineEmits<{ navigate: [] }>(),
     min-height: 44px;
 }
 .navigation-menu__scroll {
-    flex: 1;
+    flex: 1 1 0;
     min-height: 0;
+}
+.navigation-menu__scroll :deep(.el-scrollbar__wrap) {
+    overscroll-behavior: contain;
+}
+.navigation-menu__scroll :deep(.el-scrollbar__view) {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
 .el-menu {
     --el-menu-bg-color: var(--swms-sidebar-bg);
@@ -94,11 +109,6 @@ const emit = defineEmits<{ navigate: [] }>(),
 .navigation-menu :deep(.el-sub-menu__title) {
     margin-top: 12px;
     font-size: var(--swms-font-size-caption);
-}
-.navigation-menu :deep(.el-menu-item.is-active) {
-    background: var(--swms-sidebar-selected);
-    box-shadow: inset 3px 0 var(--swms-sidebar-indicator);
-    font-weight: 600;
 }
 .navigation-menu {
     padding-top: 9px;
@@ -138,9 +148,6 @@ const emit = defineEmits<{ navigate: [] }>(),
     font-size: 11px;
     color: var(--swms-sidebar-text);
 }
-.navigation-menu__scroll {
-    min-height: 0;
-}
 .navigation-menu :deep(.el-menu-item),
 .navigation-menu :deep(.el-sub-menu__title) {
     min-height: 44px;
@@ -166,15 +173,30 @@ const emit = defineEmits<{ navigate: [] }>(),
     padding-left: 30px !important;
 }
 .navigation-menu :deep(.el-menu-item.is-active) {
+    position: relative;
+    background: var(--swms-sidebar-selected);
     color: var(--swms-sidebar-active);
-    box-shadow: inset 3px 0 var(--swms-sidebar-active);
     font-weight: 680;
+}
+.navigation-menu :deep(.el-menu-item.is-active::before) {
+    content: '';
+    position: absolute;
+    inset-block: 8px;
+    inset-inline-start: 3px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--swms-sidebar-active);
+    pointer-events: none;
 }
 .navigation-menu__brand a:focus-visible,
 .navigation-menu__brand button:focus-visible,
 .navigation-menu :deep(.el-menu-item:focus-visible),
-.navigation-menu :deep(.el-sub-menu__title:focus-visible) {
+.navigation-menu :deep(.el-sub-menu__title:focus-visible),
+.navigation-menu :deep(.el-sub-menu:focus-visible > .el-sub-menu__title) {
     outline: 2px solid var(--swms-sidebar-active);
     outline-offset: -2px;
+}
+.navigation-menu :deep(.el-sub-menu:focus-visible) {
+    outline: none;
 }
 </style>

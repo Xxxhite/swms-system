@@ -48,13 +48,17 @@ function openCompletion(id: number) {
 <template>
     <el-card v-loading="busy">
         <template #header>
-            <h3>{{ overview ? '我的总部跟进' : '总部风险跟进' }}</h3>
-            <router-link
-                v-if="overview"
-                :to="{ path: '/analysis', query: { section: 'followups' } }"
-            >
-                查看跟进和办结记录
-            </router-link>
+            <div :class="{ 'followups-header--overview': overview }">
+                <h3>{{ overview ? '我的总部跟进' : '总部风险跟进' }}</h3>
+                <router-link
+                    v-if="overview"
+                    :to="{ path: '/analysis', query: { section: 'followups' } }"
+                    class="followups-link"
+                >
+                    查看跟进和办结记录
+                    <span aria-hidden="true">→</span>
+                </router-link>
+            </div>
         </template>
         <el-empty v-if="!rows.length" description="暂无可见跟进" />
         <section v-for="row in overview ? rows.slice(0, 5) : rows" :key="row.id">
@@ -93,3 +97,56 @@ function openCompletion(id: number) {
         </section>
     </el-card>
 </template>
+
+<style scoped>
+.followups-header--overview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--swms-space-3);
+}
+
+.followups-header--overview h3 {
+    margin: 0;
+    font-size: var(--swms-font-size-section);
+    font-weight: 600;
+}
+
+.followups-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--swms-space-2);
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 4px 12px;
+    border: 1px solid var(--el-color-primary-light-5);
+    border-radius: var(--swms-radius-sm);
+    color: var(--el-color-primary-dark-2);
+    background: var(--el-color-primary-light-9);
+    font-size: var(--el-font-size-base);
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+        color 0.18s,
+        background-color 0.18s,
+        border-color 0.18s;
+}
+
+.followups-link:hover {
+    color: var(--el-color-primary-dark-2);
+    background: var(--el-color-primary-light-8);
+    border-color: var(--el-color-primary);
+}
+
+.followups-link:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+    .followups-link {
+        min-height: 44px;
+    }
+}
+</style>

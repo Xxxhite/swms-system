@@ -13,6 +13,10 @@ const { isMobile, isNarrow } = useViewport()
 const menuOpen = ref(false)
 const route = useRoute()
 const router = useRouter()
+const mainContent = ref<HTMLElement>()
+function focusContent() {
+    mainContent.value?.focus()
+}
 const userStore = useUserStore()
 watch(
     () => route.fullPath,
@@ -64,6 +68,7 @@ async function handleCommand(command: string): Promise<void> {
 
 <template>
     <el-container class="layout">
+        <a class="layout__skip-link" href="#swms-main" @click.prevent="focusContent">跳至主内容</a>
         <el-aside v-if="!isNarrow" width="220px" class="layout__aside">
             <NavigationMenu :active="activeMenu" />
         </el-aside>
@@ -131,11 +136,15 @@ async function handleCommand(command: string): Promise<void> {
                     </el-tag>
 
                     <el-dropdown :trigger="isNarrow ? 'click' : 'hover'" @command="handleCommand">
-                        <span class="layout__user" :title="`${userName}（${roleNames}）`">
+                        <button
+                            type="button"
+                            class="layout__user"
+                            :title="`${userName}（${roleNames}）`"
+                        >
                             {{ userName }}
                             <template v-if="!isNarrow">（{{ roleNames }}）</template>
                             ▾
-                        </span>
+                        </button>
                         <template #dropdown>
                             <el-dropdown-menu>
                                 <el-dropdown-item command="profile">个人中心</el-dropdown-item>
@@ -150,7 +159,9 @@ async function handleCommand(command: string): Promise<void> {
 
             <el-main class="layout__main">
                 <el-scrollbar class="layout__content-scrollbar" view-class="layout__content">
-                    <router-view />
+                    <div id="swms-main" ref="mainContent" tabindex="-1">
+                        <router-view />
+                    </div>
                 </el-scrollbar>
             </el-main>
         </el-container>
@@ -265,5 +276,47 @@ async function handleCommand(command: string): Promise<void> {
 .layout__header :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
     font-weight: 600;
     color: var(--el-text-color-primary);
+}
+.layout__header {
+    --el-header-height: 58px;
+}
+.layout__user {
+    min-height: 40px;
+    border: 1px solid var(--el-border-color-light);
+    background: var(--el-fill-color-lighter);
+    border-radius: 8px;
+    padding: 0 10px;
+    font: inherit;
+    color: var(--el-text-color-primary);
+}
+.layout__user:focus-visible,
+.layout__menu-button:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+}
+.layout__skip-link {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-start: 8px;
+    z-index: 3100;
+    transform: translateY(-180%);
+    padding: 8px 12px;
+    background: white;
+    color: #14564d;
+}
+.layout__skip-link:focus {
+    transform: none;
+}
+:deep(.layout__content) {
+    padding: 22px 24px;
+}
+@media (max-width: 767px) {
+    .layout__user,
+    .layout__menu-button {
+        min-height: 44px;
+    }
+    :deep(.layout__content) {
+        padding: 13px 12px max(18px, env(safe-area-inset-bottom));
+    }
 }
 </style>

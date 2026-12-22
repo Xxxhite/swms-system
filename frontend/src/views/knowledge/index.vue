@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import KnowledgeSearch from './KnowledgeSearch.vue'
@@ -86,7 +87,7 @@ function reloadReviewPage() {
 </script>
 <template>
     <PageHeader title="知识管理" description="查看授权目录。附件下载和维护需要另有权限。" />
-    <section v-loading="busy">
+    <section v-loading="busy" class="workspace-panel">
         <h2>知识分类目录</h2>
         <el-button v-if="store.hasPermission('knowledge:category:maintain')" @click="adding = true">
             新增知识分类
@@ -113,7 +114,7 @@ function reloadReviewPage() {
             知识分类加载失败。
             <el-button link type="primary" @click="load">重试加载分类</el-button>
         </div>
-        <el-table
+        <ResponsiveTable
             v-else
             :data="rows"
             :aria-busy="loadingCategories"
@@ -122,7 +123,7 @@ function reloadReviewPage() {
             <el-table-column prop="name" label="分类" />
             <el-table-column prop="orgName" label="所属组织" />
             <el-table-column prop="description" label="说明" />
-            <el-table-column v-if="store.hasPermission('knowledge:category:maintain')" label="变更">
+            <el-table-column v-if="store.hasPermission('knowledge:category:maintain')" label="操作">
                 <template #default="{ row }">
                     <el-button
                         link
@@ -138,7 +139,7 @@ function reloadReviewPage() {
                     </el-button>
                 </template>
             </el-table-column>
-        </el-table>
+        </ResponsiveTable>
     </section>
     <KnowledgeSearch v-if="store.hasPermission('knowledge:document:download')" :categories="rows" />
     <KnowledgeDrafts

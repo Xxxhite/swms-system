@@ -11,6 +11,7 @@ import App from './App.vue'
 
 import '@/style.css'
 import '@/styles/theme.css'
+import '@/styles/workspace.css'
 
 const app = createApp(App)
 

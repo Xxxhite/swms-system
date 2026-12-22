@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import type { ReportKind } from '@/api/management-types'
@@ -28,8 +29,8 @@ const active = ref<ReportKind | 'quality' | 'headquarters'>(
 )
 </script>
 <template>
+    <PageHeader title="数据分析" description="按业务专题查看正式统计、明细与风险跟进。" />
     <el-card>
-        <template #header><h2>数据分析</h2></template>
         <template v-if="store.hasPermission('analysis:report:view')">
             <el-tabs v-model="active">
                 <el-tab-pane

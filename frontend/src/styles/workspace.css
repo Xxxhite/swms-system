@@ -1,0 +1,153 @@
+/* Product shell. Scoped to signed-in pages; public and dialog styles remain independent. */
+.layout {
+    --swms-font-size-page: clamp(23px, 2.4vw, 29px);
+    --swms-font-size-section: 17px;
+    --swms-font-size-card: 15px;
+    --swms-work-border: #dce8e3;
+    --el-bg-color-page: #f3f7f5;
+    --swms-sidebar-bg: #103639;
+    --swms-sidebar-text: #d2e5e2;
+    --swms-sidebar-hover: #1d4b4c;
+    --swms-sidebar-active: #f4d58a;
+    --swms-sidebar-selected: #234e4d;
+}
+.layout-drawer {
+    --swms-sidebar-bg: #103639;
+    --swms-sidebar-text: #d2e5e2;
+    --swms-sidebar-hover: #1d4b4c;
+    --swms-sidebar-active: #f4d58a;
+    --swms-sidebar-selected: #234e4d;
+}
+.layout__content .page-header {
+    min-width: 0;
+    gap: 14px;
+    padding: 0 0 16px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--swms-work-border);
+}
+.layout__content .page-header h1 {
+    font-weight: 720;
+    line-height: 1.22;
+}
+.layout__content .page-header p {
+    font-size: 13px;
+    max-width: 73ch;
+}
+.layout__content .page-actions {
+    gap: 8px;
+}
+.layout__content .page-actions .el-button {
+    min-height: 36px;
+}
+.layout__content .el-card {
+    --el-card-border-color: var(--swms-work-border);
+    --el-card-border-radius: 12px;
+    box-shadow: var(--swms-shadow-card);
+}
+.layout__content .el-card__header {
+    padding-block: 14px;
+}
+.layout__content .filter-panel {
+    padding: 14px 15px 8px;
+    margin-bottom: 16px;
+    border: 1px solid var(--swms-work-border);
+    border-radius: 10px;
+    background: #f7faf8;
+}
+.layout__content .filter-panel .filter-form {
+    gap: 12px 16px;
+    margin-bottom: 8px;
+}
+.layout__content .filter-panel .more-filters {
+    margin-top: 0;
+}
+.layout__content .el-table {
+    --el-table-header-bg-color: #f0f6f3;
+    --el-table-header-text-color: #36514c;
+    --el-table-row-hover-bg-color: #f4faf6;
+    --el-table-border-color: #e4ede8;
+    border-radius: 9px;
+}
+.layout__content .el-table th.el-table__cell {
+    font-weight: 690;
+}
+.layout__content .el-table td.el-table__cell {
+    padding-block: 9px;
+}
+.layout__content .el-tag {
+    font-weight: 600;
+}
+.layout__content .responsive-pagination {
+    padding-top: 1px;
+}
+.layout__content :is(a, button, summary, input, select, [tabindex]):focus-visible {
+    outline: 2px solid #137466;
+    outline-offset: 2px;
+}
+.layout__content .mobile-record-card {
+    border-radius: 10px;
+}
+.layout__content .workspace-panel {
+    background: #fff;
+    border: 1px solid var(--swms-work-border);
+    border-radius: 12px;
+    box-shadow: var(--swms-shadow-card);
+    padding: 18px;
+    margin-bottom: 16px;
+    min-width: 0;
+}
+.layout__content .workspace-panel h2 {
+    margin: 0 0 12px;
+    font-size: var(--swms-font-size-section);
+    color: #223d38;
+}
+.layout__content .workspace-panel > .el-button {
+    margin-bottom: 12px;
+}
+.layout__content .workspace-panel .el-form--inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+}
+.layout__content .workspace-panel .el-form--inline .el-form-item {
+    margin: 0 0 8px;
+    min-width: 0;
+}
+.layout__content .workspace-panel .el-table {
+    max-width: 100%;
+}
+@media (max-width: 767px) {
+    .layout__content .page-header {
+        gap: 9px;
+        padding-bottom: 11px;
+        margin-bottom: 14px;
+    }
+    .layout__content .el-card {
+        --el-card-padding: 12px;
+    }
+    .layout__content .filter-panel,
+    .layout__content .workspace-panel {
+        padding: 12px;
+    }
+    .layout__content .page-actions .el-button {
+        min-height: 40px;
+    }
+    .layout__content .workspace-panel .el-form--inline .el-form-item {
+        flex: 1 1 100%;
+        max-width: 100%;
+    }
+}
+
+.layout__content .workspace-panel .el-form--inline {
+    align-items: flex-end;
+}
+@media (max-width: 767px) {
+    .layout__content .workspace-panel .el-form--inline .el-input,
+    .layout__content .workspace-panel .el-form--inline .el-select {
+        width: 100%;
+    }
+    .layout__content .workspace-panel .el-form--inline > .el-button {
+        min-height: 40px;
+        margin: 0 0 8px;
+    }
+}

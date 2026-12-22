@@ -115,4 +115,14 @@ const roleNames = computed(() => userStore.profile?.roleNames.join('ã€') || 'æœ
         grid-template-columns: minmax(0, 1fr);
     }
 }
+.dashboard > .page-header {
+    padding: 20px;
+    border: 1px solid #d7e8de;
+    border-left: 4px solid #1f7a6e;
+    border-radius: 12px;
+    background: linear-gradient(112deg, #e6f2eb 0%, #f7faf3 85%);
+}
+.dashboard__module {
+    border-radius: 12px;
+}
 </style>

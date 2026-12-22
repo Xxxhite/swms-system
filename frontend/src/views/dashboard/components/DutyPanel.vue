@@ -127,15 +127,20 @@ li p {
 }
 
 .duty-empty {
+    flex-direction: row;
+    min-height: 54px;
     order: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
 .duty-empty :deep(.el-card__header) {
+    padding: 10px 14px;
     border: 0;
 }
 .duty-empty :deep(.el-card__body) {
+    padding: 10px 14px;
+    color: var(--el-text-color-secondary);
     flex-shrink: 0;
 }
 .duties .el-card:not(.duty-empty) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -64,9 +65,9 @@ async function decide(id: number, status: 'APPROVED' | 'RETURNED') {
 }
 </script>
 <template>
-    <section v-loading="busy">
+    <section class="workspace-panel" v-loading="busy">
         <h2>知识变更申请</h2>
-        <el-table :data="rows" empty-text="暂无本人与本人待办申请">
+        <ResponsiveTable :data="rows" empty-text="暂无本人与本人待办申请">
             <el-table-column prop="originalLabel" label="资料或分类" />
             <el-table-column label="操作">
                 <template #default="{ row }">
@@ -81,7 +82,7 @@ async function decide(id: number, status: 'APPROVED' | 'RETURNED') {
                 </template>
             </el-table-column>
             <el-table-column prop="decisionReason" label="退回原因" />
-            <el-table-column v-if="reviewerId" label="主管确认">
+            <el-table-column v-if="reviewerId" label="操作">
                 <template #default="{ row }">
                     <template v-if="row.status === 'PENDING' && row.reviewerId === reviewerId">
                         <el-button
@@ -96,7 +97,7 @@ async function decide(id: number, status: 'APPROVED' | 'RETURNED') {
                     </template>
                 </template>
             </el-table-column>
-        </el-table>
+        </ResponsiveTable>
     </section>
     <el-dialog v-model="showing" title="送审资料" width="min(720px,94vw)">
         <template v-if="detail">

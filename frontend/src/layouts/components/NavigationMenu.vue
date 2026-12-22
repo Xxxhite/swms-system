@@ -6,11 +6,14 @@ const emit = defineEmits<{ navigate: [] }>(),
     store = useUserStore()
 </script>
 <template>
-    <div class="navigation-menu">
+    <nav class="navigation-menu" aria-label="业务导航">
         <div class="navigation-menu__brand">
             <router-link to="/dashboard" title="返回工作台" @click="emit('navigate')">
-                <span aria-hidden="true">温</span>
-                温馨社工服务管理系统
+                <span class="navigation-menu__brand-mark" aria-hidden="true">温</span>
+                <span class="navigation-menu__brand-copy">
+                    <strong>温馨社工</strong>
+                    <small>服务管理系统</small>
+                </span>
             </router-link>
             <el-button v-if="closable" text aria-label="关闭导航菜单" @click="emit('navigate')">
                 关闭
@@ -25,7 +28,7 @@ const emit = defineEmits<{ navigate: [] }>(),
                 <SidebarItem v-for="item in store.menus" :key="item.path" :node="item" />
             </el-menu>
         </el-scrollbar>
-    </div>
+    </nav>
 </template>
 <style scoped>
 .navigation-menu {
@@ -70,7 +73,7 @@ const emit = defineEmits<{ navigate: [] }>(),
     align-items: center;
     gap: 8px;
 }
-.navigation-menu__brand span {
+.navigation-menu__brand .navigation-menu__brand-mark {
     display: grid;
     place-items: center;
     width: 28px;
@@ -96,5 +99,82 @@ const emit = defineEmits<{ navigate: [] }>(),
     background: var(--swms-sidebar-selected);
     box-shadow: inset 3px 0 var(--swms-sidebar-indicator);
     font-weight: 600;
+}
+.navigation-menu {
+    padding-top: 9px;
+    border-right: 1px solid rgba(255, 255, 255, 0.09);
+}
+.navigation-menu__brand {
+    padding: 0 16px;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.navigation-menu__brand a {
+    min-width: 0;
+    min-height: 48px;
+    gap: 9px;
+}
+.navigation-menu__brand-mark {
+    flex: 0 0 33px;
+    height: 33px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: var(--swms-sidebar-active);
+    color: var(--swms-sidebar-bg);
+    font-size: 17px;
+    font-weight: 750;
+}
+.navigation-menu__brand-copy {
+    min-width: 0;
+    display: grid;
+    gap: 0;
+}
+.navigation-menu__brand-copy strong {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+}
+.navigation-menu__brand-copy small {
+    font-size: 11px;
+    color: var(--swms-sidebar-text);
+}
+.navigation-menu__scroll {
+    min-height: 0;
+}
+.navigation-menu :deep(.el-menu-item),
+.navigation-menu :deep(.el-sub-menu__title) {
+    min-height: 44px;
+    line-height: 44px;
+    height: auto;
+    margin: 2px 10px;
+    font-size: 13px;
+    font-weight: 520;
+}
+.navigation-menu :deep(.el-menu-item > .el-icon),
+.navigation-menu :deep(.el-sub-menu__title > .el-icon:not(.el-sub-menu__icon-arrow)) {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+    font-size: 17px;
+    margin-right: 9px;
+}
+.navigation-menu :deep(.el-sub-menu__title) {
+    margin-top: 9px;
+    color: var(--swms-sidebar-text);
+}
+.navigation-menu :deep(.el-sub-menu .el-menu-item) {
+    padding-left: 30px !important;
+}
+.navigation-menu :deep(.el-menu-item.is-active) {
+    color: var(--swms-sidebar-active);
+    box-shadow: inset 3px 0 var(--swms-sidebar-active);
+    font-weight: 680;
+}
+.navigation-menu__brand a:focus-visible,
+.navigation-menu__brand button:focus-visible,
+.navigation-menu :deep(.el-menu-item:focus-visible),
+.navigation-menu :deep(.el-sub-menu__title:focus-visible) {
+    outline: 2px solid var(--swms-sidebar-active);
+    outline-offset: -2px;
 }
 </style>

@@ -104,7 +104,11 @@ onMounted(() => void refresh())
 <template>
     <section v-loading="busy">
         <h3>总部项目分布与签约</h3>
-        <el-form inline label-position="top" @submit.prevent="refresh">
+        <el-form
+            class="distribution-filters filter-form"
+            label-position="top"
+            @submit.prevent="refresh"
+        >
             <el-form-item v-for="(name, key) in fieldNames" :key="key" :label="name">
                 <el-input
                     v-model="filters[key]"
@@ -112,7 +116,9 @@ onMounted(() => void refresh())
                     clearable
                 />
             </el-form-item>
-            <el-button native-type="submit" type="primary">统计</el-button>
+            <el-form-item label=" ">
+                <el-button native-type="submit" type="primary">统计</el-button>
+            </el-form-item>
         </el-form>
         <el-radio-group v-model="section" aria-label="总部分析类型">
             <el-radio-button value="distribution">项目分布与签约</el-radio-button>
@@ -136,7 +142,7 @@ onMounted(() => void refresh())
             "
         />
         <template v-else-if="report">
-            <p>
+            <p class="distribution-summary">
                 项目 {{ report.total.count }} 项；有签约日期
                 {{ report.signed.count }} 项，日期待补录 {{ report.signedUnknown }} 项。
             </p>
@@ -175,3 +181,22 @@ onMounted(() => void refresh())
         <HeadquartersDistributionDetails v-model="detailOpen" :base="requested" :group="details" />
     </section>
 </template>
+
+<style scoped>
+.distribution-filters {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    background: #f7faf8;
+    border: 1px solid var(--swms-work-border);
+    border-radius: 10px;
+    padding: 12px;
+    gap: 10px 14px;
+    margin-bottom: 16px;
+}
+.distribution-summary {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #e9f3ed;
+    color: #214f44;
+    font-weight: 650;
+}
+</style>

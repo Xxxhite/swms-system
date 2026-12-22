@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { ref, watch } from 'vue'
 import {
     knowledgeApi,
@@ -47,7 +48,7 @@ async function download() {
 }
 </script>
 <template>
-    <section>
+    <section class="workspace-panel">
         <h2>检索已发布资料</h2>
         <el-form inline @submit.prevent="search">
             <el-form-item label="知识搜索">
@@ -70,17 +71,17 @@ async function download() {
             </el-form-item>
             <el-button native-type="submit">检索资料</el-button>
         </el-form>
-        <el-table :data="items" empty-text="暂无匹配的已发布资料">
+        <ResponsiveTable :data="items" empty-text="暂无匹配的已发布资料">
             <el-table-column prop="title" label="资料标题" />
             <el-table-column prop="summary" label="摘要" />
             <el-table-column prop="serviceField" label="服务领域" />
             <el-table-column prop="audience" label="适用对象" />
-            <el-table-column label="查看">
+            <el-table-column label="操作">
                 <template #default="{ row }">
                     <el-button link @click="show(row.id)">阅读资料</el-button>
                 </template>
             </el-table-column>
-        </el-table>
+        </ResponsiveTable>
         <el-pagination
             v-model:current-page="page"
             :page-size="20"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { computed, onMounted, ref } from 'vue'
 import {
     knowledgeApi,
@@ -142,10 +143,10 @@ async function requestReview(kind: 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE') {
 }
 </script>
 <template>
-    <section>
+    <section class="workspace-panel">
         <h2>知识资料维护</h2>
         <el-button @click="create">新建知识资料</el-button>
-        <el-table :data="rows" empty-text="暂无维护资料">
+        <ResponsiveTable :data="rows" empty-text="暂无维护资料">
             <el-table-column prop="latest.title" label="资料" />
             <el-table-column prop="latest.revision" label="当前编辑版本" />
             <el-table-column label="操作">
@@ -153,7 +154,7 @@ async function requestReview(kind: 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE') {
                     <el-button link @click="show(row.id)">查看版本</el-button>
                 </template>
             </el-table-column>
-        </el-table>
+        </ResponsiveTable>
         <el-dialog v-model="open" title="知识资料版本" width="min(760px,94vw)">
             <el-form v-if="editing" label-position="top" @submit.prevent="save">
                 <el-form-item v-for="(label, key) in fields" :key="key" :label="label">
@@ -203,7 +204,11 @@ async function requestReview(kind: 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE') {
                     申请移除资料
                 </el-button>
                 <el-button @click="showDownloadHistory">查看下载历史</el-button>
-                <el-table v-if="downloadHistory" :data="downloadHistory" empty-text="无下载记录">
+                <ResponsiveTable
+                    v-if="downloadHistory"
+                    :data="downloadHistory"
+                    empty-text="无下载记录"
+                >
                     <el-table-column prop="revision" label="版本" />
                     <el-table-column prop="fileName" label="文件" />
                     <el-table-column prop="actorId" label="下载人员编号" />
@@ -216,7 +221,7 @@ async function requestReview(kind: 'DOCUMENT_PUBLISH' | 'DOCUMENT_REMOVE') {
                             }}
                         </template>
                     </el-table-column>
-                </el-table>
+                </ResponsiveTable>
                 <ul>
                     <li v-for="v in detail.versions" :key="v.id">
                         v{{ v.revision }} · {{ v.title }} · {{ v.status }} ·

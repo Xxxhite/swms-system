@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/message-box/style/css'
 import { useMock } from '@/api/config'
 import {
     headquartersApi,
@@ -67,14 +69,112 @@ const total = ref(0)
 const loading = ref(false)
 const dateError = ref('')
 const store = useUserStore()
+const route = useRoute()
+const router = useRouter()
+const sections = [
+    ['overview', '项目概况'],
+    ['delivery', '计划与成果'],
+    ['closure', '履约与结项'],
+    ['finance', '应收与回款'],
+] as const
+type Section = (typeof sections)[number][0]
+const section = computed(() => sections.find(([key]) => route.path.endsWith('/' + key))?.[0])
+const isLedger = computed(() => route.path === '/project')
+const isApprovals = computed(() => route.path === '/headquarters/approvals')
+const projectId = computed(() => Number(route.params.id))
+const detail = ref<HeadquartersRow>()
+const loadError = ref(false)
+const panelRevision = ref(0)
+async function refreshPanel() {
+    try {
+        await ElMessageBox.confirm('重新加载将放弃本区未保存的内容。', '刷新当前分区', {
+            type: 'warning',
+        })
+        panelRevision.value++
+        if (!isApprovals.value) void load()
+    } catch {
+        /* 用户取消 */
+    }
+}
+const panelKey = computed(() => (typeof route.query.panel === 'string' ? route.query.panel : ''))
+function ledgerQuery() {
+    const { panel: _panel, ...filters } = route.query
+    void _panel
+    return filters
+}
+function navigateProject(id: number, section: Section = 'overview', panel?: string) {
+    void router.push({
+        path: '/headquarters/projects/' + id + '/' + section,
+        query: { ...ledgerQuery(), ...(panel ? { panel } : {}) },
+    })
+}
+function navigateApprovals(panel?: string) {
+    void router.push({
+        path: '/headquarters/approvals',
+        query: { ...ledgerQuery(), ...(panel ? { panel } : {}) },
+    })
+}
+function backToLedger() {
+    void router.push({ path: '/project', query: ledgerQuery() })
+}
+function parseLedger() {
+    const input = route.query
+    const string = (key: string) =>
+        typeof input[key] === 'string' ? (input[key] as string) : undefined
+    const size = Number(string('pageSize'))
+    Object.assign(query, initialFilters(), {
+        page: Math.max(1, Math.min(1000000, Math.floor(Number(string('page')) || 1))),
+        pageSize: [10, 20, 50, 100].includes(size) ? size : 20,
+        keyword: string('keyword') ?? '',
+        owner: string('owner') ?? '',
+        category: ['HEADQUARTERS', 'FUND'].includes(string('category') ?? '')
+            ? string('category')
+            : undefined,
+        status: string('status'),
+        regionCode: string('regionCode'),
+        serviceFieldCode: string('serviceFieldCode'),
+        objectCode: string('objectCode'),
+        brandCode: string('brandCode'),
+        dateFrom: string('dateFrom'),
+        dateTo: string('dateTo'),
+    })
+    activeFilters = { ...query }
+}
+function persistLedger() {
+    const target = Object.fromEntries(
+        Object.entries(activeFilters)
+            .filter(
+                ([key, value]) =>
+                    key !== 'page' && key !== 'pageSize' && value != null && value !== '',
+            )
+            .map(([key, value]) => [key, String(value)]),
+    )
+    if (query.page !== 1) target.page = String(query.page)
+    if (query.pageSize !== 20) target.pageSize = String(query.pageSize)
+    const resolved = router.resolve({ path: '/project', query: target })
+    if (resolved.fullPath === route.fullPath) void load()
+    else void router.push({ path: '/project', query: target })
+}
+
 const canView = computed(() => store.hasPermission('headquarters:project:view'))
 let generation = 0
 
 async function load() {
-    if (useMock || !canView.value) return
+    if (useMock || !canView.value || isApprovals.value) return
     const request = ++generation
     loading.value = true
+    loadError.value = false
     try {
+        if (!isLedger.value) {
+            const id = projectId.value
+            if (!Number.isInteger(id) || id < 1 || id > 4294967295) {
+                detail.value = undefined
+                return
+            }
+            const result = await headquartersApi.list({ projectId: id, page: 1, pageSize: 1 })
+            if (request === generation) detail.value = result.list.find((r) => r.id === id)
+            return
+        }
         const result = await headquartersApi.list({
             ...activeFilters,
             page: query.page,
@@ -86,8 +186,8 @@ async function load() {
         }
     } catch {
         if (request === generation) {
-            rows.value = []
-            total.value = 0
+            loadError.value = true
+            if (!isLedger.value) detail.value = undefined
         }
     } finally {
         if (request === generation) loading.value = false
@@ -101,7 +201,7 @@ function search() {
     if (dateError.value) return
     query.page = 1
     activeFilters = { ...query }
-    void load()
+    persistLedger()
 }
 function reset() {
     Object.assign(query, initialFilters())
@@ -109,7 +209,7 @@ function reset() {
 }
 function changeSize() {
     query.page = 1
-    void load()
+    persistLedger()
 }
 
 const canDraft = computed(() => canView.value && store.hasPermission('headquarters:project:draft'))
@@ -263,19 +363,12 @@ const canApprove = computed(() => store.hasPermission('headquarters:project:appr
 const canManageMembers = computed(
     () => canView.value && store.hasPermission('headquarters:project:members'),
 )
-const membersOpen = ref(false)
-const membersProjectId = ref<number>()
-function openMembers(id: number) {
-    membersProjectId.value = id
-    membersOpen.value = true
-}
 const canRegisterOutcome = computed(
     () => canView.value && store.hasPermission('headquarters:project:outcome'),
 )
 const canReviewOutcomes = computed(
     () => canView.value && store.hasPermission('headquarters:project:outcome-review'),
 )
-const outcomeReviewsOpen = ref(false)
 const canRequestChange = computed(
     () => canView.value && store.hasPermission('headquarters:project:change'),
 )
@@ -309,18 +402,6 @@ const canReviewClosure = computed(
 const canReviewTermination = computed(
     () => canView.value && store.hasPermission('headquarters:project:terminate-review'),
 )
-const terminationOpen = ref(false)
-const terminationId = ref<number>()
-const dispositionOpen = ref(false)
-const dispositionMode = ref<'CLOSURE' | 'TERMINATION'>()
-function openTermination(id: number) {
-    terminationId.value = id
-    terminationOpen.value = true
-}
-function openDisposition(mode: 'CLOSURE' | 'TERMINATION') {
-    dispositionMode.value = mode
-    dispositionOpen.value = true
-}
 const canViewReceivables = computed(
     () =>
         canView.value &&
@@ -330,13 +411,6 @@ const canViewReceivables = computed(
 const canReviewReceipts = computed(
     () => canView.value && store.hasPermission('headquarters:project:receipt-review'),
 )
-const receiptReviewOpen = ref(false)
-const installmentsOpen = ref(false)
-const installmentsProjectId = ref<number>()
-function openInstallments(id: number) {
-    installmentsProjectId.value = id
-    installmentsOpen.value = true
-}
 const historyStates = [
     'EXECUTING',
     'CLOSURE_PENDING',
@@ -344,50 +418,6 @@ const historyStates = [
     'TERMINATION_PENDING',
     'TERMINATED',
 ]
-const closureOpen = ref(false)
-const closureProjectId = ref<number>()
-function openClosure(id: number) {
-    closureProjectId.value = id
-    closureOpen.value = true
-}
-const assessmentOpen = ref(false)
-const assessmentProjectId = ref<number>()
-function openAssessment(id: number) {
-    assessmentProjectId.value = id
-    assessmentOpen.value = true
-}
-const materialsOpen = ref(false)
-const materialsProjectId = ref<number>()
-function openMaterials(id: number) {
-    materialsProjectId.value = id
-    materialsOpen.value = true
-}
-const changeOpen = ref(false)
-const changeReviewOpen = ref(false)
-const changeProjectId = ref<number>()
-function openChanges(id: number) {
-    changeProjectId.value = id
-    changeOpen.value = true
-}
-const outcomesOpen = ref(false)
-const outcomesProjectId = ref<number>()
-function openOutcomes(id: number) {
-    outcomesProjectId.value = id
-    outcomesOpen.value = true
-}
-const metricsOpen = ref(false)
-const metricsProjectId = ref<number>()
-function openMetrics(id: number) {
-    metricsProjectId.value = id
-    metricsOpen.value = true
-}
-const planOpen = ref(false)
-const planProjectId = ref<number>()
-function openPlan(id: number) {
-    planProjectId.value = id
-    planOpen.value = true
-}
-const approvalOpen = ref(false)
 const submission = ref<{ id: number; name: string; version: number }>()
 const submitOpen = ref(false)
 const approvalCandidates = ref<{ id: number; name: string }[]>([])
@@ -442,18 +472,130 @@ async function openHistory(id: number) {
 const canManageDimensions = computed(
     () => canView.value && store.hasPermission('headquarters:project:dimensions'),
 )
-const dimensionsOpen = ref(false)
-const dimensionsProjectId = ref<number>()
 const dimensionOptions = ref<HeadquartersDimensionOptions>({
     serviceFields: [],
     objectTypes: [],
     brands: [],
 })
-function openDimensions(id: number) {
-    dimensionsProjectId.value = id
-    dimensionsOpen.value = true
+const approvalOptions = computed(() =>
+    [
+        { key: 'initiation', label: '立项审批', allowed: canApprove.value },
+        { key: 'outcomes', label: '成果确认', allowed: canReviewOutcomes.value },
+        { key: 'changes', label: '项目变更', allowed: canReviewChanges.value },
+        { key: 'closure', label: '结项验收', allowed: canReviewClosure.value },
+        { key: 'termination', label: '终止审批', allowed: canReviewTermination.value },
+        { key: 'receipts', label: '到账更正', allowed: canReviewReceipts.value },
+    ].filter((item) => item.allowed),
+)
+const approvalPanel = computed(
+    () =>
+        approvalOptions.value.find((p) => p.key === panelKey.value)?.key ??
+        approvalOptions.value[0]?.key,
+)
+const workOptions = computed(() => {
+    const row = detail.value
+    if (!row) return []
+    const status = row.status ?? ''
+    const editable = ['DRAFT', 'RETURNED', 'PREPARING'].includes(status)
+    const plan =
+        (row.ownProject || row.memberProject) && ['PREPARING', ...historyStates].includes(status)
+    const historical = historyStates.includes(status)
+    const options = {
+        overview: [
+            { key: 'summary', label: '基本资料', allowed: true },
+            {
+                key: 'members',
+                label: '成员分工',
+                allowed: canManageMembers.value && row.ownProject && editable,
+            },
+            {
+                key: 'dimensions',
+                label: '地区维度',
+                allowed: canManageDimensions.value && row.ownProject && editable,
+            },
+        ],
+        delivery: [
+            { key: 'plan', label: '实施计划', allowed: plan },
+            { key: 'metrics', label: '指标口径', allowed: plan },
+            {
+                key: 'outcomes',
+                label: '成果登记',
+                allowed:
+                    canRegisterOutcome.value &&
+                    (row.managerProject || row.memberProject) &&
+                    historical,
+            },
+        ],
+        closure: [
+            {
+                key: 'changes',
+                label: '项目变更',
+                allowed: canRequestChange.value && row.ownProject && historical,
+            },
+            {
+                key: 'materials',
+                label: '内部材料',
+                allowed:
+                    (row.ownProject ||
+                        row.memberProject ||
+                        canAccessMaterialAdministration.value) &&
+                    historical,
+            },
+            { key: 'assessment', label: '可选评估', allowed: canAssess.value && historical },
+            {
+                key: 'closure',
+                label: '结项说明',
+                allowed: canSubmitClosure.value && row.managerProject && historical,
+            },
+            {
+                key: 'termination',
+                label: '项目终止',
+                allowed: canTerminate.value && row.ownProject && historical,
+            },
+        ],
+        finance: [
+            {
+                key: 'installments',
+                label: '应收分期与到账',
+                allowed:
+                    canViewReceivables.value && ['PREPARING', ...historyStates].includes(status),
+            },
+        ],
+    }
+    return options[section.value ?? 'overview'].filter((item) => item.allowed)
+})
+const workPanel = computed(
+    () => workOptions.value.find((p) => p.key === panelKey.value)?.key ?? workOptions.value[0]?.key,
+)
+function selectWork(panel: string) {
+    if (detail.value && section.value) navigateProject(detail.value.id, section.value, panel)
 }
+function finishOverviewEdit() {
+    selectWork('summary')
+    void load()
+}
+watch(
+    () => route.fullPath,
+    (_next, previous) => {
+        if (isLedger.value) {
+            parseLedger()
+            void load()
+        } else if (
+            !isApprovals.value &&
+            (!detail.value ||
+                detail.value.id !== projectId.value ||
+                ['/project', '/headquarters/approvals'].includes(previous.split('?')[0] ?? ''))
+        ) {
+            detail.value = undefined
+            void load()
+        } else if (isApprovals.value) {
+            generation++
+            loading.value = false
+        }
+    },
+)
 onMounted(() => {
+    if (isLedger.value) parseLedger()
     void load()
     if (!useMock && canView.value)
         void headquartersApi
@@ -469,28 +611,36 @@ onMounted(() => {
 
 <template>
     <section>
-        <PageHeader title="总部项目管理">
-            <template v-if="!useMock && (canDraft || canApprove)" #actions>
-                <el-button v-if="canDraft" type="primary" @click="newDraft">新建草稿</el-button>
-                <el-button v-if="canReviewReceipts" @click="receiptReviewOpen = true">
-                    待审批到账更正
+        <PageHeader
+            :title="
+                isLedger
+                    ? '总部项目管理'
+                    : isApprovals
+                      ? '总部审批中心'
+                      : (detail?.name ?? '总部项目详情')
+            "
+        >
+            <template #actions>
+                <el-button v-if="!isLedger" @click="backToLedger">返回项目台账</el-button>
+                <el-button
+                    v-if="(isApprovals && approvalOptions.length) || (!isLedger && detail)"
+                    @click="refreshPanel"
+                >
+                    刷新本区
                 </el-button>
-                <el-button v-if="canApprove" @click="approvalOpen = true">立项审批</el-button>
-                <el-button v-if="canReviewOutcomes" @click="outcomeReviewsOpen = true">
-                    待确认成果
+
+                <el-button v-if="isLedger && !useMock && canDraft" type="primary" @click="newDraft">
+                    新建草稿
                 </el-button>
-                <el-button v-if="canReviewChanges" @click="changeReviewOpen = true">
-                    待审批变更
-                </el-button>
-                <el-button v-if="canReviewClosure" @click="openDisposition('CLOSURE')">
-                    待结项验收
-                </el-button>
-                <el-button v-if="canReviewTermination" @click="openDisposition('TERMINATION')">
-                    待审批终止
+                <el-button
+                    v-if="!isApprovals && !useMock && approvalOptions.length"
+                    @click="navigateApprovals()"
+                >
+                    审批中心
                 </el-button>
             </template>
         </PageHeader>
-        <el-card>
+        <el-card v-if="isLedger">
             <el-alert
                 v-if="useMock"
                 title="总部项目台账请切换真实接口模式使用。"
@@ -590,217 +740,66 @@ onMounted(() => {
                         <el-button @click="reset">重置</el-button>
                     </el-form-item>
                 </FilterPanel>
+                <el-alert
+                    v-if="loadError"
+                    title="项目加载失败，请重试。"
+                    type="error"
+                    :closable="false"
+                >
+                    <el-button link type="primary" @click="load">重新加载</el-button>
+                </el-alert>
                 <ResponsiveTable v-loading="loading" :data="rows" row-key="id">
-                    <!-- @vue-generic {HeadquartersRow} -->
+                    <el-table-column label="项目名称／编码" min-width="220">
+                        <template #default="{ row }">
+                            <router-link
+                                class="hq-project-link"
+                                :to="{
+                                    path: '/headquarters/projects/' + row.id + '/overview',
+                                    query: ledgerQuery(),
+                                }"
+                            >
+                                {{ row.name }}
+                            </router-link>
+                            <small class="hq-muted">{{ row.code }}</small>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="分类" width="80">
+                        <template #default="{ row }">
+                            {{ categories[row.category as keyof typeof categories] }}
+                        </template>
+                    </el-table-column>
                     <el-table-column
-                        prop="code"
-                        label="编码"
-                        min-width="135"
+                        prop="orgName"
+                        label="负责组织"
+                        min-width="120"
                         show-overflow-tooltip
                     />
                     <el-table-column
-                        prop="name"
-                        label="项目名称"
-                        min-width="185"
+                        prop="managerName"
+                        label="项目经理"
+                        min-width="105"
                         show-overflow-tooltip
                     />
-                    <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column label="分类" width="90">
-                        <template #default="{ row }">{{ categories[row.category] }}</template>
-                    </el-table-column>
-                    <el-table-column prop="orgName" label="负责组织" min-width="115" />
-                    <el-table-column prop="directorName" label="原负责人" min-width="95" />
-                    <el-table-column prop="managerName" label="项目经理" min-width="95" />
-                    <el-table-column prop="districtName" label="区域" min-width="95" />
-                    <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column label="项目周期" min-width="190">
+                    <el-table-column label="状态" width="112">
                         <template #default="{ row }">
-                            {{
-                                row.startDate || row.endDate
-                                    ? [row.startDate ?? '—', row.endDate ?? '—'].join(' 至 ')
-                                    : '待补录'
-                            }}
+                            <el-tag
+                                effect="light"
+                                :type="
+                                    row.status === 'EXECUTING'
+                                        ? 'success'
+                                        : row.status === 'RETURNED'
+                                          ? 'danger'
+                                          : 'info'
+                                "
+                            >
+                                {{ statuses[row.status ?? 'UNFILLED'] ?? row.status }}
+                            </el-tag>
                         </template>
                     </el-table-column>
-                    <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column label="状态" min-width="95">
+                    <el-table-column label="操作" width="112" fixed="right">
                         <template #default="{ row }">
-                            {{
-                                row.status === null
-                                    ? '待补录'
-                                    : (statuses[row.status] ?? row.status)
-                            }}
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column prop="serviceFieldCode" label="服务领域" min-width="120" />
-                    <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column label="服务对象" min-width="115" show-overflow-tooltip>
-                        <template #default="{ row }">
-                            {{ row.objectCodes.join('、') || '—' }}
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column label="品牌" min-width="110" show-overflow-tooltip>
-                        <template #default="{ row }">
-                            {{ row.brandCodes.join('、') || '—' }}
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {HeadquartersRow} -->
-                    <el-table-column label="操作" min-width="340">
-                        <template #default="{ row }">
-                            <el-button
-                                v-if="row.editable"
-                                link
-                                type="primary"
-                                :disabled="opening"
-                                @click="openDraft(row.id)"
-                            >
-                                编辑草稿
-                            </el-button>
-                            <el-button
-                                v-if="row.editable && canSubmit"
-                                link
-                                type="primary"
-                                :disabled="approving"
-                                @click="openSubmission(row)"
-                            >
-                                提交立项
-                            </el-button>
-                            <el-button
-                                v-if="row.ownProject"
-                                link
-                                type="primary"
-                                @click="openHistory(row.id)"
-                            >
-                                审批记录
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    canManageMembers &&
-                                    row.ownProject &&
-                                    ['DRAFT', 'RETURNED', 'PREPARING'].includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openMembers(row.id)"
-                            >
-                                成员分工
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    canManageDimensions &&
-                                    row.ownProject &&
-                                    ['DRAFT', 'RETURNED', 'PREPARING'].includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openDimensions(row.id)"
-                            >
-                                地区维度
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    (row.ownProject || row.memberProject) &&
-                                    ['PREPARING', ...historyStates].includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openPlan(row.id)"
-                            >
-                                实施计划
-                            </el-button>
-                            <el-button v-else-if="!row.ownProject" link disabled>—</el-button>
-                            <el-button
-                                v-if="
-                                    (row.ownProject || row.memberProject) &&
-                                    ['PREPARING', ...historyStates].includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openMetrics(row.id)"
-                            >
-                                指标口径
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    canRegisterOutcome &&
-                                    (row.managerProject || row.memberProject) &&
-                                    historyStates.includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openOutcomes(row.id)"
-                            >
-                                成果登记
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    canRequestChange &&
-                                    row.ownProject &&
-                                    historyStates.includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openChanges(row.id)"
-                            >
-                                项目变更
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    (row.ownProject ||
-                                        row.memberProject ||
-                                        canAccessMaterialAdministration) &&
-                                    historyStates.includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openMaterials(row.id)"
-                            >
-                                内部材料
-                            </el-button>
-                            <el-button
-                                v-if="canAssess && historyStates.includes(row.status ?? '')"
-                                link
-                                type="primary"
-                                @click="openAssessment(row.id)"
-                            >
-                                可选评估
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    canSubmitClosure &&
-                                    row.managerProject &&
-                                    historyStates.includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openClosure(row.id)"
-                            >
-                                结项说明
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    canTerminate &&
-                                    row.ownProject &&
-                                    historyStates.includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openTermination(row.id)"
-                            >
-                                项目终止
-                            </el-button>
-                            <el-button
-                                v-if="
-                                    canViewReceivables &&
-                                    ['PREPARING', ...historyStates].includes(row.status ?? '')
-                                "
-                                link
-                                type="primary"
-                                @click="openInstallments(row.id)"
-                            >
-                                应收分期
+                            <el-button type="primary" link @click="navigateProject(row.id)">
+                                进入详情
                             </el-button>
                         </template>
                     </el-table-column>
@@ -813,10 +812,310 @@ onMounted(() => {
                     :page-sizes="[10, 20, 50, 100]"
                     layout="total, sizes, prev, pager, next"
                     @size-change="changeSize"
-                    @current-change="load"
+                    @current-change="persistLedger"
                 />
             </template>
         </el-card>
+        <template v-else-if="isApprovals">
+            <el-alert
+                v-if="!approvalOptions.length"
+                title="当前账号没有总部审批权限。"
+                type="warning"
+                :closable="false"
+            />
+            <template v-else>
+                <p class="hq-section-caption">
+                    按照实际分派处理申请；历史审批与项目业务资料独立保存。
+                </p>
+                <nav class="hq-work-nav" aria-label="审批类型">
+                    <router-link
+                        v-for="item in approvalOptions"
+                        :key="item.key"
+                        :class="{ selected: approvalPanel === item.key }"
+                        :aria-current="approvalPanel === item.key ? 'page' : undefined"
+                        :to="{
+                            path: '/headquarters/approvals',
+                            query: { ...ledgerQuery(), panel: item.key },
+                        }"
+                    >
+                        {{ item.label }}
+                    </router-link>
+                </nav>
+                <div :key="panelRevision">
+                    <HeadquartersApprovalInbox
+                        v-if="approvalPanel === 'initiation'"
+                        :model-value="true"
+                        inline
+                    />
+                    <HeadquartersOutcomeReviewInbox
+                        v-else-if="approvalPanel === 'outcomes'"
+                        :model-value="true"
+                        inline
+                    />
+                    <HeadquartersChangesDialog
+                        v-else-if="approvalPanel === 'changes'"
+                        :model-value="true"
+                        inline
+                        reviewing
+                    />
+                    <HeadquartersDispositionDialog
+                        v-else-if="approvalPanel === 'closure'"
+                        :model-value="true"
+                        inline
+                        reviewing="CLOSURE"
+                    />
+                    <HeadquartersDispositionDialog
+                        v-else-if="approvalPanel === 'termination'"
+                        :model-value="true"
+                        inline
+                        reviewing="TERMINATION"
+                    />
+                    <HeadquartersReceiptReviewInbox
+                        v-else-if="approvalPanel === 'receipts'"
+                        :model-value="true"
+                        inline
+                    />
+                </div>
+            </template>
+        </template>
+        <template v-else>
+            <el-alert
+                v-if="!canView"
+                title="当前账号没有总部项目台账权限。"
+                type="warning"
+                :closable="false"
+            />
+            <p v-else-if="loading && !detail" role="status">正在加载项目…</p>
+            <el-alert
+                v-else-if="loadError"
+                title="项目加载失败，请重试。"
+                type="error"
+                :closable="false"
+            >
+                <el-button link type="primary" @click="load">重新加载</el-button>
+            </el-alert>
+            <el-empty v-else-if="!detail" description="项目不存在或不在当前账号授权范围内">
+                <el-button @click="backToLedger">返回项目台账</el-button>
+            </el-empty>
+            <template v-else>
+                <el-card class="hq-project-context">
+                    <div class="hq-context-line">
+                        <span>{{ detail.code }}</span>
+                        <el-tag effect="light">
+                            {{ statuses[detail.status ?? 'UNFILLED'] ?? detail.status }}
+                        </el-tag>
+                        <span>{{ detail.orgName ?? '—' }}</span>
+                        <span>项目经理：{{ detail.managerName ?? '待配置' }}</span>
+                    </div>
+                    <nav class="hq-section-nav" aria-label="项目管理分区">
+                        <router-link
+                            v-for="[key, label] in sections"
+                            :key="key"
+                            :class="{ selected: section === key }"
+                            :aria-current="section === key ? 'page' : undefined"
+                            :to="{
+                                path: '/headquarters/projects/' + detail.id + '/' + key,
+                                query: ledgerQuery(),
+                            }"
+                        >
+                            {{ label }}
+                        </router-link>
+                    </nav>
+                </el-card>
+                <div class="hq-section-heading">
+                    <h2>{{ sections.find(([key]) => key === section)?.[1] }}</h2>
+                    <p>
+                        {{
+                            section === 'overview'
+                                ? '查看基础资料、立项记录及职责配置。'
+                                : section === 'delivery'
+                                  ? '维护实施方案、指标与执行成果。'
+                                  : section === 'closure'
+                                    ? '管理履约变化、材料核对、评估与结项。'
+                                    : '查看应收、分期与到账记录。'
+                        }}
+                    </p>
+                </div>
+                <nav v-if="workOptions.length > 1" class="hq-work-nav" aria-label="当前分区业务">
+                    <router-link
+                        v-for="item in workOptions"
+                        :key="item.key"
+                        :class="{ selected: workPanel === item.key }"
+                        :aria-current="workPanel === item.key ? 'page' : undefined"
+                        :to="{ path: route.path, query: { ...ledgerQuery(), panel: item.key } }"
+                    >
+                        {{ item.label }}
+                    </router-link>
+                </nav>
+                <div :key="panelRevision">
+                    <el-card v-if="workPanel === 'summary'">
+                        <template #header>
+                            <div class="hq-summary-header">
+                                <h3>基本资料</h3>
+                                <div class="hq-detail-actions">
+                                    <el-button
+                                        v-if="detail.editable"
+                                        :disabled="opening"
+                                        @click="openDraft(detail.id)"
+                                    >
+                                        编辑草稿
+                                    </el-button>
+                                    <el-button
+                                        v-if="detail.editable && canSubmit"
+                                        type="primary"
+                                        :disabled="approving"
+                                        @click="openSubmission(detail)"
+                                    >
+                                        提交立项
+                                    </el-button>
+                                    <el-button
+                                        v-if="detail.ownProject"
+                                        @click="openHistory(detail.id)"
+                                    >
+                                        审批记录
+                                    </el-button>
+                                </div>
+                            </div>
+                        </template>
+                        <dl class="hq-details">
+                            <div>
+                                <dt>项目名称</dt>
+                                <dd>{{ detail.name }}</dd>
+                            </div>
+                            <div>
+                                <dt>项目分类</dt>
+                                <dd>{{ categories[detail.category] }}</dd>
+                            </div>
+                            <div>
+                                <dt>负责组织</dt>
+                                <dd>{{ detail.orgName ?? '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt>原负责人</dt>
+                                <dd>{{ detail.directorName ?? '待配置' }}</dd>
+                            </div>
+                            <div>
+                                <dt>项目经理</dt>
+                                <dd>{{ detail.managerName ?? '待配置' }}</dd>
+                            </div>
+                            <div>
+                                <dt>服务地区</dt>
+                                <dd>{{ detail.districtName ?? '待补录' }}</dd>
+                            </div>
+                            <div>
+                                <dt>项目周期</dt>
+                                <dd>
+                                    {{ detail.startDate ?? '—' }} 至 {{ detail.endDate ?? '—' }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>服务领域</dt>
+                                <dd>{{ detail.serviceFieldCode ?? '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt>服务对象</dt>
+                                <dd>{{ detail.objectCodes.join('、') || '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt>品牌</dt>
+                                <dd>{{ detail.brandCodes.join('、') || '—' }}</dd>
+                            </div>
+                        </dl>
+                    </el-card>
+                    <HeadquartersMembersDialog
+                        v-else-if="workPanel === 'members'"
+                        :key="detail.id + '-members'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                        @saved="finishOverviewEdit"
+                    />
+                    <HeadquartersDimensionsDialog
+                        v-else-if="workPanel === 'dimensions'"
+                        :key="detail.id + '-dimensions'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                        :options="dimensionOptions"
+                        @saved="finishOverviewEdit"
+                    />
+                    <HeadquartersPlanDialog
+                        v-else-if="workPanel === 'plan'"
+                        :key="detail.id + '-plan'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                        @changed="load"
+                    />
+                    <HeadquartersMetricsDialog
+                        v-else-if="workPanel === 'metrics'"
+                        :key="detail.id + '-metrics'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                        @changed="load"
+                    />
+                    <HeadquartersOutcomesDialog
+                        v-else-if="workPanel === 'outcomes'"
+                        :key="detail.id + '-outcomes'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                    />
+                    <HeadquartersChangesDialog
+                        v-else-if="workPanel === 'changes'"
+                        :key="detail.id + '-changes'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                        @changed="load"
+                    />
+                    <HeadquartersMaterialsDialog
+                        v-else-if="workPanel === 'materials'"
+                        :key="detail.id + '-materials'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                    />
+                    <HeadquartersAssessmentDialog
+                        v-else-if="workPanel === 'assessment'"
+                        :key="detail.id + '-assessment'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                    />
+                    <HeadquartersClosureDialog
+                        v-else-if="workPanel === 'closure'"
+                        :key="detail.id + '-closure'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                        @changed="load"
+                    />
+                    <HeadquartersDispositionDialog
+                        v-else-if="workPanel === 'termination'"
+                        :key="detail.id + '-termination'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                        @changed="load"
+                    />
+                    <HeadquartersInstallmentsDialog
+                        v-else-if="workPanel === 'installments'"
+                        :key="detail.id + '-installments'"
+                        :model-value="true"
+                        inline
+                        :id="detail.id"
+                        @changed="load"
+                    />
+                    <el-card v-else>
+                        <el-empty description="当前项目状态或账号职责没有此分区可用操作。">
+                            <el-button @click="navigateProject(detail.id)">查看项目概况</el-button>
+                        </el-empty>
+                    </el-card>
+                </div>
+            </template>
+        </template>
         <el-dialog
             v-model="dialog"
             :title="editing ? '编辑草稿' : '新建草稿'"
@@ -902,45 +1201,6 @@ onMounted(() => {
                 </div>
             </el-form>
         </el-dialog>
-        <HeadquartersDimensionsDialog
-            v-if="canManageDimensions"
-            v-model="dimensionsOpen"
-            :id="dimensionsProjectId"
-            :options="dimensionOptions"
-            @saved="load"
-        />
-        <HeadquartersReceiptReviewInbox v-model="receiptReviewOpen" />
-        <HeadquartersInstallmentsDialog
-            v-model="installmentsOpen"
-            :id="installmentsProjectId"
-            @changed="load"
-        />
-        <HeadquartersDispositionDialog
-            v-model="terminationOpen"
-            :id="terminationId"
-            @changed="load"
-        />
-        <HeadquartersDispositionDialog
-            v-model="dispositionOpen"
-            :reviewing="dispositionMode"
-            @changed="load"
-        />
-        <HeadquartersClosureDialog v-model="closureOpen" :id="closureProjectId" @changed="load" />
-        <HeadquartersAssessmentDialog v-model="assessmentOpen" :id="assessmentProjectId" />
-        <HeadquartersMaterialsDialog v-model="materialsOpen" :id="materialsProjectId" />
-        <HeadquartersChangesDialog v-model="changeOpen" :id="changeProjectId" />
-        <HeadquartersChangesDialog v-model="changeReviewOpen" reviewing @changed="load" />
-        <HeadquartersOutcomeReviewInbox v-model="outcomeReviewsOpen" />
-        <HeadquartersOutcomesDialog v-model="outcomesOpen" :id="outcomesProjectId" />
-        <HeadquartersMetricsDialog v-model="metricsOpen" :id="metricsProjectId" @changed="load" />
-        <HeadquartersPlanDialog v-model="planOpen" :id="planProjectId" @changed="load" />
-        <HeadquartersMembersDialog
-            v-if="canManageMembers"
-            v-model="membersOpen"
-            :id="membersProjectId"
-            @saved="load"
-        />
-        <HeadquartersApprovalInbox v-if="canApprove" v-model="approvalOpen" @changed="load" />
         <el-dialog
             v-model="submitOpen"
             title="提交立项"
@@ -1015,5 +1275,120 @@ onMounted(() => {
 .draft-actions {
     display: flex;
     justify-content: flex-end;
+}
+.hq-project-link {
+    font-weight: 600;
+    color: var(--el-color-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.hq-project-link:hover {
+    text-decoration: underline;
+}
+.hq-muted {
+    display: block;
+    color: var(--el-text-color-secondary);
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+}
+.hq-project-context {
+    margin-bottom: 16px;
+}
+.hq-context-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: center;
+    color: var(--el-text-color-secondary);
+    margin-bottom: 14px;
+}
+.hq-section-nav,
+.hq-work-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.hq-section-nav a,
+.hq-work-nav a {
+    padding: 9px 14px;
+    min-height: 36px;
+    box-sizing: border-box;
+    color: var(--el-text-color-regular);
+    text-decoration: none;
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--el-border-color-light);
+    border-radius: 6px;
+}
+.hq-section-nav a.selected,
+.hq-work-nav a.selected {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+    border-color: var(--el-color-primary-light-5);
+    font-weight: 600;
+}
+.hq-section-nav a:focus-visible,
+.hq-work-nav a:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+}
+.hq-work-nav {
+    margin-bottom: 12px;
+}
+.hq-section-heading {
+    margin: 18px 0 12px;
+}
+.hq-section-heading h2 {
+    font-size: 18px;
+    margin: 0 0 4px;
+}
+.hq-section-heading p,
+.hq-section-caption {
+    color: var(--el-text-color-secondary);
+    margin: 0 0 12px;
+}
+.hq-summary-header,
+.hq-detail-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.hq-summary-header {
+    justify-content: space-between;
+}
+.hq-summary-header h3 {
+    font-size: 16px;
+    margin: 0;
+}
+.hq-detail-actions :deep(.el-button + .el-button) {
+    margin-left: 0;
+}
+.hq-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 18px 24px;
+    margin: 0;
+}
+.hq-details dt {
+    color: var(--el-text-color-secondary);
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+.hq-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+    .hq-section-nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hq-section-nav a {
+        text-align: center;
+    }
+    .hq-context-line {
+        gap: 6px 12px;
+    }
 }
 </style>

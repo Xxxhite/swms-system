@@ -38,15 +38,17 @@ watch(isNarrow, () => {
 })
 
 const activeMenu = computed(() =>
-    route.name === 'TaskDetail' || route.name === 'FieldExceptions'
-        ? '/activity'
-        : route.name === 'PlanDetail'
-          ? '/service/plans'
-          : route.name === 'ResourceDetail'
-            ? '/resource'
-            : route.name === 'ProjectDetail'
-              ? '/service/contract-package-projects'
-              : route.path,
+    route.path.startsWith('/headquarters/')
+        ? '/project'
+        : route.name === 'TaskDetail' || route.name === 'FieldExceptions'
+          ? '/activity'
+          : route.name === 'PlanDetail'
+            ? '/service/plans'
+            : route.name === 'ResourceDetail'
+              ? '/resource'
+              : route.name === 'ProjectDetail'
+                ? '/service/contract-package-projects'
+                : route.path,
 )
 const breadcrumb = computed(() =>
     route.path === '/dashboard' ? [] : [...(route.meta.parents ?? []), route.meta.title ?? ''],

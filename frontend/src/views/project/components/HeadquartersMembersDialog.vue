@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import { headquartersApi, type HeadquartersMembers } from '@/api/modules/headquarters'
 
-const props = defineProps<{ id: number | undefined }>()
+const props = defineProps<{ inline?: boolean; id: number | undefined }>()
 const visible = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ saved: [] }>()
 const roster = ref<HeadquartersMembers>()
@@ -16,27 +17,31 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
 
-watch([visible, () => props.id], async ([open, id]) => {
-    if (!open || !id) return
-    roster.value = undefined
-    loading.value = true
-    error.value = ''
-    try {
-        const result = await headquartersApi.members(id)
-        if (!visible.value || props.id !== id) return
-        roster.value = result
-        managerId.value = result.managerId
-        signerId.value = result.signerId
-        memberIds.value = result.members.filter((m) => m.role === 'MEMBER').map((m) => m.userId)
-        supervisorIds.value = result.members
-            .filter((m) => m.role === 'SUPERVISOR')
-            .map((m) => m.userId)
-    } catch {
-        /* 请求层已提示 */
-    } finally {
-        if (props.id === id) loading.value = false
-    }
-})
+watch(
+    [visible, () => props.id],
+    async ([open, id]) => {
+        if (!open || !id) return
+        roster.value = undefined
+        loading.value = true
+        error.value = ''
+        try {
+            const result = await headquartersApi.members(id)
+            if (!visible.value || props.id !== id) return
+            roster.value = result
+            managerId.value = result.managerId
+            signerId.value = result.signerId
+            memberIds.value = result.members.filter((m) => m.role === 'MEMBER').map((m) => m.userId)
+            supervisorIds.value = result.members
+                .filter((m) => m.role === 'SUPERVISOR')
+                .map((m) => m.userId)
+        } catch {
+            /* 请求层已提示 */
+        } finally {
+            if (props.id === id) loading.value = false
+        }
+    },
+    { immediate: true },
+)
 
 async function save() {
     if (!roster.value || saving.value) return
@@ -68,7 +73,8 @@ async function save() {
 </script>
 
 <template>
-    <el-dialog
+    <HeadquartersSurface
+        :inline="props.inline"
         v-model="visible"
         title="项目成员与分工"
         width="min(540px, calc(100vw - 32px))"
@@ -130,5 +136,5 @@ async function save() {
                 保存分工
             </el-button>
         </el-form>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

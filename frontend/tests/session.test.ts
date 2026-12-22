@@ -127,6 +127,26 @@ describe('登录状态与路由守卫', () => {
         expect(router.currentRoute.value.path).toBe('/login')
     })
 
+    test('动态路由会话恢复保留业务分区及原筛选参数', async () => {
+        storage.set('swms_token', 'active-token')
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/headquarters/projects/:id/delivery', component: {} }],
+        })
+        setupRouterGuard(router)
+        await router.push(
+            '/headquarters/projects/3/delivery?panel=metrics&keyword=DEMO&page=2#target',
+        )
+        expect(router.currentRoute.value.path).toBe('/headquarters/projects/3/delivery')
+        expect(router.currentRoute.value.query).toEqual({
+            panel: 'metrics',
+            keyword: 'DEMO',
+            page: '2',
+        })
+        expect(router.currentRoute.value.hash).toBe('#target')
+        expect(profile).toHaveBeenCalledTimes(1)
+    })
+
     test('退出后的旧资料请求不能重新恢复登录', async () => {
         const store = useUserStore()
         await store.login({ username: 'admin', password: 'test' })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import {
     headquartersApi,
@@ -6,7 +7,7 @@ import {
     type HeadquartersInstallments,
 } from '@/api/modules/headquarters'
 const visible = defineModel<boolean>({ default: false })
-const props = defineProps<{ id?: number }>()
+const props = defineProps<{ inline?: boolean; id?: number }>()
 const emit = defineEmits<{ changed: [] }>()
 import HeadquartersReceipts from './HeadquartersReceipts.vue'
 const state = ref<HeadquartersInstallments>()
@@ -31,15 +32,19 @@ async function load(id: number) {
         isTail,
     }))
 }
-watch([visible, () => props.id], ([open, id]) => {
-    state.value = undefined
-    dating.value = undefined
-    rows.value = []
-    if (open && id)
-        void load(id).catch(() => {
-            /* 请求层已提示 */
-        })
-})
+watch(
+    [visible, () => props.id],
+    ([open, id]) => {
+        state.value = undefined
+        dating.value = undefined
+        rows.value = []
+        if (open && id)
+            void load(id).catch(() => {
+                /* 请求层已提示 */
+            })
+    },
+    { immediate: true },
+)
 function append() {
     if (rows.value.length < 60)
         rows.value.push({
@@ -95,7 +100,12 @@ async function save() {
 </script>
 
 <template>
-    <el-dialog v-model="visible" title="应收分期" width="min(760px, 94vw)">
+    <HeadquartersSurface
+        :inline="props.inline"
+        v-model="visible"
+        title="应收分期"
+        width="min(760px, 94vw)"
+    >
         <template v-if="state">
             <p>
                 合同初始应收：{{ state.initialReceivable ?? '未配置' }} · 有效应收：{{
@@ -192,5 +202,5 @@ async function save() {
             :state="state"
             @changed="load(id)"
         />
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

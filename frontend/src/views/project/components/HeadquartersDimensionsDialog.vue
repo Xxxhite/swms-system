@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
@@ -9,26 +10,34 @@ import {
     type HeadquartersDimensionOptions,
 } from '@/api/modules/headquarters'
 
-const props = defineProps<{ id: number | undefined; options: HeadquartersDimensionOptions }>()
+const props = defineProps<{
+    inline?: boolean
+    id: number | undefined
+    options: HeadquartersDimensionOptions
+}>()
 const visible = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ saved: [] }>()
 const model = ref<HeadquartersDimensions>()
 const loading = ref(false)
 const saving = ref(false)
 
-watch([visible, () => props.id], async ([open, id]) => {
-    if (!open || !id) return
-    model.value = undefined
-    loading.value = true
-    try {
-        const result = await headquartersApi.dimensions(id)
-        if (visible.value && props.id === id) model.value = result
-    } catch {
-        /* 请求层已提示 */
-    } finally {
-        if (props.id === id) loading.value = false
-    }
-})
+watch(
+    [visible, () => props.id],
+    async ([open, id]) => {
+        if (!open || !id) return
+        model.value = undefined
+        loading.value = true
+        try {
+            const result = await headquartersApi.dimensions(id)
+            if (visible.value && props.id === id) model.value = result
+        } catch {
+            /* 请求层已提示 */
+        } finally {
+            if (props.id === id) loading.value = false
+        }
+    },
+    { immediate: true },
+)
 
 async function save() {
     if (!model.value || saving.value) return
@@ -52,7 +61,8 @@ async function save() {
 </script>
 
 <template>
-    <el-dialog
+    <HeadquartersSurface
+        :inline="props.inline"
         v-model="visible"
         title="地区与项目维度"
         width="min(540px, calc(100vw - 32px))"
@@ -115,7 +125,7 @@ async function save() {
                 </el-button>
             </el-form>
         </div>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>
 
 <style scoped>

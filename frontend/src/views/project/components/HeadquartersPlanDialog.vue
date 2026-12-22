@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
@@ -10,7 +11,7 @@ import {
 } from '@/api/modules/headquarters'
 import { formatDateTime } from '@/utils/dateTime'
 
-const props = defineProps<{ id: number | undefined }>()
+const props = defineProps<{ inline?: boolean; id: number | undefined }>()
 const visible = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ changed: [] }>()
 const detail = ref<HeadquartersPlanDetails>()
@@ -40,11 +41,15 @@ async function load(id: number) {
     }
 }
 
-watch([visible, () => props.id], ([open, id]) => {
-    if (!open || !id) return
-    detail.value = undefined
-    void load(id)
-})
+watch(
+    [visible, () => props.id],
+    ([open, id]) => {
+        if (!open || !id) return
+        detail.value = undefined
+        void load(id)
+    },
+    { immediate: true },
+)
 
 async function save() {
     if (!detail.value?.canEdit || busy.value) return
@@ -125,7 +130,8 @@ async function startProject() {
 </script>
 
 <template>
-    <el-dialog
+    <HeadquartersSurface
+        :inline="props.inline"
         v-model="visible"
         title="实施计划"
         width="min(660px, calc(100vw - 32px))"
@@ -206,7 +212,7 @@ async function startProject() {
                 </el-button>
             </template>
         </div>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>
 
 <style scoped>

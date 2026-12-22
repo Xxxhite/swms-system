@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import { headquartersApi, type HeadquartersReceiptReview } from '@/api/modules/headquarters'
+const props = defineProps<{ inline?: boolean }>()
 const visible = defineModel<boolean>({ default: false })
 const rows = ref<HeadquartersReceiptReview[]>([])
 const comments = ref<Record<number, string>>({})
@@ -8,13 +10,17 @@ const busy = ref(false)
 async function load() {
     rows.value = await headquartersApi.receiptReviews()
 }
-watch(visible, (open) => {
-    if (open) {
-        rows.value = []
-        comments.value = {}
-        void load().catch(() => {})
-    }
-})
+watch(
+    visible,
+    (open) => {
+        if (open) {
+            rows.value = []
+            comments.value = {}
+            void load().catch(() => {})
+        }
+    },
+    { immediate: true },
+)
 async function decide(id: number, decision: 'APPROVE' | 'RETURN') {
     if (busy.value) return
     busy.value = true
@@ -29,7 +35,12 @@ async function decide(id: number, decision: 'APPROVE' | 'RETURN') {
 }
 </script>
 <template>
-    <el-dialog v-model="visible" title="待审批到账更正" width="min(720px, 94vw)">
+    <HeadquartersSurface
+        :inline="props.inline"
+        v-model="visible"
+        title="待审批到账更正"
+        width="min(720px, 94vw)"
+    >
         <el-empty v-if="!rows.length" description="暂无分派的更正" />
         <section v-for="r in rows" :key="r.id">
             <h3>{{ r.projectName }} · {{ r.installmentName }}</h3>
@@ -51,5 +62,5 @@ async function decide(id: number, decision: 'APPROVE' | 'RETURN') {
                 退回更正
             </el-button>
         </section>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

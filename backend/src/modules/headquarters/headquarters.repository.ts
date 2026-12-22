@@ -44,6 +44,7 @@ export class HeadquartersRepository {
         isMember,
         managedOrgIds.length ? inArray(projects.ownerOrgId, managedOrgIds) : undefined,
       ),
+      query.projectId === undefined ? undefined : eq(projects.id, query.projectId),
       keyword
         ? or(
             sql`locate(${keyword}, ${projects.code}) > 0`,

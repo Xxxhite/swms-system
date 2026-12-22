@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
@@ -8,6 +9,7 @@ import type { InitiationTask, InitiationTaskStatus } from '@/api/modules/headqua
 import { headquartersApprovalApi } from '@/api/modules/headquartersApproval'
 import { formatDateTime } from '@/utils/dateTime'
 
+const props = defineProps<{ inline?: boolean }>()
 const open = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ changed: [] }>()
 const statuses = { PENDING: '待我审批', APPROVED: '已通过', REJECTED: '已退回' }
@@ -41,13 +43,17 @@ async function load() {
         if (request === generation) loading.value = false
     }
 }
-watch(open, (visible) => {
-    if (visible) {
-        status.value = 'PENDING'
-        page.value = 1
-        void load()
-    }
-})
+watch(
+    open,
+    (visible) => {
+        if (visible) {
+            status.value = 'PENDING'
+            page.value = 1
+            void load()
+        }
+    },
+    { immediate: true },
+)
 function changeStatus() {
     page.value = 1
     void load()
@@ -86,7 +92,8 @@ async function decide(approved: boolean) {
 </script>
 
 <template>
-    <el-dialog
+    <HeadquartersSurface
+        :inline="props.inline"
         v-model="open"
         title="总部立项审批"
         width="min(850px, calc(100vw - 32px))"
@@ -161,7 +168,7 @@ async function decide(approved: boolean) {
             <el-button :loading="busy" @click="decide(false)">退回</el-button>
             <el-button :loading="busy" type="primary" @click="decide(true)">通过立项</el-button>
         </el-form>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>
 
 <style scoped>

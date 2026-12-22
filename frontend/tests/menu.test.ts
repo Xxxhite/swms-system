@@ -35,3 +35,21 @@ test('资源详情只随资源入口注册，联系人动作不单独开放菜�
         menuToRoutes(filterMenuTree(menuTree, [PERM.RESOURCE_CONTACT_VIEW])).map((r) => r.path),
     ).not.toContain('/resource/:id')
 })
+
+test('总部详情与审批路径独立，旧合同包详情兼容路径不冲突', () => {
+    const allowed = menuToRoutes(filterMenuTree(menuTree, ['headquarters:project:view']))
+    expect(allowed.map((r) => r.path)).toContain('/headquarters/projects/:id/overview')
+    expect(allowed.map((r) => r.path)).toContain('/headquarters/projects/:id/delivery')
+    expect(allowed.map((r) => r.path)).toContain('/headquarters/projects/:id/closure')
+    expect(allowed.map((r) => r.path)).toContain('/headquarters/projects/:id/finance')
+    expect(allowed.map((r) => r.path)).not.toContain('/project/:id')
+    const approvals = menuToRoutes(filterMenuTree(menuTree, ['headquarters:project:approve']))
+    expect(approvals.map((r) => r.path)).toContain('/headquarters/approvals')
+    const combined = menuToRoutes(
+        filterMenuTree(menuTree, [PERM.PROJECT_RECORD_VIEW, 'headquarters:project:view']),
+    )
+    expect(combined.map((r) => r.path)).toContain('/project/:id')
+    expect(combined.map((r) => r.path)).toContain('/headquarters/projects/:id/overview')
+    const denied = menuToRoutes(filterMenuTree(menuTree, [PERM.KNOWLEDGE]))
+    expect(denied.map((r) => r.path)).not.toContain('/headquarters/approvals')
+})

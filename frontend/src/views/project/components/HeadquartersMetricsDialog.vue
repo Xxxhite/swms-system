@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import {
     headquartersApi,
@@ -6,7 +7,7 @@ import {
     type HeadquartersMetrics,
 } from '@/api/modules/headquarters'
 
-const props = defineProps<{ id: number | undefined }>()
+const props = defineProps<{ inline?: boolean; id: number | undefined }>()
 const visible = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ changed: [] }>()
 const data = ref<HeadquartersMetrics>()
@@ -67,15 +68,19 @@ async function load(id: number) {
     if (props.id === id && visible.value) data.value = result
 }
 
-watch([visible, () => props.id], ([open, id]) => {
-    data.value = undefined
-    targetDraft.value = undefined
-    draft.value = undefined
-    if (open && id)
-        void load(id).catch(() => {
-            /* 请求层已提示 */
-        })
-})
+watch(
+    [visible, () => props.id],
+    ([open, id]) => {
+        data.value = undefined
+        targetDraft.value = undefined
+        draft.value = undefined
+        if (open && id)
+            void load(id).catch(() => {
+                /* 请求层已提示 */
+            })
+    },
+    { immediate: true },
+)
 
 async function save() {
     const id = props.id
@@ -103,7 +108,12 @@ async function save() {
 </script>
 
 <template>
-    <el-dialog v-model="visible" title="项目指标与统计口径" width="min(760px, 94vw)">
+    <HeadquartersSurface
+        :inline="props.inline"
+        v-model="visible"
+        title="项目指标与统计口径"
+        width="min(760px, 94vw)"
+    >
         <template v-if="data">
             <el-empty v-if="!data.rows.length" description="尚未录入项目指标" />
             <div v-for="row in data.rows" :key="row.id">
@@ -206,5 +216,5 @@ async function save() {
                 <el-button type="primary" native-type="submit" :loading="busy">保存指标</el-button>
             </el-form>
         </template>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

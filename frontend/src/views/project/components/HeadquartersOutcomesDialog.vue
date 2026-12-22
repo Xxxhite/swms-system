@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { computed, ref, watch } from 'vue'
 import {
     headquartersApi,
@@ -6,7 +7,7 @@ import {
     type OutcomeReviewState,
 } from '@/api/modules/headquarters'
 
-const props = defineProps<{ id: number | undefined }>()
+const props = defineProps<{ inline?: boolean; id: number | undefined }>()
 const visible = defineModel<boolean>({ default: false })
 const data = ref<HeadquartersOutcomes>()
 const form = ref({
@@ -125,18 +126,22 @@ async function load(id: number) {
     const result = await headquartersApi.outcomes(id)
     if (visible.value && props.id === id) data.value = result
 }
-watch([visible, () => props.id], ([open, id]) => {
-    data.value = undefined
-    editing.value = undefined
-    correction.value = undefined
-    currentReview.value = undefined
-    reviewOutcomeId.value = undefined
-    reset()
-    if (open && id)
-        void load(id).catch(() => {
-            /* 请求层已提示 */
-        })
-})
+watch(
+    [visible, () => props.id],
+    ([open, id]) => {
+        data.value = undefined
+        editing.value = undefined
+        correction.value = undefined
+        currentReview.value = undefined
+        reviewOutcomeId.value = undefined
+        reset()
+        if (open && id)
+            void load(id).catch(() => {
+                /* 请求层已提示 */
+            })
+    },
+    { immediate: true },
+)
 async function save() {
     const id = props.id
     if (!id || !selected.value || busy.value) return
@@ -176,7 +181,12 @@ async function save() {
 </script>
 
 <template>
-    <el-dialog v-model="visible" title="项目成果登记" width="min(780px, 94vw)">
+    <HeadquartersSurface
+        :inline="props.inline"
+        v-model="visible"
+        title="项目成果登记"
+        width="min(780px, 94vw)"
+    >
         <template v-if="data">
             <el-form v-if="data.canCreate" label-position="top" @submit.prevent="save">
                 <el-form-item label="原项目指标">
@@ -325,5 +335,5 @@ async function save() {
                 </template>
             </section>
         </template>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

@@ -39,7 +39,9 @@ export function setupRouterGuard(targetRouter: Router = router): void {
                 return { path: '/login', query: { redirect: to.fullPath }, replace: true }
             }
             // 首次匹配可能落在 404；资料恢复后按新路由表重新匹配，受限账号改去审核页。
-            return { path: userStore.restricted ? '/account-status' : to.fullPath, replace: true }
+            return userStore.restricted
+                ? { path: '/account-status', replace: true }
+                : { path: to.path, query: to.query, hash: to.hash, replace: true }
         }
 
         // 深链接或手工输入业务地址也经过此分流，避免受限账号进入主布局。

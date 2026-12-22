@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import { headquartersApi, type OutcomeReviewTask } from '@/api/modules/headquarters'
+const props = defineProps<{ inline?: boolean }>()
 const visible = defineModel<boolean>({ default: false })
 const rows = ref<OutcomeReviewTask[]>([])
 const returning = ref<number>()
@@ -9,16 +11,20 @@ const busy = ref(false)
 async function load() {
     rows.value = await headquartersApi.outcomeReviews()
 }
-watch(visible, (open) => {
-    if (open) {
-        rows.value = []
-        returning.value = undefined
-        reason.value = ''
-        void load().catch(() => {
-            /* 请求层已提示 */
-        })
-    }
-})
+watch(
+    visible,
+    (open) => {
+        if (open) {
+            rows.value = []
+            returning.value = undefined
+            reason.value = ''
+            void load().catch(() => {
+                /* 请求层已提示 */
+            })
+        }
+    },
+    { immediate: true },
+)
 function requestReturn(id: number) {
     returning.value = id
     reason.value = ''
@@ -44,7 +50,12 @@ async function decide(id: number, decision: 'CONFIRMED' | 'RETURNED') {
 </script>
 
 <template>
-    <el-dialog v-model="visible" title="待确认总部成果" width="min(760px, 94vw)">
+    <HeadquartersSurface
+        :inline="props.inline"
+        v-model="visible"
+        title="待确认总部成果"
+        width="min(760px, 94vw)"
+    >
         <el-empty v-if="!rows.length" description="暂无指派给你的成果" />
         <section v-for="item in rows" :key="item.id">
             <h3>{{ item.projectName }} · {{ item.snapshot.metricName }}</h3>
@@ -82,5 +93,5 @@ async function decide(id: number, decision: 'CONFIRMED' | 'RETURNED') {
                 </el-button>
             </el-form>
         </section>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

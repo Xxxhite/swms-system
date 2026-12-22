@@ -1,11 +1,16 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import {
     headquartersApi,
     type HeadquartersDispositionTask,
     type HeadquartersTermination,
 } from '@/api/modules/headquarters'
-const props = defineProps<{ id?: number; reviewing?: 'CLOSURE' | 'TERMINATION' }>()
+const props = defineProps<{
+    inline?: boolean
+    id?: number
+    reviewing?: 'CLOSURE' | 'TERMINATION'
+}>()
 const visible = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ changed: [] }>()
 const data = ref<HeadquartersTermination>()
@@ -20,19 +25,23 @@ async function load() {
     if (props.reviewing) queue.value = await headquartersApi.dispositionReviews(props.reviewing)
     else if (props.id) data.value = await headquartersApi.termination(props.id)
 }
-watch([visible, () => props.id, () => props.reviewing], ([open]) => {
-    if (open) {
-        data.value = undefined
-        queue.value = []
-        reviewerId.value = undefined
-        reason.value = ''
-        returnId.value = undefined
-        reviewReason.value = ''
-        void load().catch(() => {
-            /* 请求层已提示 */
-        })
-    }
-})
+watch(
+    [visible, () => props.id, () => props.reviewing],
+    ([open]) => {
+        if (open) {
+            data.value = undefined
+            queue.value = []
+            reviewerId.value = undefined
+            reason.value = ''
+            returnId.value = undefined
+            reviewReason.value = ''
+            void load().catch(() => {
+                /* 请求层已提示 */
+            })
+        }
+    },
+    { immediate: true },
+)
 async function submit() {
     if (
         !props.id ||
@@ -82,7 +91,8 @@ async function decide(row: HeadquartersDispositionTask, decision: 'APPROVED' | '
 </script>
 
 <template>
-    <el-dialog
+    <HeadquartersSurface
+        :inline="props.inline"
         v-model="visible"
         :title="
             reviewing === 'CLOSURE'
@@ -172,5 +182,5 @@ async function decide(row: HeadquartersDispositionTask, decision: 'APPROVED' | '
                 <p v-if="row.decidedAt">{{ new Date(row.decidedAt).toLocaleString() }}</p>
             </section>
         </template>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

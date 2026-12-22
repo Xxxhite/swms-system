@@ -10,6 +10,7 @@ export interface MenuNode {
     /** 功能权限码；不填表示任何登录用户都能看到 */
     permission?: string
     alternatePermission?: string
+    alternatePermissions?: string[]
     children?: MenuNode[]
 }
 
@@ -68,7 +69,13 @@ export const menuTree: MenuNode[] = [
             },
         ],
     },
-    { path: '/project', title: '总部项目管理', icon: 'OfficeBuilding', permission: PERM.PROJECT },
+    {
+        path: '/project',
+        title: '总部项目管理',
+        icon: 'OfficeBuilding',
+        permission: PERM.PROJECT,
+        alternatePermissions: ['headquarters:project:view', 'headquarters:project:approve'],
+    },
     { path: '/resource', title: '资源管理', icon: 'Collection', permission: PERM.RESOURCE },
     { path: '/analysis', title: '数据分析', icon: 'DataAnalysis', permission: PERM.ANALYSIS },
     { path: '/knowledge', title: '知识管理', icon: 'Reading', permission: PERM.KNOWLEDGE },
@@ -104,7 +111,8 @@ export function filterMenuTree(nodes: MenuNode[], permissions: string[]): MenuNo
         if (
             node.permission &&
             !permissions.includes(node.permission) &&
-            !(node.alternatePermission && permissions.includes(node.alternatePermission))
+            !(node.alternatePermission && permissions.includes(node.alternatePermission)) &&
+            !node.alternatePermissions?.some((permission) => permissions.includes(permission))
         )
             continue
 
@@ -171,6 +179,26 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
             component: () => import('@/views/project/detail.vue'),
             meta: { title: '项目详情', parents: ['服务管理', '合同包项目管理'] },
         })
+    if (routes.some((r) => r.path === '/project')) {
+        routes.push({
+            path: '/headquarters/approvals',
+            name: 'HeadquartersApprovals',
+            component: () => import('@/views/project/headquarters.vue'),
+            meta: { title: '总部审批中心', parents: ['总部项目管理'] },
+        })
+        for (const [section, title] of [
+            ['overview', '项目概况'],
+            ['delivery', '计划与成果'],
+            ['closure', '履约与结项'],
+            ['finance', '应收与回款'],
+        ] as const)
+            routes.push({
+                path: '/headquarters/projects/:id/' + section,
+                name: 'Headquarters:' + section,
+                component: () => import('@/views/project/headquarters.vue'),
+                meta: { title, parents: ['总部项目管理'] },
+            })
+    }
     if (routes.some((r) => r.path === '/resource'))
         routes.push({
             path: '/resource/:id',

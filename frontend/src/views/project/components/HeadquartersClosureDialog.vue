@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { computed, ref, watch } from 'vue'
 import { headquartersApi, type HeadquartersClosure } from '@/api/modules/headquarters'
 const visible = defineModel<boolean>({ default: false })
-const props = defineProps<{ id?: number }>()
+const props = defineProps<{ inline?: boolean; id?: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const data = ref<HeadquartersClosure>()
 const report = ref('')
@@ -39,19 +40,23 @@ async function load(id: number) {
         allocation.value = item.installments.map(({ id, name, amount }) => ({ id, name, amount }))
     }
 }
-watch([visible, () => props.id], ([open, id]) => {
-    data.value = undefined
-    report.value = ''
-    actualDate.value = ''
-    actualAmount.value = ''
-    differenceReason.value = ''
-    shortfallReason.value = ''
-    reviewerId.value = undefined
-    if (open && id)
-        void load(id).catch(() => {
-            /* 请求层已提示 */
-        })
-})
+watch(
+    [visible, () => props.id],
+    ([open, id]) => {
+        data.value = undefined
+        report.value = ''
+        actualDate.value = ''
+        actualAmount.value = ''
+        differenceReason.value = ''
+        shortfallReason.value = ''
+        reviewerId.value = undefined
+        if (open && id)
+            void load(id).catch(() => {
+                /* 请求层已提示 */
+            })
+    },
+    { immediate: true },
+)
 async function submit() {
     const id = props.id
     if (!id || !data.value?.canSubmit || blockers.value || !reviewerId.value || busy.value) return
@@ -85,7 +90,12 @@ async function submit() {
 </script>
 
 <template>
-    <el-dialog v-model="visible" title="项目结项及差异说明" width="min(780px, 94vw)">
+    <HeadquartersSurface
+        :inline="props.inline"
+        v-model="visible"
+        title="项目结项及差异说明"
+        width="min(780px, 94vw)"
+    >
         <template v-if="data">
             <p>
                 当前应收基准：{{
@@ -180,5 +190,5 @@ async function submit() {
                 <p v-if="row.reviewReason">验收意见：{{ row.reviewReason }}</p>
             </section>
         </template>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

@@ -23,6 +23,7 @@ export interface HeadquartersRow {
 }
 
 export interface HeadquartersQuery {
+    projectId?: number
     page: number
     pageSize: number
     keyword?: string

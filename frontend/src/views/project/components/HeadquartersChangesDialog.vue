@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { computed, ref, watch } from 'vue'
 import {
     headquartersApi,
@@ -9,7 +10,7 @@ import {
 } from '@/api/modules/headquarters'
 
 const visible = defineModel<boolean>({ default: false })
-const props = defineProps<{ id?: number; reviewing?: boolean }>()
+const props = defineProps<{ inline?: boolean; id?: number; reviewing?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const data = ref<HeadquartersChanges>()
 const rows = ref<HeadquartersChangeRow[]>([])
@@ -70,21 +71,25 @@ async function load() {
         }
     }
 }
-watch([visible, () => props.id], ([open]) => {
-    if (open) {
-        data.value = undefined
-        rows.value = []
-        kind.value = 'TARGET'
-        metricOptions.value = []
-        metricId.value = undefined
-        reviewerId.value = undefined
-        reason.value = ''
-        returning.value = undefined
-        void load().catch(() => {
-            /* 请求层已提示 */
-        })
-    }
-})
+watch(
+    [visible, () => props.id],
+    ([open]) => {
+        if (open) {
+            data.value = undefined
+            rows.value = []
+            kind.value = 'TARGET'
+            metricOptions.value = []
+            metricId.value = undefined
+            reviewerId.value = undefined
+            reason.value = ''
+            returning.value = undefined
+            void load().catch(() => {
+                /* 请求层已提示 */
+            })
+        }
+    },
+    { immediate: true },
+)
 async function request() {
     const id = props.id
     if (!id || !data.value?.canSubmit || !reviewerId.value || !reason.value.trim() || busy.value)
@@ -163,7 +168,8 @@ async function decide(id: number, decision: 'APPROVED' | 'RETURNED') {
 </script>
 
 <template>
-    <el-dialog
+    <HeadquartersSurface
+        :inline="props.inline"
         v-model="visible"
         :title="reviewing ? '待审批项目变更' : '项目变更与版本'"
         width="min(760px, 94vw)"
@@ -286,5 +292,5 @@ async function decide(id: number, decision: 'APPROVED' | 'RETURNED') {
                 </el-form>
             </template>
         </section>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

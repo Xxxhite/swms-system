@@ -2,6 +2,7 @@ import { t } from "elysia"
 import type { Static } from "elysia"
 
 export const headquartersQuery = t.Object({
+  projectId: t.Optional(t.Numeric({ minimum: 1, maximum: 4294967295, multipleOf: 1 })),
   page: t.Optional(t.Numeric({ minimum: 1, maximum: 1000000, multipleOf: 1 })),
   pageSize: t.Optional(t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1 })),
   keyword: t.Optional(t.String({ maxLength: 150 })),

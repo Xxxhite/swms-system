@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import {
     headquartersApi,
     type HeadquartersMaterialItem,
     type HeadquartersMaterials,
 } from '@/api/modules/headquarters'
-const props = defineProps<{ id?: number }>()
+const props = defineProps<{ inline?: boolean; id?: number }>()
 const visible = defineModel<boolean>({ default: false })
 const data = ref<HeadquartersMaterials>()
 const busy = ref(false)
@@ -23,17 +24,21 @@ async function load(id: number) {
     const result = await headquartersApi.materials(id)
     if (props.id === id && visible.value) data.value = result
 }
-watch([visible, () => props.id], ([open, id]) => {
-    data.value = undefined
-    name.value = ''
-    required.value = true
-    responsibleId.value = undefined
-    returning.value = undefined
-    if (open && id)
-        void load(id).catch(() => {
-            /* 请求层已提示 */
-        })
-})
+watch(
+    [visible, () => props.id],
+    ([open, id]) => {
+        data.value = undefined
+        name.value = ''
+        required.value = true
+        responsibleId.value = undefined
+        returning.value = undefined
+        if (open && id)
+            void load(id).catch(() => {
+                /* 请求层已提示 */
+            })
+    },
+    { immediate: true },
+)
 async function add() {
     const id = props.id
     if (!id || !responsibleId.value || !name.value.trim() || busy.value) return
@@ -107,7 +112,12 @@ async function check(row: HeadquartersMaterialItem, decision: 'ACCEPTED' | 'RETU
 </script>
 
 <template>
-    <el-dialog v-model="visible" title="内部材料核对" width="min(760px, 94vw)">
+    <HeadquartersSurface
+        :inline="props.inline"
+        v-model="visible"
+        title="内部材料核对"
+        width="min(760px, 94vw)"
+    >
         <template v-if="data">
             <el-form v-if="data.canManage" label-position="top" @submit.prevent="add">
                 <el-form-item label="材料名称">
@@ -179,5 +189,5 @@ async function check(row: HeadquartersMaterialItem, decision: 'ACCEPTED' | 'RETU
                 </el-form>
             </section>
         </template>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

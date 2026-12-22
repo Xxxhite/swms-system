@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import HeadquartersSurface from './HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import { headquartersApi, type HeadquartersAssessments } from '@/api/modules/headquarters'
 const visible = defineModel<boolean>({ default: false })
-const props = defineProps<{ id?: number }>()
+const props = defineProps<{ inline?: boolean; id?: number }>()
 const data = ref<HeadquartersAssessments>()
 const phase = ref<'MIDTERM' | 'CLOSURE'>('MIDTERM')
 const subject = ref('')
@@ -23,14 +24,18 @@ async function load(id: number) {
     const result = await headquartersApi.assessments(id)
     if (props.id === id && visible.value) data.value = result
 }
-watch([visible, () => props.id], ([open, id]) => {
-    data.value = undefined
-    reset()
-    if (open && id)
-        void load(id).catch(() => {
-            /* 请求层已提示 */
-        })
-})
+watch(
+    [visible, () => props.id],
+    ([open, id]) => {
+        data.value = undefined
+        reset()
+        if (open && id)
+            void load(id).catch(() => {
+                /* 请求层已提示 */
+            })
+    },
+    { immediate: true },
+)
 async function record() {
     const id = props.id
     if (
@@ -83,7 +88,12 @@ async function download(evaluationId: number) {
 </script>
 
 <template>
-    <el-dialog v-model="visible" title="可选阶段评估" width="min(760px, 94vw)">
+    <HeadquartersSurface
+        :inline="props.inline"
+        v-model="visible"
+        title="可选阶段评估"
+        width="min(760px, 94vw)"
+    >
         <template v-if="data">
             <p>评估可不填；不会更改项目基线、目标或结项条件。</p>
             <el-form v-if="data.canRecord" label-position="top" @submit.prevent="record">
@@ -135,5 +145,5 @@ async function download(evaluationId: number) {
                 </el-button>
             </section>
         </template>
-    </el-dialog>
+    </HeadquartersSurface>
 </template>

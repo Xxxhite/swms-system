@@ -8,3 +8,8 @@ export const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
 /** 接口基础路径：开发时由 vite 代理转发到后端（见 vite.config.ts） */
 export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
+
+/** 显式标记发布到测试环境的真实接口构建。发布默认不展示测试账号。 */
+export const isTestDeployment =
+    import.meta.env.PROD && import.meta.env.VITE_ENABLE_TEST_ACCOUNT_PICKER === 'true' && !useMock
+export const showTestAccounts = import.meta.env.DEV || isTestDeployment

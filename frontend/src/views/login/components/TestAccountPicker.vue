@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useMock } from '@/api/config'
+import { isTestDeployment, showTestAccounts, useMock } from '@/api/config'
 import { mockAccountsHint } from '@/mock/auth'
 import type { LoginPayload } from '@/api/types'
 
@@ -8,11 +8,17 @@ defineProps<{ disabled?: boolean }>()
 const emit = defineEmits<{ select: [account: LoginPayload] }>()
 
 const accounts = computed(() => {
-    if (!import.meta.env.DEV) return []
+    if (!showTestAccounts) return []
     if (useMock) return mockAccountsHint
 
-    const administratorPassword = import.meta.env.VITE_DEV_ADMIN_PASSWORD || ''
-    const demoPassword = import.meta.env.VITE_DEV_DEMO_PASSWORD || ''
+    const administratorPassword =
+        (isTestDeployment
+            ? import.meta.env.VITE_TEST_ADMIN_PASSWORD
+            : import.meta.env.VITE_DEV_ADMIN_PASSWORD) || ''
+    const demoPassword =
+        (isTestDeployment
+            ? import.meta.env.VITE_TEST_DEMO_PASSWORD
+            : import.meta.env.VITE_DEV_DEMO_PASSWORD) || ''
     return [
         { username: 'admin', roleName: '机构管理员', password: administratorPassword },
         { username: 'project_manager', roleName: '项目总监', password: demoPassword },

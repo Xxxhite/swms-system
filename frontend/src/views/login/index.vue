@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 
-import { useMock } from '@/api/config'
+import { isTestDeployment, showTestAccounts, useMock } from '@/api/config'
 import type { LoginPayload } from '@/api/types'
 import { useUserStore } from '@/stores/user'
 import TestAccountPicker from './components/TestAccountPicker.vue'
@@ -15,7 +15,6 @@ const userStore = useUserStore()
 
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
-const showTestAccounts = import.meta.env.DEV
 
 const form = reactive({
     username: useMock ? 'admin' : '',
@@ -68,6 +67,13 @@ async function submit(): Promise<void> {
         </section>
         <el-card class="login__card">
             <div class="login__title">账号登录</div>
+            <el-alert
+                v-if="isTestDeployment"
+                title="仅供测试：请勿输入真实账号或业务数据"
+                type="warning"
+                :closable="false"
+                show-icon
+            />
 
             <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="submit">
                 <el-form-item prop="username">

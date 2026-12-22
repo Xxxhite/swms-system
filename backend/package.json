@@ -10,6 +10,7 @@
     "format": "prettier --write src drizzle.config.ts eslint.config.mjs tsconfig.json package.json .prettierrc.json",
     "test": "bun test",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
+    "db:preflight": "bun src/db/preflight.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",

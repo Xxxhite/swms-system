@@ -1,14 +1,23 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+import { existsSync, readdirSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 
-// https://vite.dev/config/
+// 按需导入发生在依赖扫描之后，提前收集样式入口，避免首次进入页面触发重新预构建。
+const components = new URL('./node_modules/element-plus/es/components/', import.meta.url)
+const componentStyles = readdirSync(components)
+    .filter((name) => existsSync(new URL(`${name}/style/css.mjs`, components)))
+    .map((name) => `element-plus/es/components/${name}/style/css`)
+
 export default defineConfig({
+    optimizeDeps: {
+        include: ['element-plus/es', ...componentStyles],
+    },
     plugins: [
         vue(),
         AutoImport({

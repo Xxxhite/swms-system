@@ -69,6 +69,64 @@ bun run db:preflight --database=swms_test_b16_rehearsal --hq-user=project_manage
 
 本机虚构演示增量初始化见 [DEMO-FEATURES.md](DEMO-FEATURES.md)。
 
+## 项目树
+
+```text
+backend/
+├── src/
+│   ├── app.ts                  应用装配
+│   ├── index.ts                服务监听
+│   ├── modules/
+│   │   ├── index.ts            路由注册
+│   │   ├── headquarters/
+│   │   │   ├── project/        总部台账、草稿、成员与领域
+│   │   │   ├── approval/       立项审批
+│   │   │   ├── delivery/       计划、指标与成果
+│   │   │   ├── closure/        履约、材料、变更、结项
+│   │   │   ├── finance/        分期、到账与风险相关业务
+│   │   │   ├── analysis/       总部分析与导出
+│   │   │   └── shared/         总部跨子域权限与共享规则
+│   │   ├── execution/
+│   │   │   ├── registration/   执行登记
+│   │   │   ├── evidence/       执行凭证
+│   │   │   ├── credentials/    凭证与会话
+│   │   │   ├── anomalies/      异常与核验
+│   │   │   └── *.ts            执行路由、服务、仓储及公共规则
+│   │   ├── analysis/
+│   │   │   ├── management/     管理统计
+│   │   │   ├── quality/        质量统计
+│   │   │   └── *.ts            分析入口与共享导出
+│   │   ├── project/            合同包项目
+│   │   ├── task/               服务任务
+│   │   ├── outcome/            成果与来源
+│   │   ├── service/            服务档案
+│   │   ├── approval/           独立审批
+│   │   ├── management/         管理跟进
+│   │   ├── feedback/           反馈评价
+│   │   ├── resource/           资源与合作
+│   │   ├── knowledge/          知识管理
+│   │   ├── region/             地区
+│   │   ├── auth/               登录与认证
+│   │   ├── identity/           人员与身份
+│   │   ├── system/             系统设置
+│   │   ├── file/               文件服务
+│   │   └── dashboard/          工作台
+│   ├── db/
+│   │   ├── schema/             Drizzle 表结构
+│   │   ├── data/               地区字典等数据
+│   │   └── *.ts                连接、种子及发布预检
+│   ├── plugins/                认证及应用插件
+│   └── utils/                  共用工具
+├── drizzle/                    正式迁移及 meta/
+├── package.json
+├── bun.lock
+└── drizzle.config.ts
+```
+
+在子域内按路由、服务、仓储、校验组织；`*.test.ts` 与相关代码相邻。合同包、任务、执行、成果和档案保持独立后端业务边界，不按前端菜单机械合并。路由的注册顺序和兼容 HTTP 路径保持原样。
+
+正式迁移与数据库模型不因源码目录重构调整；发布时以 `drizzle/meta/_journal.json` 的实际记录为准（当前 37 条，至 0036）。
+
 ## 源码与数据
 
 - `src/app.ts` 装配应用，`src/index.ts` 启动监听。
@@ -89,7 +147,7 @@ bun run db:preflight --database=swms_test_b16_rehearsal --hq-user=project_manage
 
 路由保持当前版本的 `method(path, handler, options)` 调用顺序。测试通过注入身份服务、仓储或测试密钥隔离依赖，使用 `app.handle(new Request(...))` 验证响应及拒绝路径。排版由现有 ESLint、Prettier 统一。
 
-合同及执行附件默认位于 `storage/contracts/`、`storage/execution/`，通过受控接口访问。配置与示例见 [.env.example](.env.example)，部署时将附件放在版本目录之外，并与数据库联合备份。
+合同、执行、总部与知识附件分别使用各自配置的私有存储目录，通过受控接口访问。配置与示例见 [.env.example](.env.example)，部署时将附件放在版本目录之外，并与数据库联合备份。
 
 项目概览见[根目录说明](../README.md)，部署步骤见[部署说明](../deploy/README.md)。
 

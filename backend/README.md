@@ -92,3 +92,12 @@ bun run db:preflight --database=swms_test_b16_rehearsal --hq-user=project_manage
 合同及执行附件默认位于 `storage/contracts/`、`storage/execution/`，通过受控接口访问。配置与示例见 [.env.example](.env.example)，部署时将附件放在版本目录之外，并与数据库联合备份。
 
 项目概览见[根目录说明](../README.md)，部署步骤见[部署说明](../deploy/README.md)。
+
+
+### 机构管理员授权同步
+
+使用 `bun run db:seed:institution-admin --database=目标库名` 只读预览；确认目标后加
+`--apply` 事务补齐完整权限目录、内置 admin 角色的所有权限，以及启用机构管理员
+（岗位 position-12、ALL 范围）所属总部组织树内启用组织的明确负责范围（排除待分配节点）。
+真实业务库执行必须另行审批并核对授权范围；测试验收使用隔离库。重复执行无新增时不写入。新增权限或组织后可重新执行；不会修改普通角色、人员岗位、原授权或业务记录。
+机构管理员获得功能权限和机构内数据范围，不代表自动获得业务审批分派或可自审；原责任关系和流程约束继续有效。

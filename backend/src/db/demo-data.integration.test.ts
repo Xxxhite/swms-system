@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/mysql2"
 import mysql from "mysql2/promise"
 import { mkdtemp, unlink } from "node:fs/promises"
@@ -13,6 +13,7 @@ import { IdentityService } from "@/modules/identity/identity.service"
 import { ProjectRepository } from "@/modules/project/project.repository"
 import { ProjectService } from "@/modules/project/project.service"
 import { ServiceService } from "@/modules/service/service.service"
+import { reconcileInstitutionAdmin } from "@/modules/identity/identity.seed.repository"
 import { verifyPassword } from "@/utils/password"
 
 const name = process.env.DEMO_TEST_DB_NAME
@@ -80,6 +81,31 @@ describe.skipIf(!name)("独立库完整测试数据重建", () => {
     const users = await database.select().from(schema.users)
     for (const u of users) expect(await verifyPassword(password, u.passwordHash)).toBe(true)
     const identities = new IdentityService(new IdentityRepository(database))
+    const admin = await identities.actor(users.find((u) => u.username === "admin")!.id)
+    const catalog = await database.select().from(schema.permissions)
+    const activeOrganizations = (await database.select().from(schema.organizations)).filter(
+      (o) => o.status === "ACTIVE" && o.code !== "unassigned",
+    )
+    expect(admin.profile.permissions.sort()).toEqual(catalog.map((p) => p.code).sort())
+    expect(admin.profile.managedOrgIds.sort()).toEqual(activeOrganizations.map((o) => o.id).sort())
+    const intern = await identities.actor(users.find((u) => u.username === "intern")!.id)
+    expect(intern.profile.permissions).not.toContain("headquarters:project:view")
+    const [adminRole] = await database
+      .select()
+      .from(schema.roles)
+      .where(eq(schema.roles.code, "admin"))
+    await database
+      .delete(schema.rolePermissions)
+      .where(
+        and(
+          eq(schema.rolePermissions.roleId, adminRole!.id),
+          eq(schema.rolePermissions.permissionCode, "headquarters:project:view"),
+        ),
+      )
+    expect((await reconcileInstitutionAdmin(database)).missingGrants).toBe(1)
+    expect((await reconcileInstitutionAdmin(database)).missingGrants).toBe(1)
+    expect((await reconcileInstitutionAdmin(database, true)).missingGrants).toBe(1)
+    expect((await reconcileInstitutionAdmin(database)).missingGrants).toBe(0)
     const services = new ServiceService(new ProjectRepository(database))
     const projects = new ProjectService(new ProjectRepository(database))
     for (const username of ["leader", "other_social", "assistant", "social_d"]) {

@@ -6,7 +6,10 @@ import * as s from "./schema"
 import type { Database } from "@/modules/identity/identity.repository"
 import { IdentityRepository } from "@/modules/identity/identity.repository"
 import { IdentityService } from "@/modules/identity/identity.service"
-import { seedIdentity } from "@/modules/identity/identity.seed.repository"
+import {
+  seedIdentity,
+  reconcileInstitutionAdmin,
+} from "@/modules/identity/identity.seed.repository"
 import { dictionaries, positions, canSupervise } from "@/modules/identity/identity.constants"
 import { ProjectRepository } from "@/modules/project/project.repository"
 import { ProjectService } from "@/modules/project/project.service"
@@ -804,6 +807,7 @@ export async function rebuildDemoData(database: Database, input: DemoDataInput) 
           directorId: ids.get("chief")!,
         },
       ])
+      await reconcileInstitutionAdmin(tx, true)
       return inspectDemoData(tx)
     })
   } catch (error) {

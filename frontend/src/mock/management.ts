@@ -7,8 +7,8 @@ import type {
     ManagementReport,
     DashboardOverview,
     Followup,
-} from '@/api/management-types'
-import { reportLabels } from '@/api/management-types'
+} from '@/api/modules/service/management-types'
+import { reportLabels } from '@/api/modules/service/management-types'
 function actor() {
     const result = mockProfile({ headers: { Authorization: `Bearer ${getToken()}` } })
     if (result.code !== 0) throw new Error('请先登录')

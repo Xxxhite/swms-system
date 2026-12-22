@@ -10,7 +10,7 @@ import {
     headquartersAnalysisApi,
     type HeadquartersRiskReport,
     type HeadquartersReportQuery,
-} from '@/api/modules/headquarters-analysis'
+} from '@/api/modules/headquarters/analysis'
 const props = defineProps<{ base: HeadquartersReportQuery }>()
 const filters = ref({ receivedFrom: '', receivedTo: '' })
 const report = ref<HeadquartersRiskReport>()

@@ -1,4 +1,4 @@
-import type { GeoSample } from '@/api/execution-types'
+import type { GeoSample } from '@/api/modules/service/execution-types'
 export function captureLocation(
     provider: Pick<Geolocation, 'getCurrentPosition'> | undefined = typeof navigator !== 'undefined'
         ? navigator.geolocation

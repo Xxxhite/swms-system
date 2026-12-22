@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test'
-import { qualityRequest, emptyFeedback } from '../src/api/feedback-types'
+import { qualityRequest, emptyFeedback } from '../src/api/modules/service/feedback-types'
 describe('质量反馈请求重试', () => {
     test('原内容沿用标识，修改表单后使用新标识', () => {
         const state = { content: '', key: '' },

@@ -204,7 +204,7 @@ function flattenMenu(
 /** 为每个可见菜单节点生成路由；业务页面接入时在此替换对应占位组件。 */
 export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
     const pages: Record<string, RouteRecordRaw['component']> = {
-        '/activity': () => import('@/views/activity/index.vue'),
+        '/activity': () => import('@/views/service/tasks/index.vue'),
         '/service/management-followups': () =>
             import('@/views/service/management-followups/index.vue'),
         '/service/plans': () => import('@/views/service/plans/index.vue'),
@@ -214,17 +214,18 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
         '/headquarters/delivery': () => import('@/views/headquarters/delivery/index.vue'),
         '/headquarters/closure': () => import('@/views/headquarters/closure/index.vue'),
         '/headquarters/finance': () => import('@/views/headquarters/finance/index.vue'),
-        '/service/contract-package-projects': () => import('@/views/project/index.vue'),
+        '/service/contract-package-projects': () =>
+            import('@/views/service/contract-package-projects/index.vue'),
         '/service/monitor': () => import('@/views/service/monitor/index.vue'),
-        '/service/records': () => import('@/views/service/monthly-reports/index.vue'),
-        '/service/approvals': () => import('@/views/approval/index.vue'),
+        '/service/records': () => import('@/views/service/records/index.vue'),
+        '/service/approvals': () => import('@/views/service/approvals/index.vue'),
         '/analysis': () => import('@/views/analysis/index.vue'),
         '/knowledge': () => import('@/views/knowledge/index.vue'),
         '/system/organizations': () => import('@/views/system/organizations/index.vue'),
         '/system/users': () => import('@/views/system/users/index.vue'),
-        '/system/registrations': () => import('@/views/system/users/index.vue'),
+        '/system/registrations': () => import('@/views/system/registrations/index.vue'),
         '/system/roles': () => import('@/views/system/roles/index.vue'),
-        '/system/logs': () => import('@/views/system/audit/index.vue'),
+        '/system/logs': () => import('@/views/system/logs/index.vue'),
     }
     const routes: RouteRecordRaw[] = flattenMenu(nodes).map(({ node, parents }) => ({
         path: node.path,
@@ -236,7 +237,7 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
         routes.push({
             path: '/service/contract-package-projects/:id',
             name: 'ProjectDetail',
-            component: () => import('@/views/project/detail.vue'),
+            component: () => import('@/views/service/contract-package-projects/detail.vue'),
             meta: { title: '项目详情', parents: ['服务管理', '合同包项目管理'] },
         })
     const hq = nodes.find((node) => node.path === '/headquarters')
@@ -273,7 +274,7 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
         routes.push({
             path: '/activity/:id',
             name: 'TaskDetail',
-            component: () => import('@/views/activity/detail.vue'),
+            component: () => import('@/views/service/tasks/detail.vue'),
             meta: { title: '任务详情', parents: ['服务管理', '服务任务'] },
         })
     if (routes.some((r) => r.path === '/service/plans'))
@@ -354,7 +355,7 @@ export function executionRoutes(permissions: string[]): RouteRecordRaw[] {
             path: '/activity/exceptions',
             alias: '/field/exceptions',
             name: 'FieldExceptions',
-            component: () => import('@/views/field/exceptions.vue'),
+            component: () => import('@/views/service/tasks/exceptions.vue'),
             meta: { title: '异常与核验', parents: ['服务管理', '服务任务'] },
         })
     return routes

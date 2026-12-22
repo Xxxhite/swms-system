@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { PageResult, UserSummary } from '../src/api/types'
-import { useUserList } from '../src/views/system/users/useUserList'
+import { useUserList } from '../src/views/system/personnel/useUserList'
 
 function user(id: number, status: UserSummary['status'] = 'PENDING'): UserSummary {
     return {

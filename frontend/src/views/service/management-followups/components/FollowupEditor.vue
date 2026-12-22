@@ -2,8 +2,12 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
-import { managementApi } from '@/api/modules/management'
-import { emptyFollowup, type Followup, type ManagementCandidates } from '@/api/management-types'
+import { managementApi } from '@/api/modules/service/management-followups'
+import {
+    emptyFollowup,
+    type Followup,
+    type ManagementCandidates,
+} from '@/api/modules/service/management-types'
 const props = defineProps<{
         row?: Followup
         candidates: ManagementCandidates

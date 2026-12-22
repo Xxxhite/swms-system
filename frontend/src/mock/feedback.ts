@@ -5,7 +5,7 @@ import type {
     FeedbackInput,
     QualityKind,
     QualityReport,
-} from '@/api/feedback-types'
+} from '@/api/modules/service/feedback-types'
 const records = new Map<number, Feedback>()
 export const mockFeedback = {
     async detail(id: number): Promise<FeedbackDetail> {

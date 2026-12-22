@@ -4,11 +4,15 @@ import PageHeader from '@/components/PageHeader.vue'
 import { ref, reactive, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useViewport } from '@/composables/useViewport'
-import { projectApi } from '@/api/modules/project'
+import { projectApi } from '@/api/modules/service/contract-package-projects'
 import { useMock } from '@/api/config'
 import { useUserStore } from '@/stores/user'
-import { managementApi } from '@/api/modules/management'
-import { followupStatus, type Followup, type ManagementCandidates } from '@/api/management-types'
+import { managementApi } from '@/api/modules/service/management-followups'
+import {
+    followupStatus,
+    type Followup,
+    type ManagementCandidates,
+} from '@/api/modules/service/management-types'
 import FilterPanel from '@/components/FilterPanel.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsivePagination from '@/components/ResponsivePagination.vue'

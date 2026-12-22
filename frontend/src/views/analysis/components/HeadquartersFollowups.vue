@@ -4,7 +4,7 @@ import { useUserStore } from '@/stores/user'
 import {
     headquartersAnalysisApi,
     type HeadquartersFollowup,
-} from '@/api/modules/headquarters-analysis'
+} from '@/api/modules/headquarters/analysis'
 const props = defineProps<{ overview?: boolean }>()
 const store = useUserStore()
 const rows = ref<HeadquartersFollowup[]>([])

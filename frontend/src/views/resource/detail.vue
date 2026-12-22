@@ -4,7 +4,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
-import { resourceApi } from '@/api/modules/resource'
+import { resourceApi } from '@/api/modules/resource/index'
 import {
     emptyResource,
     resourceStatus,
@@ -16,11 +16,11 @@ import {
     type ResourceContact,
     type ResourceCooperation,
     type ResourceFollowup,
-} from '@/api/resource-types'
+} from '@/api/modules/resource/types'
 import { formatDateTime } from '@/utils/dateTime'
 import { auditActionLabel } from '@/constants/audit'
 import CooperationEvaluation from './components/CooperationEvaluation.vue'
-import { feedbackRatings } from '@/api/feedback-types'
+import { feedbackRatings } from '@/api/modules/service/feedback-types'
 import ResourceEditor from './components/ResourceEditor.vue'
 defineOptions({ name: 'ResourceDetail' })
 const route = useRoute(),

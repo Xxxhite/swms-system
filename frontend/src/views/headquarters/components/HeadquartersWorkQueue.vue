@@ -5,7 +5,7 @@ import {
     headquartersApi,
     type HeadquartersQuery,
     type HeadquartersRow,
-} from '@/api/modules/headquarters'
+} from '@/api/modules/headquarters/projects'
 import { useUserStore } from '@/stores/user'
 import { useMock } from '@/api/config'
 import PageHeader from '@/components/PageHeader.vue'

@@ -2,8 +2,8 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { participationApi } from '@/api/modules/participation'
-import type { ParticipationPage } from '@/api/execution-types'
+import { participationApi } from '@/api/modules/service/participation'
+import type { ParticipationPage } from '@/api/modules/service/execution-types'
 import { formatDateTime } from '@/utils/dateTime'
 import { useMock } from '@/api/config'
 const route = useRoute(),

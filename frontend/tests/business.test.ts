@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { PERM } from '../src/api/permissions'
 import { filterMenuTree, menuTree, menuToRoutes } from '../src/router/routes'
-import { queryParams } from '../src/api/business-types'
+import { queryParams } from '../src/api/modules/service/contract-package-types'
 describe('业务导航与筛选', () => {
     test('项目详情随项目入口授权，退出时仍统一由布局清理', () => {
         const routes = menuToRoutes(filterMenuTree(menuTree, [PERM.PROJECT_RECORD_VIEW]))

@@ -6,11 +6,11 @@ import 'element-plus/es/components/message-box/style/css'
 import PageHeader from '@/components/PageHeader.vue'
 import { useUserStore } from '@/stores/user'
 import { useMock } from '@/api/config'
-import HeadquartersApprovalInbox from '../components/HeadquartersApprovalInbox.vue'
-import HeadquartersOutcomeReviewInbox from '../components/HeadquartersOutcomeReviewInbox.vue'
-import HeadquartersChangesDialog from '../components/HeadquartersChangesDialog.vue'
-import HeadquartersDispositionDialog from '../components/HeadquartersDispositionDialog.vue'
-import HeadquartersReceiptReviewInbox from '../components/HeadquartersReceiptReviewInbox.vue'
+import HeadquartersApprovalInbox from './components/HeadquartersApprovalInbox.vue'
+import HeadquartersOutcomeReviewInbox from './components/HeadquartersOutcomeReviewInbox.vue'
+import HeadquartersChangesDialog from '../closure/components/HeadquartersChangesDialog.vue'
+import HeadquartersDispositionDialog from '../closure/components/HeadquartersDispositionDialog.vue'
+import HeadquartersReceiptReviewInbox from './components/HeadquartersReceiptReviewInbox.vue'
 const route = useRoute(),
     store = useUserStore()
 const has = (code: string) => store.hasPermission('headquarters:project:' + code)

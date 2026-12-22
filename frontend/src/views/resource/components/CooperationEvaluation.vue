@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { resourceApi } from '@/api/modules/resource'
+import { resourceApi } from '@/api/modules/resource/index'
 import {
     feedbackRatings,
     qualityRequest,
     type EvaluationDetail,
     type FeedbackRating,
-} from '@/api/feedback-types'
+} from '@/api/modules/service/feedback-types'
 import { auditActionLabel } from '@/constants/audit'
 import { formatDateTime } from '@/utils/dateTime'
 const props = defineProps<{ resourceId: number; cooperationId: number }>(),

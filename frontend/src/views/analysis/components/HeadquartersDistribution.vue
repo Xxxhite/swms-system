@@ -11,7 +11,7 @@ import {
     headquartersAnalysisApi,
     type HeadquartersDistribution,
     type HeadquartersReportQuery,
-} from '@/api/modules/headquarters-analysis'
+} from '@/api/modules/headquarters/analysis'
 const filters = ref({
     keyword: '',
     sourceId: '',

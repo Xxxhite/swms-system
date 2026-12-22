@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
-import { regionApi } from '@/api/modules/region'
-import type { RegionNode } from '@/api/region-types'
+import { regionApi } from '@/api/modules/region/index'
+import type { RegionNode } from '@/api/modules/region/types'
 const value = defineModel<string | null | undefined>()
 withDefaults(defineProps<{ disabled?: boolean; terminal?: boolean; legacy?: string }>(), {
     disabled: false,

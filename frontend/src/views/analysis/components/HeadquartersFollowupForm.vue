@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { headquartersAnalysisApi } from '@/api/modules/headquarters-analysis'
+import { headquartersAnalysisApi } from '@/api/modules/headquarters/analysis'
 const visible = defineModel<boolean>({ default: false })
 const props = defineProps<{
     source?: { projectId: number; id: number; kind: 'OUTCOME' | 'RECEIVABLE'; name: string }

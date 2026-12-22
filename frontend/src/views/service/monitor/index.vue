@@ -6,14 +6,14 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import FilterPanel from '@/components/FilterPanel.vue'
 import { useTableSort } from '@/utils/tableSort'
-import { projectApi } from '@/api/modules/project'
+import { projectApi } from '@/api/modules/service/contract-package-projects'
 import { onMounted, reactive, ref } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { useMock } from '@/api/config'
 import { formatDateTime } from '@/utils/dateTime'
-import { serviceApi } from '@/api/modules/service'
+import { serviceApi } from '@/api/modules/service/records'
 import { analysisApi } from '@/api/modules/analysis'
-import type { Progress } from '@/api/business-types'
+import type { Progress } from '@/api/modules/service/contract-package-types'
 const selected = ref<Progress>()
 const detailsOpen = ref(false)
 function showDetails(row: Progress) {

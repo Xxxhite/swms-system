@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useUserStore } from '@/stores/user'
-import { resourceApi } from '@/api/modules/resource'
-import type { ContractInput } from '@/api/business-types'
+import { resourceApi } from '@/api/modules/resource/index'
+import type { ContractInput } from '@/api/modules/service/contract-package-types'
 import {
     emptyResource,
     type ResourceInput,
     type ResourceCandidates,
     type ResourceContact,
-} from '@/api/resource-types'
+} from '@/api/modules/resource/types'
 import ResourceEditor from './ResourceEditor.vue'
 const model = defineModel<ContractInput>({ required: true })
 const store = useUserStore(),

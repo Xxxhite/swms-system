@@ -7,7 +7,7 @@ import {
     type HeadquartersDetailReport,
     type HeadquartersDimension,
     type HeadquartersReportQuery,
-} from '@/api/modules/headquarters-analysis'
+} from '@/api/modules/headquarters/analysis'
 const visible = defineModel<boolean>({ default: false })
 const props = defineProps<{
     base: HeadquartersReportQuery

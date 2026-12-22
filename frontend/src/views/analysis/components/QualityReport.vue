@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { analysisApi } from '@/api/modules/analysis'
-import { projectApi } from '@/api/modules/project'
-import { resourceApi } from '@/api/modules/resource'
+import { projectApi } from '@/api/modules/service/contract-package-projects'
+import { resourceApi } from '@/api/modules/resource/index'
 import { useMock } from '@/api/config'
 import { useUserStore } from '@/stores/user'
-import { feedbackRatings, type QualityKind, type QualityReport } from '@/api/feedback-types'
+import {
+    feedbackRatings,
+    type QualityKind,
+    type QualityReport,
+} from '@/api/modules/service/feedback-types'
 import FilterPanel from '@/components/FilterPanel.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsivePagination from '@/components/ResponsivePagination.vue'

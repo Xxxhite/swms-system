@@ -1,4 +1,4 @@
-import { headquartersAnalysisApi } from '@/api/modules/headquarters-analysis'
+import { headquartersAnalysisApi } from '@/api/modules/headquarters/analysis'
 export async function downloadHeadquarters(
     kind: 'distribution' | 'outcomes' | 'risk',
     query: Record<string, unknown>,

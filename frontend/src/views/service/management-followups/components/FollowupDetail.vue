@@ -3,8 +3,12 @@ import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
-import { managementApi } from '@/api/modules/management'
-import { followupStatus, followupAction, type Followup } from '@/api/management-types'
+import { managementApi } from '@/api/modules/service/management-followups'
+import {
+    followupStatus,
+    followupAction,
+    type Followup,
+} from '@/api/modules/service/management-types'
 import { formatDateTime } from '@/utils/dateTime'
 const props = defineProps<{ row: Followup }>(),
     emit = defineEmits<{ changed: []; edit: [] }>(),

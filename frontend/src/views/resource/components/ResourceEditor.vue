@@ -2,7 +2,7 @@
 import RegionSelect from '@/components/RegionSelect.vue'
 import { computed, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
-import type { ResourceInput, ResourceCandidates } from '@/api/resource-types'
+import type { ResourceInput, ResourceCandidates } from '@/api/modules/resource/types'
 import { validateForm } from '@/utils/businessValidation'
 const model = defineModel<ResourceInput>({ required: true })
 const props = defineProps<{

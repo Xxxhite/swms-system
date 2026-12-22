@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { statusTag } from '@/utils/statusTag'
 import PageHeader from '@/components/PageHeader.vue'
-import { regionText } from '@/api/region-types'
+import { regionText } from '@/api/modules/region/types'
 import RegionSelect from '@/components/RegionSelect.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsivePagination from '@/components/ResponsivePagination.vue'
@@ -10,7 +10,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
-import { resourceApi } from '@/api/modules/resource'
+import { resourceApi } from '@/api/modules/resource/index'
 import {
     emptyResource,
     resourceStatus,
@@ -19,7 +19,7 @@ import {
     type ResourceCandidates,
     type ResourceInput,
     type LegacyContract,
-} from '@/api/resource-types'
+} from '@/api/modules/resource/types'
 import { useTableSort } from '@/utils/tableSort'
 import { useMock } from '@/api/config'
 import ResourceEditor from './components/ResourceEditor.vue'

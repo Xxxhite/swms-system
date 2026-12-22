@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { reactive } from 'vue'
 import { sortTableRows, useTableSort, type SortQuery } from '../src/utils/tableSort'
 import { organizationTree } from '../src/views/system/shared'
-import { useUserList } from '../src/views/system/users/useUserList'
+import { useUserList } from '../src/views/system/personnel/useUserList'
 
 describe('表格排序与查询联动', () => {
     test('切换列返回第一页；取消和重置恢复表头及参数，避免重复查询', () => {

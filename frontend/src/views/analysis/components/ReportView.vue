@@ -4,13 +4,13 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useMock } from '@/api/config'
 import { analysisApi } from '@/api/modules/analysis'
-import { projectApi } from '@/api/modules/project'
+import { projectApi } from '@/api/modules/service/contract-package-projects'
 import type {
     ReportKind,
     ManagementReport,
     ManagementQuery,
     ReportRow,
-} from '@/api/management-types'
+} from '@/api/modules/service/management-types'
 import FilterPanel from '@/components/FilterPanel.vue'
 import RegionSelect from '@/components/RegionSelect.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'

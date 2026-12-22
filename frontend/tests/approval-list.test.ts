@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import type { ApprovalTask, BusinessQuery } from '../src/api/business-types'
+import type { ApprovalTask, BusinessQuery } from '../src/api/modules/service/contract-package-types'
 import type { PageResult } from '../src/api/types'
-import { useApprovalList } from '../src/views/approval/useApprovalList'
+import { useApprovalList } from '../src/views/service/approvals/useApprovalList'
 
 function task(id: number): ApprovalTask {
     return {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { captureLocation } from '../src/utils/geolocation'
-import { createParticipationClient } from '../src/api/participation-client'
+import { createParticipationClient } from '../src/api/modules/service/participation-client'
 import {
     executionRoutes,
     LAYOUT_NAME,

@@ -2,8 +2,8 @@
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { taskApi } from '@/api/modules/task'
-import { emptyCandidates, splitAmount, type PlanInput } from '@/api/task-types'
+import { taskApi } from '@/api/modules/service/tasks'
+import { emptyCandidates, splitAmount, type PlanInput } from '@/api/modules/service/task-types'
 import { useMock } from '@/api/config'
 const model = defineModel<PlanInput>({ required: true })
 const props = defineProps<{ locked?: boolean }>()

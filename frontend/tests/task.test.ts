@@ -5,7 +5,7 @@ import {
     emptyTask,
     toBusinessInput,
     taskStatusLabel,
-} from '../src/api/task-types'
+} from '../src/api/modules/service/task-types'
 import { PERM } from '../src/api/permissions'
 import { filterMenuTree, menuTree, menuToRoutes } from '../src/router/routes'
 test('计划均分保留百分位尾差，业务时间固定UTC+8', () => {

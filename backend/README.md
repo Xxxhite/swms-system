@@ -67,6 +67,8 @@ bun run db:preflight --database=swms_test_b16_rehearsal --hq-user=project_manage
 命令不会迁移、初始化、授予权限、修改数据或输出密码／私有路径。
 `db:seed:headquarters-permissions` 与 `db:seed:knowledge-permissions` **执行即写入权限目录**，不分配角色或账号；不得作为预览命令。岗位及权限需单独核对。
 
+本机虚构演示增量初始化见 [DEMO-FEATURES.md](DEMO-FEATURES.md)。
+
 ## 源码与数据
 
 - `src/app.ts` 装配应用，`src/index.ts` 启动监听。

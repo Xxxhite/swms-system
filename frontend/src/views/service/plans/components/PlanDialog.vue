@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { planApi } from '@/api/modules/service/plans'
-import { businessDay, type Plan, type PlanInput } from '@/api/modules/service/task-types'
+import { businessDay, type Plan, type PlanInput } from '@/api/modules/service/service-task-types'
 import PlanEditor from './PlanEditor.vue'
 const open = defineModel<boolean>({ required: true })
 const props = defineProps<{ plan?: Plan }>(),

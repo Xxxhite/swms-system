@@ -4,14 +4,11 @@ import type {
     ReportKind,
     ManagementQuery,
     ManagementReport,
-} from '@/api/modules/service/management-types'
+} from '@/api/modules/service/management-report-types'
 import { http } from '@/api/request'
 import type { PageResult } from '@/api/types'
-import {
-    queryParams,
-    type BusinessQuery,
-    type Progress,
-} from '@/api/modules/service/contract-package-types'
+import { queryParams, type BusinessQuery } from '@/api/modules/service/contract-package-types'
+import { type Progress } from '@/api/modules/service/service-record-types'
 /** 查询与导出共用筛选参数，下载仍通过鉴权请求客户端。 */
 export const analysisApi = {
     quality: (kind: QualityKind, q: Record<string, unknown>): Promise<QualityReport> =>

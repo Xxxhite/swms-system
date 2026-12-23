@@ -1,4 +1,4 @@
-import type { BusinessState } from "@/modules/project/project.repository"
+import type { BusinessState } from "@/modules/contract-package/contract-package.repository"
 import type { CalculationMode, OutcomeMeasure } from "@/db/schema/outcome"
 import { aggregateMeasures } from "./outcome.calculation"
 import { decimalText, decimalUnits } from "@/utils/decimal"

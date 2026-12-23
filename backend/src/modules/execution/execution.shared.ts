@@ -3,8 +3,8 @@ import { assertVersion, type Actor } from "@/utils/authorization"
 import type {
   BusinessConnection,
   BusinessState,
-  ProjectRepository,
-} from "@/modules/project/project.repository"
+  ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
 import type { ExecutionPolicy } from "@/db/schema"
 import { defaultPolicy } from "./evidence/execution-geo"
 import type { ExecutionTask } from "./execution.authorization"
@@ -22,14 +22,14 @@ export async function safeExecution<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 export function executionWrite<T>(
-  repository: ProjectRepository,
+  repository: ContractPackageRepository,
   actor: Actor,
   work: (tx: BusinessConnection, data: BusinessState, current: Actor) => Promise<T>,
 ) {
   return safeExecution(() => repository.write(actor, work))
 }
 export function executionRead<T>(
-  repository: ProjectRepository,
+  repository: ContractPackageRepository,
   actor: Actor,
   work: (data: BusinessState) => Promise<T> | T,
 ) {

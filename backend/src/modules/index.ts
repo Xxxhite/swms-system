@@ -19,25 +19,25 @@ import { createHeadquartersOutcomeRoutes } from "./headquarters/delivery/headqua
 import { createHeadquartersPlanRoutes } from "./headquarters/delivery/headquarters-plan.route"
 import { createHeadquartersRoutes } from "./headquarters/project/headquarters.route"
 import { createFeedbackRoutes } from "./feedback/feedback.route"
-import { createManagementRoutes } from "./management/management.route"
+import { createManagementFollowupRoutes } from "./management-followup/management-followup.route"
 import { createDashboardRoutes } from "./dashboard/dashboard.route"
 import { createRegistrationRoutes } from "./execution/registration/registration.route"
 import { createRegionRoutes } from "./region/region.route"
 import { createOutcomeRoutes } from "./outcome/outcome.route"
 import { createExecutionRoutes } from "./execution/execution.route"
 import { createParticipationRoutes } from "./execution/registration/participation.route"
-import { createTaskRoutes } from "./task/task.route"
-import { createPlanRoutes } from "./task/plan.route"
+import { createServiceTaskRoutes } from "./service-task/service-task.route"
+import { createPlanRoutes } from "./service-task/plan.route"
 import { createResourceRoutes } from "./resource/resource.route"
 import { createFileRoutes } from "./file/file.route"
-import { createProjectRoutes } from "./project/project.route"
-import { createServiceRoutes } from "./service/service.route"
+import { createContractPackageRoutes } from "./contract-package/contract-package.route"
+import { createServiceRecordRoutes } from "./service-record/service-record.route"
 import { createApprovalRoutes } from "./approval/approval.route"
 import { createAnalysisRoutes } from "./analysis/analysis.route"
 import type { AnyElysia } from "elysia"
 import { createAuthRoutes } from "./auth/auth.route"
 import { createIdentityRoutes } from "./identity/identity.route"
-import { createSystemRoutes } from "./system/system.route"
+import { createAuditLogRoutes } from "./audit-log/audit-log.route"
 
 /**
  * 业务模块注册入口，由 app.ts 统一挂载。
@@ -56,7 +56,7 @@ import { createSystemRoutes } from "./system/system.route"
  */
 export const modules: AnyElysia[] = [
   createFeedbackRoutes(),
-  createManagementRoutes(),
+  createManagementFollowupRoutes(),
   createDashboardRoutes(),
   createHeadquartersRoutes(),
   createKnowledgeCatalogRoutes(),
@@ -81,18 +81,18 @@ export const modules: AnyElysia[] = [
   createRegistrationRoutes(),
   createRegionRoutes(),
   createAuthRoutes(),
-  createTaskRoutes(),
+  createServiceTaskRoutes(),
   createOutcomeRoutes(),
   createExecutionRoutes(),
   createParticipationRoutes(),
   createPlanRoutes(),
   createIdentityRoutes(),
-  createSystemRoutes(),
+  createAuditLogRoutes(),
   createResourceRoutes(),
-  createProjectRoutes(),
-  createProjectRoutes(undefined, undefined, "/service/contract-package-projects"),
-  createServiceRoutes(),
-  createServiceRoutes(undefined, undefined, "records"),
+  createContractPackageRoutes(),
+  createContractPackageRoutes(undefined, undefined, "/service/contract-package-projects"),
+  createServiceRecordRoutes(),
+  createServiceRecordRoutes(undefined, undefined, "records"),
   createApprovalRoutes(),
   createAnalysisRoutes(),
   createFileRoutes(),

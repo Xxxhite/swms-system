@@ -1,5 +1,5 @@
 import { t, type Static } from "elysia"
-import { quantity, shortText } from "@/modules/project/project.validation"
+import { quantity, shortText } from "@/modules/contract-package/contract-package.validation"
 const id = t.Integer({ minimum: 1 })
 export const registrationBody = t.Object({
   requestKey: shortText(64, "请求标识"),

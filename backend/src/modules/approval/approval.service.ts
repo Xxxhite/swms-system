@@ -6,12 +6,18 @@ import { assertVersion, requirePermission, type Actor } from "@/utils/authorizat
 import { assertBusinessAccess } from "@/utils/business-scope"
 import { AppError } from "@/utils/errors"
 import { businessAudit } from "@/utils/business-audit"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
 import { sortRows } from "@/utils/list-sort"
-import { pageResult, type BusinessQuery } from "@/modules/project/project.validation"
+import {
+  pageResult,
+  type BusinessQuery,
+} from "@/modules/contract-package/contract-package.validation"
 /** 服务档案审批服务：实际任务关系授予最小快照访问，不扩大整个项目的统计范围。 */
 export class ApprovalService {
-  constructor(readonly repository: ProjectRepository = projectRepository) {}
+  constructor(readonly repository: ContractPackageRepository = contractPackageRepository) {}
   /** 本人待办和已办列表；开发全局查看另行允许只读。 */
   tasks(actor: Actor, q: BusinessQuery) {
     requirePermission(actor, "service:monthly:approve")

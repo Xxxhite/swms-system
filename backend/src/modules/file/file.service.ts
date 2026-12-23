@@ -5,8 +5,11 @@ import { requirePermission, type Actor } from "@/utils/authorization"
 import { assertBusinessAccess, canMaintainProject } from "@/utils/business-scope"
 import { AppError } from "@/utils/errors"
 import { businessAudit } from "@/utils/business-audit"
-import { ProjectRepository, projectRepository } from "@/modules/project/project.repository"
-import { manageProject, visibleTeams } from "@/modules/project/project.service"
+import {
+  ContractPackageRepository,
+  contractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
+import { manageProject, visibleTeams } from "@/modules/contract-package/contract-package.service"
 import { contractFileType } from "./file.validation"
 /** 只输出附件展示字段，磁盘存储键和校验值不发送至浏览器。 */
 function fileDto(file: {
@@ -27,7 +30,7 @@ function fileDto(file: {
 /** 合同多附件服务：鉴权、持久化、下载及审计复用业务事务。 */
 export class FileService {
   constructor(
-    readonly repository: ProjectRepository = projectRepository,
+    readonly repository: ContractPackageRepository = contractPackageRepository,
     readonly directory = env.uploadDir,
   ) {}
   list(actor: Actor, projectId: number) {

@@ -1,14 +1,14 @@
 import { createHash, createHmac, randomBytes } from "node:crypto"
 import {
-  projectRepository,
-  type ProjectRepository,
+  contractPackageRepository,
+  type ContractPackageRepository,
   type BusinessState,
-} from "@/modules/project/project.repository"
+} from "@/modules/contract-package/contract-package.repository"
 import { actorFrom } from "@/modules/identity/identity.service"
 import type { Actor } from "@/utils/authorization"
 import { AppError, ErrorCode } from "@/utils/errors"
 import { businessAudit } from "@/utils/business-audit"
-import { fingerprint } from "@/modules/task/task-calendar"
+import { fingerprint } from "@/modules/service-task/service-task-calendar"
 import { env } from "@/utils/env"
 import { executionTask } from "../execution.authorization"
 import {
@@ -83,7 +83,7 @@ function publicCredential(data: BusinessState, hash: string, now: Date) {
 }
 export class CredentialService {
   constructor(
-    readonly repository: ProjectRepository = projectRepository,
+    readonly repository: ContractPackageRepository = contractPackageRepository,
     readonly now: () => Date = () => new Date(),
   ) {}
   issue(

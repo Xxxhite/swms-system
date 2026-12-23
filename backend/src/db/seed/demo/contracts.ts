@@ -1,13 +1,13 @@
 import type { Database } from "@/modules/identity/identity.repository"
 import { IdentityRepository } from "@/modules/identity/identity.repository"
 import { IdentityService } from "@/modules/identity/identity.service"
-import { ProjectRepository } from "@/modules/project/project.repository"
-import { ProjectService } from "@/modules/project/project.service"
-import { ServiceService } from "@/modules/service/service.service"
-import { MonthlyChangeService } from "@/modules/service/monthly-change.service"
+import { ContractPackageRepository } from "@/modules/contract-package/contract-package.repository"
+import { ContractPackageService } from "@/modules/contract-package/contract-package.service"
+import { ServiceRecordService } from "@/modules/service-record/service-record.service"
+import { ServiceRecordChangeService } from "@/modules/service-record/service-record-change.service"
 import { ApprovalService } from "@/modules/approval/approval.service"
 import { FileService } from "@/modules/file/file.service"
-import { subtractMonths } from "@/modules/service/indicator-calculation"
+import { subtractMonths } from "@/modules/service-record/indicator-calculation"
 import { samplePdf } from "./pdf"
 import type { seedDemoPeople } from "./people"
 
@@ -17,10 +17,10 @@ export async function seedBaseContracts(
   uploadDir: string,
 ) {
   const identities = new IdentityService(new IdentityRepository(tx))
-  const repository = new ProjectRepository(tx)
-  const projects = new ProjectService(repository)
-  const records = new ServiceService(repository)
-  const changes = new MonthlyChangeService(repository)
+  const repository = new ContractPackageRepository(tx)
+  const projects = new ContractPackageService(repository)
+  const records = new ServiceRecordService(repository)
+  const changes = new ServiceRecordChangeService(repository)
   const approvals = new ApprovalService(repository)
   const files = new FileService(repository, uploadDir)
   const approved: Array<{ id: number; username: string }> = []

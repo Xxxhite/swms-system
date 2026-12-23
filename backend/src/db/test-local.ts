@@ -31,7 +31,7 @@ try {
     env,
   )
 } finally {
-  const reset = await run(["run", "db:reset:defense"], process.env)
+  const reset = await run(["run", "db:reset"], process.env)
   if (reset !== 0) code = reset
 }
 if (code === 0)

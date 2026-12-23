@@ -2,8 +2,12 @@
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { taskApi } from '@/api/modules/service/tasks'
-import { emptyCandidates, splitAmount, type PlanInput } from '@/api/modules/service/task-types'
+import { serviceTaskApi } from '@/api/modules/service/service-task'
+import {
+    emptyCandidates,
+    splitAmount,
+    type PlanInput,
+} from '@/api/modules/service/service-task-types'
 
 const model = defineModel<PlanInput>({ required: true })
 const props = defineProps<{ locked?: boolean }>()
@@ -54,7 +58,7 @@ function valid() {
 defineExpose({ valid })
 onMounted(async () => {
     try {
-        candidates.value = await taskApi.candidates()
+        candidates.value = await serviceTaskApi.candidates()
     } catch {
         /* 请求层提示 */
     }

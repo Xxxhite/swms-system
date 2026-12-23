@@ -2,7 +2,7 @@
 import { statusTag } from '@/utils/statusTag'
 import PageHeader from '@/components/PageHeader.vue'
 import { useUserStore } from '@/stores/user'
-import OutcomeReview from '@/views/service/tasks/components/OutcomeReview.vue'
+import OutcomeReview from '@/views/service/service-task/components/OutcomeReview.vue'
 import { outcomeApi } from '@/api/modules/service/outcome'
 import type { OutcomePreview } from '@/api/modules/service/outcome-types'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
@@ -17,11 +17,11 @@ import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 
 import { approvalApi } from '@/api/modules/service/approvals'
+import { businessStatus } from '@/api/modules/service/contract-package-types'
 import {
-    businessStatus,
     type ApprovalTask,
     type ApprovalInstance,
-} from '@/api/modules/service/contract-package-types'
+} from '@/api/modules/service/service-record-types'
 import { formatDateTime } from '@/utils/dateTime'
 const route = useRoute(),
     store = useUserStore()

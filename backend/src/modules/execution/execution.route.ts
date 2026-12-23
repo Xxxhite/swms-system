@@ -1,8 +1,11 @@
 import { Elysia, t } from "elysia"
 import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
-import { idParam, shortText } from "@/modules/project/project.validation"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
+import { idParam, shortText } from "@/modules/contract-package/contract-package.validation"
 import { ok } from "@/utils/response"
 import { env } from "@/utils/env"
 import { ExecutionService } from "./execution.service"
@@ -22,7 +25,7 @@ const id = t.Integer({ minimum: 1 }),
   numeric = t.Numeric({ minimum: 1, multipleOf: 1 }),
   taskParams = t.Object({ ...idParam.properties, childId: numeric })
 export function createExecutionRoutes(
-  repository: ProjectRepository = projectRepository,
+  repository: ContractPackageRepository = contractPackageRepository,
   identities: IdentityService = identityService,
   now: () => Date = () => new Date(),
   directory?: string,

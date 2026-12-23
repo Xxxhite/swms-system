@@ -8,7 +8,7 @@ import {
   evaluationApplicable,
 } from "@/modules/resource/resource.evaluation.authorization"
 import { relationship } from "@/modules/resource/resource.service"
-import { fingerprint, businessDate } from "@/modules/task/task-calendar"
+import { fingerprint, businessDate } from "@/modules/service-task/service-task-calendar"
 import type { QualityKind, QualityQuery } from "./quality.validation"
 export const ratingLabels = {
   SATISFIED: "满意",

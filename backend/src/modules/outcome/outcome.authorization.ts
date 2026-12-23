@@ -1,8 +1,8 @@
-import type { BusinessState } from "@/modules/project/project.repository"
+import type { BusinessState } from "@/modules/contract-package/contract-package.repository"
 import { assertVersion, requirePermission, type Actor } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
 import { executionTask, actualArranger } from "@/modules/execution/execution.authorization"
-import { assertCurrentMembership } from "@/modules/service/service.service"
+import { assertCurrentMembership } from "@/modules/service-record/service-record.service"
 
 export function outcomeAccess(
   data: BusinessState,

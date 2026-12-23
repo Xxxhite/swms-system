@@ -9,9 +9,9 @@ import * as s from "@/db/schema"
 import { requirePermission, assertVersion, type Actor } from "@/utils/authorization"
 import { canMaintainProject, isManagement } from "@/utils/business-scope"
 import { AppError } from "@/utils/errors"
-import { businessToday } from "@/modules/service/indicator-calculation"
+import { businessToday } from "@/modules/service-record/indicator-calculation"
 import { sortRows } from "@/utils/list-sort"
-import { pageResult } from "@/modules/project/project.validation"
+import { pageResult } from "@/modules/contract-package/contract-package.validation"
 import {
   ResourceRepository,
   resourceRepository,

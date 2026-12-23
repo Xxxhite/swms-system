@@ -2,11 +2,11 @@ import { beforeAll, describe, expect, test } from "bun:test"
 import { and, eq } from "drizzle-orm"
 import * as s from "@/db/schema"
 import {
-  ProjectRepository,
+  ContractPackageRepository,
   type BusinessConnection,
   type BusinessState,
-} from "@/modules/project/project.repository"
-import { ProjectService } from "@/modules/project/project.service"
+} from "@/modules/contract-package/contract-package.repository"
+import { ContractPackageService } from "@/modules/contract-package/contract-package.service"
 import { IdentityService } from "@/modules/identity/identity.service"
 import { IdentityRepository, type Database } from "@/modules/identity/identity.repository"
 import type { Actor } from "@/utils/authorization"
@@ -231,7 +231,7 @@ export function registerResourceTests(
     test("R03快捷建档、合同快照、两合同同资源与回滚", async () => {
       const identities = new IdentityService(new IdentityRepository(context().database)),
         actor = await identities.actor(managerId)
-      const projects = new ProjectService(new ProjectRepository(context().database))
+      const projects = new ContractPackageService(new ContractPackageRepository(context().database))
       const input = {
         code: "b1-contract-one",
         name: "资源合同测试",
@@ -287,7 +287,7 @@ export function registerResourceTests(
           })
         ).code,
       ).toBe(4000)
-      class FailureRepository extends ProjectRepository {
+      class FailureRepository extends ContractPackageRepository {
         override write<T>(
           who: Actor,
           work: (tx: BusinessConnection, data: BusinessState, current: Actor) => Promise<T>,
@@ -312,7 +312,7 @@ export function registerResourceTests(
           )
         }
       }
-      const failing = new ProjectService(new FailureRepository(context().database))
+      const failing = new ContractPackageService(new FailureRepository(context().database))
       let failure: unknown
       try {
         await failing.contract(

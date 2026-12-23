@@ -1,9 +1,13 @@
-import type { BusinessState } from "@/modules/project/project.repository"
+import type { BusinessState } from "@/modules/contract-package/contract-package.repository"
 import type { Actor } from "@/utils/authorization"
 import { requirePermission } from "@/utils/authorization"
 import { responsibleFor } from "@/utils/business-scope"
-import { taskReadable, taskManage, qualifiedStaff } from "@/modules/task/task.authorization"
-import { businessDate } from "@/modules/task/task-calendar"
+import {
+  taskReadable,
+  taskManage,
+  qualifiedStaff,
+} from "@/modules/service-task/service-task.authorization"
+import { businessDate } from "@/modules/service-task/service-task-calendar"
 import { AppError } from "@/utils/errors"
 export type ExecutionTask = BusinessState["scheduling"]["tasks"][number]
 export function executionTask(

@@ -10,7 +10,7 @@ import {
 } from "drizzle-orm/mysql-core"
 import { users } from "./identity"
 import { businessTimestamps } from "./shared"
-import { monthlyReports } from "./contract/records"
+import { monthlyReports } from "./contract-package/records"
 /** 服务档案变更表：保存更正、撤销或恢复的前后值及原因，在途槽位禁止重复申请。 */
 export const monthlyReportChanges = mysqlTable("service_record_changes", {
   id: int("id", { unsigned: true }).autoincrement().primaryKey(),

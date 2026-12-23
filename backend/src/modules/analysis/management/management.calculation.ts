@@ -2,16 +2,19 @@ import { canMaintainProject, isManagement } from "@/utils/business-scope"
 import type { Actor } from "@/utils/authorization"
 import { requirePermission } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
-import { ServiceService, canReadReport } from "@/modules/service/service.service"
-import { applicablePlan } from "@/modules/task/plan.service"
+import {
+  ServiceRecordService,
+  canReadReport,
+} from "@/modules/service-record/service-record.service"
+import { applicablePlan } from "@/modules/service-task/plan.service"
 import { outcomeTaskState } from "@/modules/outcome/outcome.status"
-import { taskReadable } from "@/modules/task/task.authorization"
-import { businessDate, dateValid, fingerprint } from "@/modules/task/task-calendar"
+import { taskReadable } from "@/modules/service-task/service-task.authorization"
+import { businessDate, dateValid, fingerprint } from "@/modules/service-task/service-task-calendar"
 import { canReadResource, relationship } from "@/modules/resource/resource.service"
 import { regionMatches, validateRegionQuery, regionDisplay } from "@/modules/region/region.shared"
 import { matchesRecordChange, isHandledApproval } from "@/modules/approval/approval-link"
 import { decimalUnits, decimalText } from "@/utils/decimal"
-import type { ManagementState } from "@/modules/management/management.repository"
+import type { ManagementState } from "@/modules/management-followup/management-followup.repository"
 import type { ReportKind, ReportQuery } from "./management.validation"
 export type ReportRow = {
   key: string
@@ -180,7 +183,7 @@ export function calculateReport(
     ]
     basis =
       "按当前有效已批准档案的业务日期回算；人数去重、工时取并集。阶段只比较已到期目标，合同与团队不相加；待审不计正式量。"
-    rows = new ServiceService().progressRows(data, actor, q).map((r) => {
+    rows = new ServiceRecordService().progressRows(data, actor, q).map((r) => {
       const target = data.targets.find(
         (t) => t.indicatorId === r.indicatorId && t.teamId === r.teamId,
       )

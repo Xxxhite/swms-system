@@ -1,6 +1,6 @@
 import { http } from '@/api/request'
 import type { PageResult } from '@/api/types'
-import type { Plan, PlanInput } from '@/api/modules/service/task-types'
+import type { Plan, PlanInput } from '@/api/modules/service/service-task-types'
 export const planApi = {
     list: (query: Record<string, unknown>): Promise<PageResult<Plan>> =>
         http.get('/service/plans', query),

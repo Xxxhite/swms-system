@@ -11,9 +11,9 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core"
 import { users } from "./identity"
-import { projects } from "./contract/project"
+import { projects } from "./contract-package/project"
 import { businessTimestamps } from "./shared"
-import { serviceTasks } from "./task"
+import { serviceTasks } from "./service-task"
 
 export interface ExecutionPolicy {
   locationCheckEnabled?: boolean

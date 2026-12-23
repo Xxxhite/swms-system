@@ -2,12 +2,12 @@ import { env } from "@/utils/env"
 import { beforeAll, describe, expect, test } from "bun:test"
 import { and, eq } from "drizzle-orm"
 import * as s from "@/db/schema/index"
-import { businessDate, nextDay } from "@/modules/task/task-calendar"
+import { businessDate, nextDay } from "@/modules/service-task/service-task-calendar"
 import {
-  ProjectRepository,
+  ContractPackageRepository,
   type BusinessConnection,
   type BusinessState,
-} from "@/modules/project/project.repository"
+} from "@/modules/contract-package/contract-package.repository"
 import { IdentityRepository, type Database } from "@/modules/identity/identity.repository"
 import { IdentityService } from "@/modules/identity/identity.service"
 import type { Actor } from "@/utils/authorization"
@@ -437,7 +437,7 @@ export function registerRegistrationTests(
       const id = await create([ids[1]!]),
         body = await input(id),
         db = context().database
-      class FailingRepository extends ProjectRepository {
+      class FailingRepository extends ContractPackageRepository {
         override write<T>(
           actor: Actor,
           work: (tx: BusinessConnection, data: BusinessState, current: Actor) => Promise<T>,

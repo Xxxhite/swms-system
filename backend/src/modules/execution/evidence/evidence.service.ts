@@ -2,10 +2,10 @@ import { outcomeAccess } from "@/modules/outcome/outcome.authorization"
 import { mkdir, unlink } from "node:fs/promises"
 import { basename, resolve } from "node:path"
 import {
-  projectRepository,
-  type ProjectRepository,
+  contractPackageRepository,
+  type ContractPackageRepository,
   type BusinessState,
-} from "@/modules/project/project.repository"
+} from "@/modules/contract-package/contract-package.repository"
 import { requirePermission, type Actor } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
 import { env } from "@/utils/env"
@@ -67,7 +67,7 @@ export function evidenceAllowed(data: BusinessState, actor: Actor, f: Evidence) 
 }
 export class EvidenceService {
   constructor(
-    readonly repository: ProjectRepository = projectRepository,
+    readonly repository: ContractPackageRepository = contractPackageRepository,
     readonly directory = env.executionUploadDir,
     readonly now: () => Date = () => new Date(),
   ) {}

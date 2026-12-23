@@ -1,4 +1,4 @@
-import type { BusinessState } from "@/modules/project/project.repository"
+import type { BusinessState } from "@/modules/contract-package/contract-package.repository"
 /** 旧审批必须同时对应原始变更、原月报和迁移标识，防止不同业务复用数字编号。 */
 export function matchesRecordChange(
   data: BusinessState,

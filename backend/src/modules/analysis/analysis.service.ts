@@ -1,19 +1,25 @@
-import { ManagementRepository } from "@/modules/management/management.repository"
+import { ManagementFollowupRepository } from "@/modules/management-followup/management-followup.repository"
 import { calculateReport } from "./management/management.calculation"
 import { exportManagement } from "./management/management.export"
 import type { ReportKind, ReportQuery } from "./management/management.validation"
 import { AppError } from "@/utils/errors"
 import { requirePermission } from "@/utils/authorization"
-import { ServiceService } from "@/modules/service/service.service"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
-import { pageResult, type BusinessQuery } from "@/modules/project/project.validation"
+import { ServiceRecordService } from "@/modules/service-record/service-record.service"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
+import {
+  pageResult,
+  type BusinessQuery,
+} from "@/modules/contract-package/contract-package.validation"
 import type { Actor } from "@/utils/authorization"
 import { exportIndicators } from "./analysis.export"
 /** 预警和导出复用同一范围及计算服务，导出不受当前页码限制。 */
 export class AnalysisService {
-  readonly service: ServiceService
-  constructor(repository: ProjectRepository = projectRepository) {
-    this.service = new ServiceService(repository)
+  readonly service: ServiceRecordService
+  constructor(repository: ContractPackageRepository = contractPackageRepository) {
+    this.service = new ServiceRecordService(repository)
   }
   management(
     actor: Actor,
@@ -21,7 +27,7 @@ export class AnalysisService {
     q: ReportQuery,
     mode: "query" | "details" | "export" = "query",
   ) {
-    return new ManagementRepository(this.service.repository.database).run(
+    return new ManagementFollowupRepository(this.service.repository.database).run(
       actor,
       false,
       async (data) => {

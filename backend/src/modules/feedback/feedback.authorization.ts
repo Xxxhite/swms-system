@@ -5,8 +5,8 @@ import {
   canDetail,
   type ExecutionTask,
 } from "@/modules/execution/execution.authorization"
-import { qualifiedStaff } from "@/modules/task/task.authorization"
-import { businessDate } from "@/modules/task/task-calendar"
+import { qualifiedStaff } from "@/modules/service-task/service-task.authorization"
+import { businessDate } from "@/modules/service-task/service-task-calendar"
 import { AppError } from "@/utils/errors"
 import type { FeedbackState } from "./feedback.repository"
 export function feedbackTask(data: FeedbackState, actor: Actor, id: number) {

@@ -1,8 +1,11 @@
 import type { Actor } from "@/utils/authorization"
 import { assertVersion } from "@/utils/authorization"
-import { businessDate, dateValid, fingerprint } from "@/modules/task/task-calendar"
+import { businessDate, dateValid, fingerprint } from "@/modules/service-task/service-task-calendar"
 import { AppError } from "@/utils/errors"
-import { canReadFollowup, actualManager } from "@/modules/management/management.authorization"
+import {
+  canReadFollowup,
+  actualManager,
+} from "@/modules/management-followup/management-followup.authorization"
 import { feedbackRepository, type FeedbackRepository } from "./feedback.repository"
 import { applicableFeedback, feedbackTask, feedbackOwner } from "./feedback.authorization"
 import { replay, qualityHistory } from "./feedback.history"

@@ -1,5 +1,5 @@
 import { t, type Static } from "elysia"
-import { quantity, shortText } from "@/modules/project/project.validation"
+import { quantity, shortText } from "@/modules/contract-package/contract-package.validation"
 export const calculationModes = t.Union([
   t.Literal("MANUAL"),
   t.Literal("SCENES"),

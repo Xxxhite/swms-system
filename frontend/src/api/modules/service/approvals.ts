@@ -1,11 +1,10 @@
 import { http } from '@/api/request'
 import type { PageResult } from '@/api/types'
+import { queryParams, type BusinessQuery } from '@/api/modules/service/contract-package-types'
 import {
-    queryParams,
-    type BusinessQuery,
     type ApprovalTask,
     type ApprovalInstance,
-} from '@/api/modules/service/contract-package-types'
+} from '@/api/modules/service/service-record-types'
 /** 审批接口只发送当前任务版本及意见，实际审批人由服务端确认。 */
 export const approvalApi = {
     tasks: (q: BusinessQuery): Promise<PageResult<ApprovalTask>> =>

@@ -5,12 +5,12 @@ import type { Database } from "@/modules/identity/identity.repository"
 import { IdentityRepository } from "@/modules/identity/identity.repository"
 import { IdentityService } from "@/modules/identity/identity.service"
 import {
-  ProjectRepository,
+  ContractPackageRepository,
   type BusinessConnection,
   type BusinessState,
-} from "@/modules/project/project.repository"
+} from "@/modules/contract-package/contract-package.repository"
 import type { Actor } from "@/utils/authorization"
-import { businessDate, nextDay } from "@/modules/task/task-calendar"
+import { businessDate, nextDay } from "@/modules/service-task/service-task-calendar"
 import { env } from "@/utils/env"
 import { grantExecutionPermissions } from "./execution.seed"
 import { ExecutionService } from "./execution.service"
@@ -676,7 +676,7 @@ export function registerExecutionTests(
           (f: { id: number }) => f.id === file.data.id,
         ).boundKind,
       ).toBeNull()
-      class Failing extends ProjectRepository {
+      class Failing extends ContractPackageRepository {
         override write<T>(
           actor: Actor,
           work: (tx: BusinessConnection, data: BusinessState, current: Actor) => Promise<T>,
@@ -777,7 +777,7 @@ export function registerExecutionTests(
     test("V06开场写入故障整体回滚，无孤立执行与原始事件", async () => {
       const id = await create(),
         db = context().database
-      class Failing extends ProjectRepository {
+      class Failing extends ContractPackageRepository {
         override write<T>(
           actor: Actor,
           work: (tx: BusinessConnection, data: BusinessState, current: Actor) => Promise<T>,

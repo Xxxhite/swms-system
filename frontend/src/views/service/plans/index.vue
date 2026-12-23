@@ -7,8 +7,8 @@ import FilterPanel from '@/components/FilterPanel.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { planApi } from '@/api/modules/service/plans'
-import { taskApi } from '@/api/modules/service/tasks'
-import { emptyCandidates, type Plan } from '@/api/modules/service/task-types'
+import { serviceTaskApi } from '@/api/modules/service/service-task'
+import { emptyCandidates, type Plan } from '@/api/modules/service/service-task-types'
 import { PERM } from '@/api/permissions'
 
 import { useUserStore } from '@/stores/user'
@@ -59,7 +59,7 @@ function reset() {
 onMounted(async () => {
     void load()
     try {
-        candidates.value = await taskApi.candidates()
+        candidates.value = await serviceTaskApi.candidates()
     } catch {
         /* 请求层提示 */
     }

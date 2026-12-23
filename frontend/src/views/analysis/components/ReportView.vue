@@ -5,13 +5,13 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 
 import { analysisApi } from '@/api/modules/analysis'
-import { projectApi } from '@/api/modules/service/contract-package-projects'
+import { contractPackageApi } from '@/api/modules/service/contract-package'
 import type {
     ReportKind,
     ManagementReport,
     ManagementQuery,
     ReportRow,
-} from '@/api/modules/service/management-types'
+} from '@/api/modules/service/management-report-types'
 import FilterPanel from '@/components/FilterPanel.vue'
 import RegionSelect from '@/components/RegionSelect.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
@@ -163,7 +163,7 @@ onMounted(async () => {
     void load()
     if (props.kind !== 'resources')
         try {
-            const options = await projectApi.filterOptions()
+            const options = await contractPackageApi.filterOptions()
             projects.value = options.projects ?? []
             teams.value = options.organizations
             fields.value = options.serviceFields

@@ -1,10 +1,10 @@
 import { createFeedbackRoutes } from "@/modules/feedback/feedback.route"
 import { FeedbackRepository } from "@/modules/feedback/feedback.repository"
 import { registerFeedbackTests } from "@/modules/feedback/feedback.integration"
-import { createManagementRoutes } from "@/modules/management/management.route"
-import { ManagementRepository } from "@/modules/management/management.repository"
+import { createManagementFollowupRoutes } from "@/modules/management-followup/management-followup.route"
+import { ManagementFollowupRepository } from "@/modules/management-followup/management-followup.repository"
 import { createDashboardRoutes } from "@/modules/dashboard/dashboard.route"
-import { registerManagementTests } from "@/modules/management/management.integration"
+import { registerManagementFollowupTests } from "@/modules/management-followup/management-followup.integration"
 import { registerRegistrationTests } from "@/modules/execution/registration/registration.integration"
 import { createRegistrationRoutes } from "@/modules/execution/registration/registration.route"
 import { registerRegionTests } from "@/modules/region/region.integration"
@@ -16,17 +16,17 @@ import { registerExecutionTests } from "@/modules/execution/execution.integratio
 import { registerOutcomeTests } from "@/modules/outcome/outcome.integration"
 import { createExecutionRoutes } from "@/modules/execution/execution.route"
 import { createParticipationRoutes } from "@/modules/execution/registration/participation.route"
-import { registerTaskTests } from "@/modules/task/task.integration"
-import { createTaskRoutes } from "@/modules/task/task.route"
-import { createPlanRoutes } from "@/modules/task/plan.route"
+import { registerServiceTaskTests } from "@/modules/service-task/service-task.integration"
+import { createServiceTaskRoutes } from "@/modules/service-task/service-task.route"
+import { createPlanRoutes } from "@/modules/service-task/plan.route"
 import { registerResourceTests } from "@/modules/resource/resource.integration"
 import { ResourceRepository } from "@/modules/resource/resource.repository"
 import { createResourceRoutes } from "@/modules/resource/resource.route"
 import { createFileRoutes } from "@/modules/file/file.route"
-import { registerProjectTests } from "@/modules/project/project.integration"
-import { ProjectRepository } from "@/modules/project/project.repository"
-import { createProjectRoutes } from "@/modules/project/project.route"
-import { createServiceRoutes } from "@/modules/service/service.route"
+import { registerContractPackageTests } from "@/modules/contract-package/contract-package.integration"
+import { ContractPackageRepository } from "@/modules/contract-package/contract-package.repository"
+import { createContractPackageRoutes } from "@/modules/contract-package/contract-package.route"
+import { createServiceRecordRoutes } from "@/modules/service-record/service-record.route"
 import { createApprovalRoutes } from "@/modules/approval/approval.route"
 import { createAnalysisRoutes } from "@/modules/analysis/analysis.route"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
@@ -40,7 +40,7 @@ import { errorHandler } from "@/plugins/error-handler"
 import { createAuthRoutes } from "@/modules/auth/auth.route"
 import { AuthRepository } from "@/modules/auth/auth.repository"
 import { AuthService } from "@/modules/auth/auth.service"
-import { createSystemRoutes } from "@/modules/system/system.route"
+import { createAuditLogRoutes } from "@/modules/audit-log/audit-log.route"
 import { createIdentityRoutes } from "./identity.route"
 import { IdentityRepository, type Database } from "./identity.repository"
 import { IdentityService } from "./identity.service"
@@ -132,46 +132,46 @@ describe.skipIf(!testDatabase)("本机 MySQL 身份集成", () => {
         api.use([
           createAuthRoutes(auth),
           createFeedbackRoutes(new FeedbackRepository(database), identities),
-          createManagementRoutes(new ManagementRepository(database), identities),
-          createDashboardRoutes(new ManagementRepository(database), identities),
+          createManagementFollowupRoutes(new ManagementFollowupRepository(database), identities),
+          createDashboardRoutes(new ManagementFollowupRepository(database), identities),
           createRegionRoutes(new RegionRepository(database), identities),
           createIdentityRoutes(identities),
-          createSystemRoutes(identities),
+          createAuditLogRoutes(identities),
           createExecutionRoutes(
-            new ProjectRepository(database),
+            new ContractPackageRepository(database),
             identities,
             () => executionNow ?? new Date(),
             "./storage/integration-execution",
           ),
           createParticipationRoutes(
-            new ProjectRepository(database),
+            new ContractPackageRepository(database),
             () => executionNow ?? new Date(),
           ),
-          createTaskRoutes(new ProjectRepository(database), identities),
+          createServiceTaskRoutes(new ContractPackageRepository(database), identities),
           createOutcomeRoutes(
-            new ProjectRepository(database),
+            new ContractPackageRepository(database),
             identities,
             "./storage/integration-execution",
           ),
-          createPlanRoutes(new ProjectRepository(database), identities),
+          createPlanRoutes(new ContractPackageRepository(database), identities),
           createResourceRoutes(new ResourceRepository(database), identities),
-          createProjectRoutes(new ProjectRepository(database), identities),
-          createProjectRoutes(
-            new ProjectRepository(database),
+          createContractPackageRoutes(new ContractPackageRepository(database), identities),
+          createContractPackageRoutes(
+            new ContractPackageRepository(database),
             identities,
             "/service/contract-package-projects",
           ),
           createFileRoutes(
-            new ProjectRepository(database),
+            new ContractPackageRepository(database),
             identities,
             "./storage/integration-contracts",
           ),
-          createServiceRoutes(new ProjectRepository(database), identities),
-          createServiceRoutes(new ProjectRepository(database), identities, "records"),
-          createApprovalRoutes(new ProjectRepository(database), identities),
-          createAnalysisRoutes(new ProjectRepository(database), identities),
+          createServiceRecordRoutes(new ContractPackageRepository(database), identities),
+          createServiceRecordRoutes(new ContractPackageRepository(database), identities, "records"),
+          createApprovalRoutes(new ContractPackageRepository(database), identities),
+          createAnalysisRoutes(new ContractPackageRepository(database), identities),
           createRegistrationRoutes(
-            new ProjectRepository(database),
+            new ContractPackageRepository(database),
             identities,
             () => executionNow ?? new Date(),
           ),
@@ -769,9 +769,9 @@ describe.skipIf(!testDatabase)("本机 MySQL 身份集成", () => {
     if (firstNull !== -1) expect(logs.slice(firstNull).every((r) => r.actorName == null)).toBe(true)
   })
   registerRegionTests(() => ({ database, handle }))
-  registerProjectTests(() => ({ database, handle }))
+  registerContractPackageTests(() => ({ database, handle }))
   registerResourceTests(() => ({ database, handle }))
-  registerTaskTests(() => ({ database, handle }))
+  registerServiceTaskTests(() => ({ database, handle }))
   registerExecutionTests(() => ({
     database,
     handle,
@@ -786,7 +786,7 @@ describe.skipIf(!testDatabase)("本机 MySQL 身份集成", () => {
       executionNow = at
     },
   }))
-  registerManagementTests(() => ({ database, handle }))
+  registerManagementFollowupTests(() => ({ database, handle }))
   registerFeedbackTests(() => ({ database, handle }))
   registerRegistrationTests(() => ({
     database,

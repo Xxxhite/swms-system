@@ -1,4 +1,7 @@
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
 import { requirePermission, assertVersion, type Actor } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
 import { businessAudit } from "@/utils/business-audit"
@@ -7,7 +10,7 @@ import { executionRead, executionWrite, bindEvidence, touchExecution } from "../
 import { exceptionLabels } from "../evidence/execution-geo"
 export class ExceptionService {
   constructor(
-    readonly repository: ProjectRepository = projectRepository,
+    readonly repository: ContractPackageRepository = contractPackageRepository,
     readonly now: () => Date = () => new Date(),
   ) {}
   list(actor: Actor) {

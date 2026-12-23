@@ -1,4 +1,4 @@
-import { fingerprint } from "@/modules/task/task-calendar"
+import { fingerprint } from "@/modules/service-task/service-task-calendar"
 import { AppError } from "@/utils/errors"
 import type { FeedbackState } from "./feedback.repository"
 type RequestRecord = { requestKey: string; hash: string; result: { id: number; version: number } }

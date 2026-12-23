@@ -1,14 +1,14 @@
 import {
-  projectRepository,
-  type ProjectRepository,
+  contractPackageRepository,
+  type ContractPackageRepository,
   type BusinessState,
-} from "@/modules/project/project.repository"
+} from "@/modules/contract-package/contract-package.repository"
 import { requirePermission, assertVersion, type Actor } from "@/utils/authorization"
 import { businessAudit } from "@/utils/business-audit"
 import { AppError } from "@/utils/errors"
 import { decimalText, decimalUnits } from "@/utils/decimal"
-import { businessDate, fingerprint, instant } from "@/modules/task/task-calendar"
-import { qualifiedStaff } from "@/modules/task/task.authorization"
+import { businessDate, fingerprint, instant } from "@/modules/service-task/service-task-calendar"
+import { qualifiedStaff } from "@/modules/service-task/service-task.authorization"
 import { OutcomeService } from "@/modules/outcome/outcome.service"
 import { calculationRule, outcomeSource } from "@/modules/outcome/outcome.source"
 import { sourceView } from "@/modules/outcome/outcome.service"
@@ -59,7 +59,7 @@ function rulesFor(data: BusinessState, t: ExecutionTask, date: string) {
 }
 export class RegistrationService {
   constructor(
-    readonly repository: ProjectRepository = projectRepository,
+    readonly repository: ContractPackageRepository = contractPackageRepository,
     readonly now: () => Date = () => new Date(),
   ) {}
   detail(actor: Actor, id: number, date?: string) {

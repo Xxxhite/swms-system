@@ -5,7 +5,11 @@ import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
 import { ok } from "@/utils/response"
 import { AppError } from "@/utils/errors"
-import { idParam, versionBody, shortText } from "@/modules/project/project.validation"
+import {
+  idParam,
+  versionBody,
+  shortText,
+} from "@/modules/contract-package/contract-package.validation"
 import { ResourceService } from "./resource.service"
 import { resourceRepository, type ResourceRepository } from "./resource.repository"
 import {

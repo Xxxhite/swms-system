@@ -1,10 +1,13 @@
 import { Elysia } from "elysia"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
 import { ok } from "@/utils/response"
 import { CredentialService } from "../credentials/credential.service"
 import { tokenBody, publicConfirmBody } from "../execution.validation"
 export function createParticipationRoutes(
-  repository: ProjectRepository = projectRepository,
+  repository: ContractPackageRepository = contractPackageRepository,
   now: () => Date = () => new Date(),
 ) {
   const service = new CredentialService(repository, now)

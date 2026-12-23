@@ -7,14 +7,14 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import FilterPanel from '@/components/FilterPanel.vue'
 import { useTableSort } from '@/utils/tableSort'
-import { projectApi } from '@/api/modules/service/contract-package-projects'
+import { contractPackageApi } from '@/api/modules/service/contract-package'
 import { onMounted, reactive, ref } from 'vue'
 import { useUserStore } from '@/stores/user'
 
 import { formatDateTime } from '@/utils/dateTime'
-import { serviceApi } from '@/api/modules/service/records'
+import { serviceRecordApi } from '@/api/modules/service/service-record'
 import { analysisApi } from '@/api/modules/analysis'
-import type { Progress } from '@/api/modules/service/contract-package-types'
+import type { Progress } from '@/api/modules/service/service-record-types'
 const selected = ref<Progress>()
 const detailsOpen = ref(false)
 function showDetails(row: Progress) {
@@ -54,7 +54,9 @@ async function load(analysis = false) {
     const request = ++generation
     loading.value = true
     try {
-        const result = await (analysis ? analysisApi.warnings(query) : serviceApi.progress(query))
+        const result = await (analysis
+            ? analysisApi.warnings(query)
+            : serviceRecordApi.progress(query))
         if (request === generation) {
             rows.value = result.list
             total.value = result.total
@@ -102,7 +104,7 @@ onMounted(async () => {
     await load(props.analysis)
 
     try {
-        const options = await projectApi.filterOptions()
+        const options = await contractPackageApi.filterOptions()
         filterTeams.value = options.organizations
         filterProjects.value = options.projects ?? []
     } catch {

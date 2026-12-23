@@ -1,7 +1,7 @@
 import { Elysia } from "elysia"
 import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
-import { idParam } from "@/modules/project/project.validation"
+import { idParam } from "@/modules/contract-package/contract-package.validation"
 import { ok } from "@/utils/response"
 import { feedbackRepository, type FeedbackRepository } from "./feedback.repository"
 import { FeedbackService } from "./feedback.service"

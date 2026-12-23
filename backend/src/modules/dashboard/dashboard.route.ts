@@ -2,13 +2,13 @@ import { Elysia } from "elysia"
 import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
 import {
-  ManagementRepository,
-  managementRepository,
-} from "@/modules/management/management.repository"
+  ManagementFollowupRepository,
+  managementFollowupRepository,
+} from "@/modules/management-followup/management-followup.repository"
 import { DashboardService } from "./dashboard.service"
 import { ok } from "@/utils/response"
 export function createDashboardRoutes(
-  repository: ManagementRepository = managementRepository,
+  repository: ManagementFollowupRepository = managementFollowupRepository,
   identities: IdentityService = identityService,
 ) {
   const service = new DashboardService(repository)

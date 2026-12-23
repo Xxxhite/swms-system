@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import type { BusinessState } from "@/modules/project/project.repository"
+import type { BusinessState } from "@/modules/contract-package/contract-package.repository"
 import type { OutcomeMeasure } from "@/db/schema/outcome"
 import { sourceActual } from "./outcome.statistics"
 function state(measures: OutcomeMeasure[]) {

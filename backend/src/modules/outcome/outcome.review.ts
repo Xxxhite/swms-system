@@ -1,11 +1,11 @@
 import type {
   BusinessState,
   BusinessConnection,
-  ProjectRepository,
-} from "@/modules/project/project.repository"
+  ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
 import { requirePermission, assertVersion, type Actor } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
-import { fingerprint } from "@/modules/task/task-calendar"
+import { fingerprint } from "@/modules/service-task/service-task-calendar"
 import { calculateOutcome } from "./outcome.calculation"
 import { outcomeFresh } from "./outcome.authorization"
 import { sourceView } from "./outcome.service"
@@ -133,7 +133,7 @@ export async function applyOutcomeReview(
   return preview.measure.value
 }
 export class OutcomeReviewService {
-  constructor(readonly repository: ProjectRepository) {}
+  constructor(readonly repository: ContractPackageRepository) {}
   preview(actor: Actor, id: number, input: OutcomeReviewInput) {
     return this.repository.approvals(actor, (data) => {
       requirePermission(data.actor!, "service:monthly:approve")

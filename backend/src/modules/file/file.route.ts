@@ -1,13 +1,16 @@
 import { Elysia, t } from "elysia"
 import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
 import { env } from "@/utils/env"
 import { ok } from "@/utils/response"
 import { FileService } from "./file.service"
 /** 上传和下载均经过实际项目权限校验，不开放静态文件目录。 */
 export function createFileRoutes(
-  repository: ProjectRepository = projectRepository,
+  repository: ContractPackageRepository = contractPackageRepository,
   identities: IdentityService = identityService,
   directory?: string,
 ) {

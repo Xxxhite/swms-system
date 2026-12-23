@@ -1,11 +1,11 @@
 import { headquartersPermissionEntries } from "@/modules/headquarters/shared/headquarters-permissions"
 import { knowledgePermissions } from "@/modules/knowledge/knowledge-permissions"
 import { feedbackPermissionEntries } from "@/modules/feedback/feedback-permissions"
-import { managementPermissionEntries } from "@/modules/management/management-permissions"
+import { managementPermissionEntries } from "@/modules/management-followup/management-followup-permissions"
 import { executionPermissionEntries } from "@/modules/execution/execution-permissions"
-import { taskPermissionEntries } from "@/modules/task/task-permissions"
+import { taskPermissionEntries } from "@/modules/service-task/service-task-permissions"
 import { resourcePermissionEntries } from "@/modules/resource/resource-permissions"
-import { businessPermissionEntries } from "@/modules/project/business-permissions"
+import { businessPermissionEntries } from "@/modules/contract-package/business-permissions"
 export const positions = [
   {
     code: "position-1",

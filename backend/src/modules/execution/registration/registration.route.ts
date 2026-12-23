@@ -1,13 +1,16 @@
 import { Elysia, t } from "elysia"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
 import { createAuthentication } from "@/plugins/auth"
-import { idParam } from "@/modules/project/project.validation"
+import { idParam } from "@/modules/contract-package/contract-package.validation"
 import { ok } from "@/utils/response"
 import { RegistrationService } from "./registration.service"
 import { registrationBody } from "./registration.validation"
 export function createRegistrationRoutes(
-  repository: ProjectRepository = projectRepository,
+  repository: ContractPackageRepository = contractPackageRepository,
   identities: IdentityService = identityService,
   now: () => Date = () => new Date(),
 ) {

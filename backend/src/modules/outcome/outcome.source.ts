@@ -1,7 +1,7 @@
 import { calculateOutcome } from "./outcome.calculation"
-import type { BusinessState } from "@/modules/project/project.repository"
+import type { BusinessState } from "@/modules/contract-package/contract-package.repository"
 import type { OutcomeSource } from "@/db/schema/outcome"
-import { businessDate } from "@/modules/task/task-calendar"
+import { businessDate } from "@/modules/service-task/service-task-calendar"
 import { currentStaffEvents } from "@/modules/execution/execution.shared"
 import { AppError } from "@/utils/errors"
 

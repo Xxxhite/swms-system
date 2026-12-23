@@ -1,15 +1,15 @@
 import { outcomeTaskState } from "@/modules/outcome/outcome.status"
-import { pageResult } from "@/modules/project/project.validation"
+import { pageResult } from "@/modules/contract-package/contract-package.validation"
 import {
-  projectRepository,
-  type ProjectRepository,
+  contractPackageRepository,
+  type ContractPackageRepository,
   type BusinessConnection,
   type BusinessState,
-} from "@/modules/project/project.repository"
+} from "@/modules/contract-package/contract-package.repository"
 import { requirePermission, assertVersion, type Actor } from "@/utils/authorization"
 import { managementPositions } from "@/modules/identity/identity.constants"
-import { qualifiedStaff } from "@/modules/task/task.authorization"
-import { businessDate, fingerprint, instant } from "@/modules/task/task-calendar"
+import { qualifiedStaff } from "@/modules/service-task/service-task.authorization"
+import { businessDate, fingerprint, instant } from "@/modules/service-task/service-task-calendar"
 import { businessAudit } from "@/utils/business-audit"
 import { AppError } from "@/utils/errors"
 import {
@@ -53,7 +53,7 @@ function can(work: () => unknown) {
 }
 export class ExecutionService {
   constructor(
-    readonly repository: ProjectRepository = projectRepository,
+    readonly repository: ContractPackageRepository = contractPackageRepository,
     readonly now: () => Date = () => new Date(),
   ) {}
   mine(actor: Actor, query: { page?: number; pageSize?: number }) {

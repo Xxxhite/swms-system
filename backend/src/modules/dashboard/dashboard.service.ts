@@ -1,14 +1,14 @@
 import { registrationPriority } from "@/modules/outcome/outcome.status"
 import { canReadResource } from "@/modules/resource/resource.service"
-import { sourceReadable } from "@/modules/management/management.authorization"
+import { sourceReadable } from "@/modules/management-followup/management-followup.authorization"
 import type { Actor } from "@/utils/authorization"
 import { calculateReport } from "@/modules/analysis/management/management.calculation"
 import {
-  ManagementRepository,
-  managementRepository,
-} from "@/modules/management/management.repository"
-import { canReadFollowup } from "@/modules/management/management.authorization"
-import { businessDate } from "@/modules/task/task-calendar"
+  ManagementFollowupRepository,
+  managementFollowupRepository,
+} from "@/modules/management-followup/management-followup.repository"
+import { canReadFollowup } from "@/modules/management-followup/management-followup.authorization"
+import { businessDate } from "@/modules/service-task/service-task-calendar"
 export interface DutyItem {
   key: string
   title: string
@@ -24,7 +24,7 @@ export interface DutyGroup {
   error?: string
 }
 export class DashboardService {
-  constructor(readonly repository: ManagementRepository = managementRepository) {}
+  constructor(readonly repository: ManagementFollowupRepository = managementFollowupRepository) {}
   overview(actor: Actor) {
     return this.repository.run(actor, false, (data) => {
       const current = data.actor!,

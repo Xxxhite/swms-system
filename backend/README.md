@@ -8,7 +8,7 @@ Bun + Elysia + TypeScript，Drizzle ORM 访问 MySQL。业务接口统一位于 
 
 ```bash
 bun install
-bun run db:reset:defense
+bun run db:reset
 bun run dev
 ```
 
@@ -25,7 +25,7 @@ bun run dev
 | `bun run db:migrate` | 应用正式迁移 |
 | `bun run db:seed` | 初始化身份、权限及管理员 |
 | `bun run db:seed:demo --database=swms` | 在已迁移空库生成全部虚构业务数据 |
-| `bun run db:reset:defense` | 清除旧虚构数据和附件，重新迁移、初始化 |
+| `bun run db:reset` | 清除旧虚构数据和附件，重新迁移、初始化 |
 | `bun run db:preflight --database=swms` | 只读核对表、迁移、权限及附件 |
 | `bun run db:studio` | 查看数据库 |
 | `bun run test:integration` | 串行执行真实 MySQL 集成测试并恢复演示数据 |
@@ -61,24 +61,24 @@ backend/
 │   │   │   ├── management/     管理统计
 │   │   │   ├── quality/        质量统计
 │   │   │   └── *.ts            分析入口与共享导出
-│   │   ├── project/            合同包项目
-│   │   ├── task/               服务任务
+│   │   ├── contract-package/   合同包项目
+│   │   ├── service-task/       服务任务
 │   │   ├── outcome/            成果与来源
-│   │   ├── service/            服务档案
+│   │   ├── service-record/     服务档案
 │   │   ├── approval/           独立审批
-│   │   ├── management/         管理跟进
+│   │   ├── management-followup/ 管理跟进
 │   │   ├── feedback/           反馈评价
 │   │   ├── resource/           资源与合作
 │   │   ├── knowledge/          知识管理
 │   │   ├── region/             地区
 │   │   ├── auth/               登录与认证
 │   │   ├── identity/           人员与身份
-│   │   ├── system/             系统设置
+│   │   ├── audit-log/          操作日志
 │   │   ├── file/               文件服务
 │   │   └── dashboard/          工作台
 │   ├── db/
 │   │   ├── schema/             Drizzle 表结构
-│   │   │   ├── contract/       合同包、指标、服务记录与附件
+│   │   │   ├── contract-package/ 合同包、指标、服务记录与附件
 │   │   │   ├── headquarters/   总部项目、成果、履约、回款、跟进、材料
 │   │   │   ├── shared.ts       共用时间与版本列
 │   │   │   └── *.ts            其他业务表、旧迁移保留表与统一导出

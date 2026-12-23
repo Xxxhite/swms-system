@@ -23,7 +23,7 @@ try {
     throw new Error("仅允许明确指定、已迁移的回环 3306/swms 虚构库")
   if (!env.jwtSecret) throw new Error("请配置 JWT_SECRET")
   const [users] = await db.select({ total: count() }).from(schema.users)
-  if (users!.total !== 0) throw new Error("虚构数据初始化要求空库；本地请执行 db:reset:defense")
+  if (users!.total !== 0) throw new Error("虚构数据初始化要求空库；本地请执行 db:reset")
   await seedBaseDemo(db, env.uploadDir)
   console.log("人员、合同与基础服务记录已初始化")
   const fixture = await configureDefenseFixtures()

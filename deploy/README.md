@@ -106,10 +106,10 @@ cd "$APP_DIR/backend"
 if [ ! -e .env ] && [ ! -L .env ]; then ln -s "$APP_ROOT/shared/backend.env" .env; fi
 # 已有 .env 时先核对其目标或内容与服务器现行 shared/backend.env 一致
 "$BUN" install --frozen-lockfile
-"$BUN" run db:reset:defense
+"$BUN" run db:reset
 ```
 
-`db:reset:defense` 与本机完全相同：以 `3306/swms` 为目标清除虚构数据与配置的四类附件，运行 `db:migrate`，再调用统一 `db:seed:demo` 生成业务和附件。重置后所有虚构账号可用同一默认密码；此命令不会复制或重设 MySQL／SSH／JWT 凭据。历史展示库若另有名称，部署前由服务器管理员一次性建立 `swms` 并授予同一个既有 MySQL 应用账号该库权限，将 `shared/backend.env` 的 `DB_NAME` 改为 `swms`；随后统一执行上述重置，不在两库间切换。若已有 `swms`，须先确认它属于本项目的虚构数据。无需再执行逐批权限、资源、总部或知识的单独种子。
+`db:reset` 与本机完全相同：以 `3306/swms` 为目标清除虚构数据与配置的四类附件，运行 `db:migrate`，再调用统一 `db:seed:demo` 生成业务和附件。重置后所有虚构账号可用同一默认密码；此命令不会复制或重设 MySQL／SSH／JWT 凭据。历史展示库若另有名称，部署前由服务器管理员一次性建立 `swms` 并授予同一个既有 MySQL 应用账号该库权限，将 `shared/backend.env` 的 `DB_NAME` 改为 `swms`；随后统一执行上述重置，不在两库间切换。若已有 `swms`，须先确认它属于本项目的虚构数据。无需再执行逐批权限、资源、总部或知识的单独种子。
 
 首次安装无服务，按下节安装配置。更新已有站点则执行 `sudo systemctl start swms-api`。既有 Nginx 若使用旧 `/assets/` alias 指向 `$APP_ROOT/assets/`，同步一次当前 dist 资源并删除过时内容（仅限已核对的此站资源目录）：
 
@@ -152,4 +152,4 @@ curl --fail http://127.0.0.1:6174/health
 curl --fail "https://$APP_DOMAIN/health"
 ```
 
-打开实际域名 `/#/login`，使用与本机相同的虚构账号、代办和业务路线，确认真实合同、审批、统计、附件及知识下载。后台真实连接与前端代理同源，不另建数据库或专用验收入口。测试结束需要恢复数据时，停止服务并执行同一个 `db:reset:defense` 后启动即可。既有 `generated/` 配置、部署机登录凭据和真实环境文件不得对外分享。
+打开实际域名 `/#/login`，使用与本机相同的虚构账号、代办和业务路线，确认真实合同、审批、统计、附件及知识下载。后台真实连接与前端代理同源，不另建数据库或专用验收入口。测试结束需要恢复数据时，停止服务并执行同一个 `db:reset` 后启动即可。既有 `generated/` 配置、部署机登录凭据和真实环境文件不得对外分享。

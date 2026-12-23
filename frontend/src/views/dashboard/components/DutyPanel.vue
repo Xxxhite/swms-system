@@ -2,8 +2,8 @@
 import { ref, onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { dashboardApi } from '@/api/modules/dashboard'
-import type { DashboardOverview } from '@/api/modules/service/management-types'
-import { businessDay } from '@/api/modules/service/task-types'
+import type { DashboardOverview } from '@/api/modules/service/management-report-types'
+import { businessDay } from '@/api/modules/service/service-task-types'
 import { formatDateTime } from '@/utils/dateTime'
 const router = useRouter(),
     data = ref<DashboardOverview>(),

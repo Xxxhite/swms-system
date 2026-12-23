@@ -10,9 +10,9 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core"
 import { users } from "./identity"
-import { projectIndicators } from "./contract/indicators"
-import { monthlyReports } from "./contract/records"
-import { serviceTasks } from "./task"
+import { projectIndicators } from "./contract-package/indicators"
+import { monthlyReports } from "./contract-package/records"
+import { serviceTasks } from "./service-task"
 import { approvalTasks } from "./approval"
 import { businessTimestamps } from "./shared"
 

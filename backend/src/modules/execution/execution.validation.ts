@@ -1,5 +1,5 @@
 import { t, type Static } from "elysia"
-import { shortText } from "@/modules/project/project.validation"
+import { shortText } from "@/modules/contract-package/contract-package.validation"
 const id = t.Integer({ minimum: 1 }),
   text = (max: number) => t.String({ maxLength: max })
 export const requestFields = {

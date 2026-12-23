@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs"
 import { excelDecimal, excelDecimalFormat, excelDecimalNote } from "./excel-number"
-import type { ServiceService } from "@/modules/service/service.service"
-type Rows = Awaited<ReturnType<ServiceService["progress"]>>
+import type { ServiceRecordService } from "@/modules/service-record/service-record.service"
+type Rows = Awaited<ReturnType<ServiceRecordService["progress"]>>
 /** 输出真实 xlsx；文本明确写字符串，用户输入不会作为 Excel 公式执行。 */
 export async function exportIndicators(rows: Rows): Promise<Uint8Array> {
   const book = new ExcelJS.Workbook()

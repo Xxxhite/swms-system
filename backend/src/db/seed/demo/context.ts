@@ -1,7 +1,7 @@
 import { DEMO_PASSWORD } from "./password"
 import assert from "node:assert/strict"
 import { app } from "@/app"
-import { businessDate, nextDay } from "@/modules/task/task-calendar"
+import { businessDate, nextDay } from "@/modules/service-task/service-task-calendar"
 import { reconcileInstitutionAdmin } from "@/modules/identity/identity.seed.repository"
 import { db } from "../../index"
 import * as s from "../../schema"

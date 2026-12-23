@@ -1,13 +1,13 @@
 import {
-  projectRepository,
-  type ProjectRepository,
+  contractPackageRepository,
+  type ContractPackageRepository,
   type BusinessState,
   type BusinessConnection,
-} from "@/modules/project/project.repository"
+} from "@/modules/contract-package/contract-package.repository"
 import { requirePermission, assertVersion, type Actor } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
 import { businessAudit } from "@/utils/business-audit"
-import { fingerprint, instant } from "@/modules/task/task-calendar"
+import { fingerprint, instant } from "@/modules/service-task/service-task-calendar"
 import {
   executionTask,
   assigned,
@@ -135,7 +135,7 @@ export async function recordParticipation(
 }
 export class ParticipantService {
   constructor(
-    readonly repository: ProjectRepository = projectRepository,
+    readonly repository: ContractPackageRepository = contractPackageRepository,
     readonly now: () => Date = () => new Date(),
   ) {}
   list(actor: Actor, taskId: number) {

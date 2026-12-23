@@ -1,7 +1,7 @@
-import type { BusinessState } from "@/modules/project/project.repository"
+import type { BusinessState } from "@/modules/contract-package/contract-package.repository"
 import type { OutcomeSource } from "@/db/schema/outcome"
 import { isDeepStrictEqual } from "node:util"
-import { taskState } from "@/modules/task/task-calendar"
+import { taskState } from "@/modules/service-task/service-task-calendar"
 // 普通登记共用来源版本。其他指标重提时，只比较本指标实际使用的依据。
 function indicatorBasis(source: OutcomeSource, id: number) {
   const item = source.registration?.indicators.find((i) => i.indicatorId === id)

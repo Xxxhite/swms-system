@@ -2,7 +2,7 @@
 import { saveDownload } from '@/utils/download'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { analysisApi } from '@/api/modules/analysis'
-import { projectApi } from '@/api/modules/service/contract-package-projects'
+import { contractPackageApi } from '@/api/modules/service/contract-package'
 import { resourceApi } from '@/api/modules/resource/index'
 
 import { useUserStore } from '@/stores/user'
@@ -108,7 +108,7 @@ onMounted(async () => {
     if (!available.value && store.hasPermission('resource:view')) kind.value = 'cooperation'
 
     try {
-        const p = await projectApi.filterOptions()
+        const p = await contractPackageApi.filterOptions()
         projects.value = p.projects ?? []
         teams.value = p.organizations
     } catch {

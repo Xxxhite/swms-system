@@ -2,7 +2,7 @@ import type { Actor } from "@/utils/authorization"
 import { canReadResource } from "./resource.service"
 import { canMaintainProject, responsibleFor } from "@/utils/business-scope"
 import type { FeedbackState } from "@/modules/feedback/feedback.repository"
-import { businessDate } from "@/modules/task/task-calendar"
+import { businessDate } from "@/modules/service-task/service-task-calendar"
 export type Cooperation = FeedbackState["cooperations"][number]
 export function evaluationReadable(data: FeedbackState, actor: Actor, c: Cooperation) {
   const r = data.resources.find((r) => r.id === c.resourceId && r.status !== "MERGED")

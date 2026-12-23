@@ -2,14 +2,17 @@ import { env } from "@/utils/env"
 import { Elysia, t } from "elysia"
 import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
-import { idParam } from "@/modules/project/project.validation"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
+import { idParam } from "@/modules/contract-package/contract-package.validation"
 import { ok } from "@/utils/response"
 import { EvidenceService } from "@/modules/execution/evidence/evidence.service"
 import { OutcomeService } from "./outcome.service"
 import { ruleBody, outcomeBody, outcomeSubmitBody } from "./outcome.validation"
 export function createOutcomeRoutes(
-  repository: ProjectRepository = projectRepository,
+  repository: ContractPackageRepository = contractPackageRepository,
   identities: IdentityService = identityService,
   executionDirectory = env.executionUploadDir,
 ) {

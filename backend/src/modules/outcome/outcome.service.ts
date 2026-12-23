@@ -3,14 +3,14 @@ import { assertVersion, requirePermission } from "@/utils/authorization"
 import { canMaintainProject } from "@/utils/business-scope"
 import { actorFrom } from "@/modules/identity/identity.service"
 import {
-  projectRepository,
-  type ProjectRepository,
+  contractPackageRepository,
+  type ContractPackageRepository,
   type BusinessState,
   type BusinessConnection,
-} from "@/modules/project/project.repository"
-import { maintainReport } from "@/modules/service/service.service"
-import { businessToday } from "@/modules/service/indicator-calculation"
-import { fingerprint, dateValid } from "@/modules/task/task-calendar"
+} from "@/modules/contract-package/contract-package.repository"
+import { maintainReport } from "@/modules/service-record/service-record.service"
+import { businessToday } from "@/modules/service-record/indicator-calculation"
+import { fingerprint, dateValid } from "@/modules/service-task/service-task-calendar"
 import { AppError } from "@/utils/errors"
 import { businessAudit } from "@/utils/business-audit"
 import { calculateOutcome } from "./outcome.calculation"
@@ -60,7 +60,7 @@ async function freeze(
   return id
 }
 export class OutcomeService {
-  constructor(readonly repository: ProjectRepository = projectRepository) {}
+  constructor(readonly repository: ContractPackageRepository = contractPackageRepository) {}
   rule(actor: Actor, indicatorId: number) {
     requirePermission(actor, "service:indicator:view")
     return this.repository.read(actor, (data) => {

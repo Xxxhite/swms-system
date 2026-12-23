@@ -6,12 +6,15 @@ import { Elysia, t } from "elysia"
 import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
 import { ok } from "@/utils/response"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
-import { listQuery } from "@/modules/project/project.validation"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
+import { listQuery } from "@/modules/contract-package/contract-package.validation"
 import { AnalysisService } from "./analysis.service"
 /** Excel 成功返回受控文件流，所有失败继续由统一 JSON 错误插件处理。 */
 export function createAnalysisRoutes(
-  repository: ProjectRepository = projectRepository,
+  repository: ContractPackageRepository = contractPackageRepository,
   identities: IdentityService = identityService,
 ) {
   const service = new AnalysisService(repository)

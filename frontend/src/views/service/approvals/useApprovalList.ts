@@ -1,5 +1,6 @@
 import { reactive, ref } from 'vue'
-import type { ApprovalTask, BusinessQuery } from '@/api/modules/service/contract-package-types'
+import type { BusinessQuery } from '@/api/modules/service/contract-package-types'
+import type { ApprovalTask } from '@/api/modules/service/service-record-types'
 import type { PageResult } from '@/api/types'
 
 /** 审批列表在决策成功后立即同步，并隔离决策前发出的旧查询。 */

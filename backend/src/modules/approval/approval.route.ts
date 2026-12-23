@@ -4,12 +4,15 @@ import { Elysia, t } from "elysia"
 import { createAuthentication } from "@/plugins/auth"
 import { identityService, type IdentityService } from "@/modules/identity/identity.service"
 import { ok } from "@/utils/response"
-import { projectRepository, type ProjectRepository } from "@/modules/project/project.repository"
-import { idParam, listQuery } from "@/modules/project/project.validation"
+import {
+  contractPackageRepository,
+  type ContractPackageRepository,
+} from "@/modules/contract-package/contract-package.repository"
+import { idParam, listQuery } from "@/modules/contract-package/contract-package.validation"
 import { ApprovalService } from "./approval.service"
 /** 审批任务路由：只接受决策版本和意见，不允许客户端更换实际审批人。 */
 export function createApprovalRoutes(
-  repository: ProjectRepository = projectRepository,
+  repository: ContractPackageRepository = contractPackageRepository,
   identities: IdentityService = identityService,
 ) {
   const reviews = new OutcomeReviewService(repository)

@@ -2,13 +2,13 @@ import { beforeAll, describe, test, expect } from "bun:test"
 import { eq } from "drizzle-orm"
 import * as s from "@/db/schema"
 import type { Database } from "@/modules/identity/identity.repository"
-import { businessDate, nextDay } from "@/modules/task/task-calendar"
+import { businessDate, nextDay } from "@/modules/service-task/service-task-calendar"
 import { env } from "@/utils/env"
 import {
-  ProjectRepository,
+  ContractPackageRepository,
   type BusinessConnection,
   type BusinessState,
-} from "@/modules/project/project.repository"
+} from "@/modules/contract-package/contract-package.repository"
 import { IdentityRepository } from "@/modules/identity/identity.repository"
 import { IdentityService } from "@/modules/identity/identity.service"
 import { OutcomeService } from "./outcome.service"
@@ -503,7 +503,7 @@ export function registerOutcomeTests(
       const db = context().database,
         identity = new IdentityService(new IdentityRepository(db)),
         actor = await identity.actor(socialId)
-      class Failing extends ProjectRepository {
+      class Failing extends ContractPackageRepository {
         override write<T>(
           actor: Actor,
           work: (tx: BusinessConnection, data: BusinessState, current: Actor) => Promise<T>,
@@ -590,7 +590,7 @@ export function registerOutcomeTests(
         actor = await identity.actor(socialId),
         before = await db.select().from(s.approvalInstances),
         pending = await db.select().from(s.approvalTasks)
-      class Failing extends ProjectRepository {
+      class Failing extends ContractPackageRepository {
         override write<T>(
           actor: Actor,
           work: (tx: BusinessConnection, data: BusinessState, current: Actor) => Promise<T>,

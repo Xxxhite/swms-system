@@ -1,13 +1,16 @@
 import { asc, eq, inArray } from "drizzle-orm"
 import { db } from "@/db"
 import * as s from "@/db/schema"
-import { loadBusinessState, type BusinessState } from "@/modules/project/project.repository"
+import {
+  loadBusinessState,
+  type BusinessState,
+} from "@/modules/contract-package/contract-package.repository"
 import type { Database } from "@/modules/identity/identity.repository"
 import { actorFrom } from "@/modules/identity/identity.service"
 import { AppError } from "@/utils/errors"
 import type { Actor } from "@/utils/authorization"
 import { resourceWriter } from "@/modules/resource/resource.repository"
-import type { ManagementState } from "@/modules/management/management.repository"
+import type { ManagementState } from "@/modules/management-followup/management-followup.repository"
 export type FeedbackRow = typeof s.serviceTaskFeedback.$inferSelect
 export type FeedbackState = ManagementState & {
   feedback: FeedbackRow[]

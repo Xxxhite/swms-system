@@ -33,14 +33,14 @@ deploy/      Linux 部署模板与步骤
 需要 Bun、Node.js、MySQL；开发、集成测试、浏览器验收和答辩使用同一本机 `127.0.0.1:3306/swms`。
 
 1. 两端各自 `bun install`，根据子项目 `.env.example` 准备本机配置；后端设置 `DEMO_SUPERADMIN_USERNAME=admin`、`DEMO_DELEGATION_ENABLED=1` 以便同一会话代办，前端默认连接真实 API。
-2. 在 `backend/` 执行 `bun run db:reset:defense`，重建虚构数据库、应用正式迁移、生成虚构业务和实际可下载的附件。**这会清空本机 swms 的全部业务数据与附件，仅适用于虚构环境，执行前停止服务。**
+2. 在 `backend/` 执行 `bun run db:reset`，重建虚构数据库、应用正式迁移、生成虚构业务和实际可下载的附件。**这会清空本机 swms 的全部业务数据与附件，仅适用于虚构环境，执行前停止服务。**
 3. 分别在 `backend/` 和 `frontend/` 执行 `bun run dev`。后端 6174、前端 6173，浏览器打开 `http://127.0.0.1:6173/#/login`。
 4. 本机虚构账号统一密码 `12345678`；可使用快捷登录，`admin` 是机构管理员。完整演示路线见本机毕设资料 `.docs/thesis/答辩演示说明.md`。MySQL、SSH 和 JWT 连接凭据仍采用各环境的独立设置，不使用该虚构业务密码。
 
 ## 在项目内测试
 
-在两端各自执行 `bun run check`；前端另执行 `bun run build`。需要真实数据库时，先停止服务，在 `backend/` 执行 `bun run test:integration`，同一 `swms` 库串行运行并还原虚构数据。真实浏览器验收仍使用正常 6173/6174，不复制项目、不另开测试库或启动器。`bun run db:reset:defense` 可直接恢复初始演示数据。
+在两端各自执行 `bun run check`；前端另执行 `bun run build`。需要真实数据库时，先停止服务，在 `backend/` 执行 `bun run test:integration`，同一 `swms` 库串行运行并还原虚构数据。真实浏览器验收仍使用正常 6173/6174，不复制项目、不另开测试库或启动器。`bun run db:reset` 可直接恢复初始演示数据。
 
 ## 部署
 
-[部署说明](deploy/README.md)使用与本机相同的 `swms`、Drizzle 迁移、统一虚构种子、代办和真实 API。服务器只提供开发／展示，重置使用同一个 `bun run db:reset:defense`；服务器连接凭据和 JWT 使用独立配置，不随代码打包。
+[部署说明](deploy/README.md)使用与本机相同的 `swms`、Drizzle 迁移、统一虚构种子、代办和真实 API。服务器只提供开发／展示，重置使用同一个 `bun run db:reset`；服务器连接凭据和 JWT 使用独立配置，不随代码打包。

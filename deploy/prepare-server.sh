@@ -71,31 +71,12 @@ if [[ -e "$app_root/shared/backend.env" ]]; then
     echo '服务器配置已存在，停止首次初始化；后续请使用更新流程。' >&2
     exit 1
 fi
-if [[ -e /etc/mysql/mysql.conf.d/swms.cnf ]]; then
-    echo 'MySQL 的 swms 配置已存在，请先核对初始化停点。' >&2
-    exit 1
-fi
-
 apt-get update
-apt-get install -y mysql-server unzip curl ca-certificates openssl
-install -d -m 0755 -o "$app_user" -g "$app_group" "$app_root" \
-    "$app_root/releases" "$app_root/assets"
-install -d -m 0700 -o "$app_user" -g "$app_group" \
-    "$app_root/shared" "$app_root/backups" "$app_root/runtime"
-
-# 新增 MySQL 初始限制连接数和缓冲池，后续按主机资源监测结果调整。
-cat > /etc/mysql/mysql.conf.d/swms.cnf <<'EOF'
-[mysqld]
-bind-address=127.0.0.1
-mysqlx-bind-address=127.0.0.1
-skip-name-resolve=ON
-innodb-buffer-pool-size=128M
-max-connections=20
-performance-schema=OFF
-EOF
-chmod 0644 /etc/mysql/mysql.conf.d/swms.cnf
-systemctl restart mysql
-systemctl enable mysql
+apt-get install -y mysql-server nginx certbot python3-certbot-nginx rsync unzip curl ca-certificates openssl
+install -d -m 0755 -o "$app_user" -g "$app_group" "$app_root" "$app_root/current"
+install -d -m 0700 -o "$app_user" -g "$app_group" "$app_root/shared" "$app_root/runtime" \
+    "$app_root/shared/contracts" "$app_root/shared/execution" "$app_root/shared/headquarters" "$app_root/shared/knowledge"
+systemctl enable --now mysql
 
 existing=$(mysql --batch --skip-column-names -e \
     "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='swms'")
@@ -113,8 +94,6 @@ fi
 # 十六进制随机值可直接用于此处 SQL 和 dotenv，不把凭据写入命令参数或终端。
 db_password=$(openssl rand -hex 24)
 jwt_secret=$(openssl rand -hex 32)
-admin_password=$(openssl rand -hex 16)
-demo_password=$(openssl rand -hex 16)
 mysql <<SQL
 CREATE DATABASE swms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'swms_app'@'127.0.0.1' IDENTIFIED BY '${db_password}';
@@ -122,9 +101,9 @@ GRANT ALL PRIVILEGES ON swms.* TO 'swms_app'@'127.0.0.1';
 SQL
 
 cat > "$app_root/shared/backend.env" <<EOF
-NODE_ENV=production
+NODE_ENV=development
 HOST=127.0.0.1
-PORT=3000
+PORT=6174
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_NAME=swms
@@ -133,13 +112,14 @@ DB_PASSWORD=${db_password}
 JWT_SECRET=${jwt_secret}
 JWT_EXPIRES_SECONDS=28800
 CORS_ORIGIN=https://${app_domain}
-SEED_ADMIN_USERNAME=admin
-SEED_ADMIN_PASSWORD=${admin_password}
-SEED_DEMO_PASSWORD=${demo_password}
-TEST_DB_NAME=
-TEST_DB_RESET=0
+DEMO_SUPERADMIN_USERNAME=admin
+DEMO_DELEGATION_ENABLED=1
+UPLOAD_DIR=${app_root}/shared/contracts
+EXECUTION_UPLOAD_DIR=${app_root}/shared/execution
+HEADQUARTERS_UPLOAD_DIR=${app_root}/shared/headquarters
+KNOWLEDGE_UPLOAD_DIR=${app_root}/shared/knowledge
 EOF
 chmod 0600 "$app_root/shared/backend.env"
 chown "$app_user:$app_group" "$app_root/shared/backend.env"
-printf '首次准备完成。凭据仅在 %s/shared/backend.env，请在自己的终端查看登录密码。\n' "$app_root"
+printf '首次准备完成。连接凭据仅在 %s/shared/backend.env。虚构业务账号由统一重置命令生成。\n' "$app_root"
 printf '下一步由 %s 安装固定版本 Bun、上传发布包并初始化业务。\n' "$app_user"

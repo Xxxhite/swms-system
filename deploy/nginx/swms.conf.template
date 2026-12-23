@@ -11,8 +11,6 @@ server {
     error_log /var/log/nginx/swms.error.log;
 
     location /api/ {
-        # 发布维护期间阻止新的业务请求；静态页面仍可访问。
-        if (-f __APP_ROOT__/maintenance) { return 503; }
         # 不带尾部斜杠，保留后端需要的 /api 前缀。
         proxy_pass http://127.0.0.1:6174;
         proxy_http_version 1.1;
@@ -28,9 +26,9 @@ server {
         proxy_set_header Host $host;
     }
 
-    # 旧版本页面仍可能请求旧的按需加载文件，保留历次带哈希的资源。
+    # 只提供当前前端构建的带哈希资源。
     location ^~ /assets/ {
-        alias __APP_ROOT__/assets/;
+        try_files $uri =404;
         expires 1y;
         add_header Cache-Control "public, immutable";
     }

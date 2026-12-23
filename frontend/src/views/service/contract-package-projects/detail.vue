@@ -314,7 +314,10 @@ const { isMobile } = useViewport()
                         <el-input v-model="contract.contractNo" maxlength="100" />
                     </el-form-item>
                     <el-form-item label="单位资源">
-                        <ContractResourcePicker v-model="contract" />
+                        <ContractResourcePicker
+                            :model-value="contract"
+                            @update:model-value="Object.assign(contract, $event)"
+                        />
                     </el-form-item>
                     <el-form-item label="签约名称" prop="partnerName" required>
                         <el-input v-model="contract.partnerName" maxlength="150" />

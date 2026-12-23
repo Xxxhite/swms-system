@@ -46,7 +46,7 @@ import { IdentityRepository, type Database } from "./identity.repository"
 import { IdentityService } from "./identity.service"
 import { seedIdentity } from "./identity.seed.repository"
 
-const testDatabase = process.env.TEST_DB_NAME
+const testDatabase = process.env.SWMS_DB_TEST === "1" ? process.env.DB_NAME : undefined
 const demoPassword = "IdentityTest_2026"
 let pool: mysql.Pool | undefined
 let database: Database
@@ -81,10 +81,16 @@ async function user(username: string) {
   return result
 }
 
-describe.skipIf(!testDatabase)("独立 MySQL 身份集成", () => {
+describe.skipIf(!testDatabase)("本机 MySQL 身份集成", () => {
   beforeAll(async () => {
-    if (!testDatabase?.startsWith("swms_test_") || testDatabase === process.env.DB_NAME)
-      throw new Error("集成测试必须使用 swms_test_ 开头的独立库")
+    if (
+      testDatabase !== "swms" ||
+      process.env.DB_NAME !== "swms" ||
+      !["127.0.0.1", "localhost", "::1"].includes(process.env.DB_HOST ?? "") ||
+      Number(process.env.DB_PORT) !== 3306 ||
+      process.env.NODE_ENV !== "test"
+    )
+      throw new Error("集成测试仅使用本机 swms，由 test:integration 串行执行")
     pool = mysql.createPool({
       host: process.env.DB_HOST,
       port: Number(process.env.DB_PORT),
@@ -98,105 +104,11 @@ describe.skipIf(!testDatabase)("独立 MySQL 身份集成", () => {
     if (actual[0].db !== testDatabase) throw new Error("测试连接目标异常")
     const [tables] = await pool.query<mysql.RowDataPacket[]>("SHOW TABLES")
     if (tables.length) {
-      if (process.env.TEST_DB_RESET !== "1")
-        throw new Error("测试库非空；确认可清理后设置 TEST_DB_RESET=1")
-      const allowed = [
-        "service_task_feedback",
-        "management_followup_events",
-        "management_followups",
-        "outcome_reviews",
-        "outcome_record_links",
-        "outcome_snapshots",
-        "task_outcomes",
-        "indicator_calculation_rules",
-        "execution_exceptions",
-        "execution_evidence",
-        "execution_participations",
-        "participation_events",
-        "staff_execution_events",
-        "execution_credentials",
-        "execution_rosters",
-        "service_participants",
-        "execution_sessions",
-        "execution_policies",
-
-        "service_task_events",
-        "service_task_resources",
-        "service_task_indicators",
-        "service_task_staff",
-        "service_tasks",
-        "service_plan_periods",
-        "service_plan_versions",
-
-        "resource_followups",
-        "resource_merge_records",
-        "resource_cooperations",
-        "resource_contacts",
-        "resources",
-        "contract_files",
-        "contract_memberships",
-        "service_record_changes",
-        "service_records",
-        "contract_targets",
-        "contract_indicators",
-        "contract_teams",
-        "contract_service_points",
-        "contract_contracts",
-        "contract_projects",
-        "hq_installments",
-        "hq_receipts",
-        "hq_followups",
-        "knowledge_categories",
-        "knowledge_review_requests",
-        "knowledge_download_events",
-        "knowledge_documents",
-        "knowledge_versions",
-        "knowledge_version_categories",
-        "hq_terminations",
-        "hq_closures",
-        "hq_assessments",
-        "hq_material_files",
-        "hq_materials",
-        "hq_project_changes",
-        "hq_outcome_reviews",
-        "hq_outcomes",
-        "hq_metric_targets",
-        "hq_project_metrics",
-        "hq_metric_standards",
-        "headquarters_project_plans",
-        "headquarters_project_tags",
-        "headquarters_project_members",
-        "headquarters_projects",
-        "approval_records",
-        "approval_tasks",
-        "approval_instances",
-        "monthly_report_changes",
-        "monthly_reports",
-        "team_indicator_targets",
-        "project_indicators",
-        "project_teams",
-        "project_service_points",
-        "project_contracts",
-        "projects",
-        "audit_logs",
-        "user_managed_orgs",
-        "user_extra_permissions",
-        "user_roles",
-        "role_permissions",
-        "users",
-        "roles",
-        "permissions",
-        "organizations",
-        "administrative_regions",
-        "__drizzle_migrations",
-      ]
-      const existing = tables.map((row) => String(Object.values(row)[0]))
-      if (existing.some((name) => !allowed.includes(name)))
-        throw new Error("测试库含未知表，拒绝清理")
       const connection = await pool.getConnection()
       try {
         await connection.query("SET FOREIGN_KEY_CHECKS=0")
-        for (const name of allowed) await connection.query(`DROP TABLE IF EXISTS \`${name}\``)
+        for (const row of tables)
+          await connection.query("DROP TABLE IF EXISTS ??", [String(Object.values(row)[0])])
       } finally {
         await connection.query("SET FOREIGN_KEY_CHECKS=1")
         connection.release()

@@ -36,7 +36,7 @@ deploy/      Linux 部署说明与配置模板
 bun run check
 ```
 
-前端另外执行 `bun run build`。数据库集成测试使用显式指定的独立测试库，命令见后端说明。
+前端另外执行 `bun run build`。本地数据库集成、浏览器验收、答辩统一使用 MySQL 3306 的 swms；停止服务后执行 `bun run test:integration`（结束自动还原）或 `bun run db:reset:defense`（直接重置），详见[答辩演示说明](backend/DEMO-DEFENSE.md)。
 
 ## 部署与数据
 

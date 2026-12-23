@@ -1,49 +1,44 @@
-# 答辩演示数据（仅虚构本机环境）
+# 答辩演示数据（仅本机虚构环境）
 
-## 适用范围
+## 本地重置与启动
 
-此入口生成一套可继续操作的全新虚构数据，不从日常业务库复制、不清空现有库、不部署公网。所有正式审批、执行登记、成果及回款状态均通过实际业务 API 或已有业务服务生成，年度和合同服务日期以初始化当天的 UTC+8 业务日期为基准。原 `db:seed:demo:reset` 的行为不变；新入口走 `freshOnly`，不执行删除已有数据的路径，也不创建旧版总部占位。
+本地开发、集成测试、浏览器验收与答辩统一使用现有 `127.0.0.1:3306/swms`，以及正常前端 6173／后端 6174。不需要另建测试库、额外 MySQL 实例或演示启动器。
 
-## 初始化一个新展示库
-
-1. 在本机 MySQL 上准备一个**新建且专用**的 `swms_test_defense_*` 库，并以仅该库访问授权的应用账号连接。不得使用已经有业务数据的库。
-2. 从后端目录配置 `DB_HOST`（只能是回环地址）、`DB_PORT`、`DB_NAME`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`。显式提供两个仅供虚构账号的密码 `DEMO_DATA_ADMIN_PASSWORD`、`DEMO_DATA_PASSWORD`，不要在命令历史或 Git 中保存。
-3. 配置独立附件目录，例如 PowerShell 中（下列库名仅为示例，需先创建新库）：
-
-```powershell
-$env:NODE_ENV = "test"
-$env:DB_NAME = "swms_test_defense_example"
-$env:DEMO_DELEGATION_DATABASE = $env:DB_NAME
-$env:DEMO_DATA_ROOT = Join-Path $env:TEMP "swms-defense-example"
-$env:UPLOAD_DIR = Join-Path $env:DEMO_DATA_ROOT "contracts"
-$env:EXECUTION_UPLOAD_DIR = Join-Path $env:DEMO_DATA_ROOT "execution"
-$env:HEADQUARTERS_UPLOAD_DIR = Join-Path $env:DEMO_DATA_ROOT "headquarters"
-$env:KNOWLEDGE_UPLOAD_DIR = Join-Path $env:DEMO_DATA_ROOT "knowledge"
-```
-
-资料根目录也允许位于当前用户目录下（`$HOME/swms-defense-*`），如需长期保留展示数据，避免使用可能被系统清理的临时目录；要求独立、绝对、非符号链接路径，且四类附件目录为空，不含其它旧内容。保持本机和库名精确匹配，要求正式迁移哈希全部一致、所有业务表均为空。
-
-```powershell
-bun run db:migrate
-bun run db:seed:demo:defense "--database=$env:DB_NAME"
-bun run db:seed:demo:defense "--database=$env:DB_NAME" --apply
-bun run db:preflight "--database=$env:DB_NAME" --hq-user=project_manager --knowledge-reader=supervisor
-```
-
-默认命令只读检查，不写入。显式 `--apply` 才初始化。失败时保留已完成的真实业务记录，输出阶段和错误，不清理、不回退整个库、不自动重复生成。需要重新构建时请准备另一全新虚构库与四类附件目录。完成后在资料根目录产生 `summary.json` 和无密码／密码哈希的 `accounts.json`；启动所需密码由本机私有配置管理，不写入这两个文件。所有受控 PDF 检查实际文件大小、有 PDF 头，合同／执行附件同时核对 SHA256。
-
-## 单会话演示
-
-只需在**独立本机虚构测试站**的后端额外明确配置：
+在 `backend/.env` 配置已有数据库账号、JWT 密钥、虚构账号密码和以下本机配置。真实业务／生产环境不使用此入口。
 
 ```dotenv
-NODE_ENV=test
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=swms
+NODE_ENV=development
+PORT=6174
+UPLOAD_DIR=./storage/contracts
+EXECUTION_UPLOAD_DIR=./storage/execution
+HEADQUARTERS_UPLOAD_DIR=./storage/headquarters
+KNOWLEDGE_UPLOAD_DIR=./storage/knowledge
 DEMO_DELEGATION_ENABLED=1
-DEMO_DELEGATION_DATABASE=swms_test_defense_example
+DEMO_DELEGATION_DATABASE=swms
 DEV_SUPERADMIN_USERNAME=admin
 ```
 
-实际 DB_NAME 必须一致，登录账号还须启用并持有启用 admin 角色。生产环境不能使用演示代办。前端连接真实 API；若启用快捷账号填入，仅填写虚构用户密码（VITE_* 会进入浏览器，绝不填写数据库、服务密码、真实账号或真实业务凭证）。仅登录 admin，一次会话内通过页头演示身份切换到正常业务责任人，再恢复管理员，不需要重新登录或将目标角色的密码提供给浏览器。代办只改变实际业务责任人，不改变原权限及审批责任；审计仍区分真实登录管理员和有效责任人。
+在本地 `.env` 设置 `DEMO_DATA_ADMIN_PASSWORD` 和 `DEMO_DATA_PASSWORD`，与 `frontend/.env` 的 `VITE_DEV_ADMIN_PASSWORD`、`VITE_DEV_DEMO_PASSWORD` 对应；前端采用 `VITE_USE_MOCK=false` 和 `VITE_API_BASE_URL=/api`。密码只在本地环境文件中，不入 Git。
+
+停止本地前后端，在 `backend/` 执行：
+
+```bash
+bun run db:reset:defense
+bun run db:preflight --database=swms --hq-user=project_manager --knowledge-reader=supervisor
+```
+
+重置会直接清除 `swms` 中全部虚构数据、旧业务附件与测试附件，按正式迁移重新建库，生成最新完整答辩样例，不备份。正常启动时两端各执行 `bun run dev`。若运行失败，直接重新执行一键重置即可。所有正式审批、执行登记、成果及回款状态仍通过实际业务 API 或业务服务生成；日期以初始化当天 UTC+8 业务日期为基准。文件大小、PDF 文件头和对应 SHA256 会在种子中核对。`backend/storage/summary.json` 和 `accounts.json` 只保留本轮摘要及账号信息，不含密码。
+
+## 数据库自动化验收
+
+停止前后端，进入 `backend/` 执行 `bun run test:integration`。命令串行运行身份／业务集成与完整数据测试，结束后自动执行 `db:reset:defense` 还原答辩初始数据（测试失败亦如此）。单独执行数据测试使用 `bun run test:demo-data`；常规 `bun run check` 不执行有写入的数据库集成。不要同时启动多个数据库写入测试。真实浏览器验收仍在正常 6173 上，验收后需要清空时直接重置。
+
+## 单会话演示
+
+进入 `http://127.0.0.1:6173/#/login`，选 admin 快捷填入再登录，一次会话内通过页头演示身份切换实际业务责任人，随后恢复管理员。实际账号须启用且持有启用的 admin 角色。生产环境禁止演示代办；普通角色不因此扩大权限，原审批责任及独立审核规则不变，审计保留真实登录者与有效责任人。
 
 | 身份 | 实际岗位和用途 |
 | --- | --- |

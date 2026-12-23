@@ -24,6 +24,8 @@ bun run dev
 
 默认监听 `http://127.0.0.1:6174`，健康检查为 `/health`，接口文档为 `/docs`。
 
+本机开发、答辩和数据库集成测试使用同一个虚构 `swms` 库；首次配置及一键重置、快捷登录见 [DEMO-DEFENSE.md](DEMO-DEFENSE.md)。
+
 ## 常用命令
 
 | 命令 | 用途 |
@@ -33,9 +35,11 @@ bun run dev
 | `bun run db:migrate` | 应用正式迁移 |
 | `bun run db:preflight --database=swms` | 只读核对发布目标 |
 | `bun run db:studio` | 查看数据库 |
-| `bun run test:integration --timeout=20000` | 验收独立 MySQL 测试库 |
+| `bun run db:reset:defense` | 重建本机 swms 与答辩附件（清空原数据） |
+| `bun run test:integration` | 串行 MySQL 集成测试，结束自动还原答辩数据 |
+| `bun run test:demo-data` | 单独数据集测试，结束自动还原答辩数据 |
 
-集成测试须设置 `TEST_DB_NAME=swms_test_…`；已有测试库需显式设置 `TEST_DB_RESET=1`。常规检查默认跳过数据库集成用例。`db:push` 用于开发试验，正式结构变更使用迁移。
+本机集成测试与日常演示使用相同 swms，先停止本地前后端再执行，测试结束重新启动。常规检查默认跳过写入数据库的集成用例。`db:push` 用于开发试验，正式结构变更使用迁移。
 
 ## 已有环境升级与验收
 
@@ -48,7 +52,7 @@ bun run db:seed:feedback-permissions
 
 核对差异后给对应命令追加 `--apply`，只补缺失目录和默认角色授权。地区、资源、任务和执行权限使用各自显式脚本，保留已有账号、密码及自定义授权。
 
-发布目标以当前 `drizzle/meta/_journal.json` 及 schema 为准。集成、演示重建与浏览器业务写入需串行使用独立测试库；重建会清除目标库虚构数据。实际资料部署时应在稳定窗口联合保存数据库、合同与执行附件；恢复先使用独立目标，对照原数据、审批量、权限和文件，再决定切换，步骤见部署说明。
+发布目标以当前 `drizzle/meta/_journal.json` 及 schema 为准。本机集成、演示重建与浏览器业务写入需串行使用 swms，重建直接清除虚构数据。实际资料部署时应在稳定窗口联合保存数据库、合同与执行附件；恢复先使用独立目标，对照原数据、审批量、权限和文件，再决定切换，步骤见部署说明。
 
 ### 发布前只读核对
 
@@ -56,10 +60,10 @@ bun run db:seed:feedback-permissions
 
 ```bash
 bun run db:preflight --database=swms
-bun run db:preflight --database=swms_test_b16_rehearsal --hq-user=project_manager
+bun run db:preflight --database=swms --hq-user=project_manager
 ```
 
-数据库名须与 `DB_NAME` 及实际连接一致；第二条仅在配置了对应虚构验收库时运行。
+数据库名须与 `DB_NAME` 及实际连接一致；第二条仅为本地有对应虚构账号的演示数据核对。
 命令输出 JSON：动态迁移时间及哈希、预期表和列、总部与知识权限目录、样例数量及受控附件存在性和大小。
 可重复传入 `--hq-user`，由原业务身份与总部列表服务计算实际角色、范围及可见项目数；无参数则跳过该项，不能据此判断总部演示可用；这只检查台账是否可见，金额及导出授权单独报告，不保证全部业务动作。可通过 `--knowledge-reader=social` 检查指定账号的阅读／下载权限和可见已发布附件资料，实际下载仍需浏览器验收。
 任一失败返回非零；缺少结构会跳过后续检查。样例数量只统计（标为 skip），不要求生产环境必须有样例。空附件组通过只表示没有待查附件。

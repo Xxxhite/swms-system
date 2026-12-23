@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { and, eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/mysql2"
 import mysql from "mysql2/promise"
-import { mkdtemp, unlink } from "node:fs/promises"
+import { mkdtemp, rm, unlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import * as schema from "./schema"
@@ -16,18 +16,20 @@ import { ServiceService } from "@/modules/service/service.service"
 import { reconcileInstitutionAdmin } from "@/modules/identity/identity.seed.repository"
 import { verifyPassword } from "@/utils/password"
 
-const name = process.env.DEMO_TEST_DB_NAME
-describe.skipIf(!name)("独立库完整测试数据重建", () => {
+const name = process.env.SWMS_DB_TEST === "1" ? process.env.DB_NAME : undefined
+describe.skipIf(!name)("本机 swms 完整测试数据重建", () => {
   let pool: mysql.Pool
   let database: Database
   let directory: string
   beforeAll(async () => {
     if (
-      !name?.startsWith("swms_test_") ||
-      name === process.env.DB_NAME ||
-      process.env.DEMO_TEST_RESET !== "1"
+      name !== "swms" ||
+      process.env.DB_NAME !== "swms" ||
+      !["127.0.0.1", "localhost", "::1"].includes(process.env.DB_HOST ?? "") ||
+      Number(process.env.DB_PORT) !== 3306 ||
+      process.env.NODE_ENV !== "test"
     )
-      throw new Error("仅显式允许的swms_test_独立库")
+      throw new Error("完整数据测试仅使用本机 swms，由 test:demo-data 串行执行")
     pool = mysql.createPool({
       host: process.env.DB_HOST,
       port: Number(process.env.DB_PORT),
@@ -52,6 +54,7 @@ describe.skipIf(!name)("独立库完整测试数据重建", () => {
   })
   afterAll(async () => {
     await pool?.end()
+    if (directory) await rm(directory, { recursive: true, force: true })
   })
   const password = "DemoFixture_Test_2026"
   test("完整资料、业务状态、权限及新旧ID隔离，迁移记录保留", async () => {

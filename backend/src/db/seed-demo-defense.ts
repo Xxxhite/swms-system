@@ -1,7 +1,6 @@
 import assert from "node:assert/strict"
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises"
-import { basename, dirname, isAbsolute, resolve } from "node:path"
-import { homedir, tmpdir } from "node:os"
+import { dirname, resolve } from "node:path"
 import { getTableName } from "drizzle-orm"
 import { createHash } from "node:crypto"
 import * as tables from "./schema"
@@ -25,32 +24,12 @@ const apply = args.includes("--apply")
 let stage = "target"
 
 async function verifyTarget() {
-  assert.ok(target && /^swms_test_defense_[a-z0-9_]+$/.test(target))
-  assert.equal(process.env.NODE_ENV, "test", "仅允许 NODE_ENV=test")
+  assert.equal(target, "swms", "仅使用本机 swms 答辩数据")
+  assert.equal(process.env.DB_PORT, "3306")
+  assert.equal(process.env.NODE_ENV, "test")
   assert.equal(target, process.env.DB_NAME)
   assert.ok(["127.0.0.1", "localhost", "::1"].includes(process.env.DB_HOST ?? ""))
-  assert.equal(process.env.DEMO_DELEGATION_DATABASE, target, "演示库名须显式一致")
-  assert.ok(args.every((arg) => arg === "--apply" || arg.startsWith("--database=")))
-  assert.equal(args.filter((arg) => arg.startsWith("--database=")).length, 1)
-  const root = process.env.DEMO_DATA_ROOT
-  assert.ok(root && isAbsolute(root), "请显式指定独立演示资料目录")
-  assert.ok(
-    [resolve(tmpdir()), resolve(homedir())].includes(dirname(resolve(root))),
-    "仅允许系统临时目录或用户目录下明确指定的独立资料目录",
-  )
-  assert.ok(/^swms-defense-[a-z0-9-]+$/i.test(basename(root)))
-  const rootStat = await lstat(root).catch((e: NodeJS.ErrnoException) => {
-    if (e.code !== "ENOENT") throw e
-    return null
-  })
-  assert.ok(!rootStat || (rootStat.isDirectory() && !rootStat.isSymbolicLink()))
-  assert.ok(
-    !rootStat ||
-      (await readdir(root)).every((name) =>
-        ["contracts", "execution", "headquarters", "knowledge"].includes(name),
-      ),
-    "目录含已有其他内容，拒绝覆盖",
-  )
+  const root = resolve("storage")
   for (const [dir, label] of [
     [env.uploadDir, "contracts"],
     [env.executionUploadDir, "execution"],
@@ -93,7 +72,7 @@ async function verifyTarget() {
     "数据库迁移记录与源码不一致",
   )
 
-  // Only a newly migrated, empty schema is accepted. Never clear an existing fixture or daily store.
+  // Fresh-only seeding requires empty business tables.
   stage = "empty-check"
   for (const table of demoResetTables) {
     const name = getTableName(table)
@@ -205,7 +184,7 @@ try {
       database: target,
       stage,
       reason: error instanceof Error ? error.message : "初始化失败",
-      recovery: "不自动删除或重试部分数据；请核对后使用另一个新虚构库重新构建",
+      recovery: "请修复问题后直接执行 bun run db:reset:defense 重新构建",
     }),
   )
   process.exitCode = 1

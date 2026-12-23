@@ -7,6 +7,7 @@ import {
 } from "@/modules/identity/identity.service"
 import { AppError } from "@/utils/errors"
 import { env } from "@/utils/env"
+import { parseDemoRequest } from "./demo-delegation"
 
 /** 声明路由的账号要求；受限账号仅访问本人资料、申请和退出等白名单。 */
 export type AuthenticationMode = "active" | "restricted"
@@ -54,39 +55,7 @@ export function createAuthentication(
       throw AppError.forbidden("账号尚未通过审核")
     if (demoActorHeader === undefined) return withDemoProfile(actor)
 
-    const id = Number(demoActorHeader)
-    if (!/^[1-9]\d*$/.test(demoActorHeader) || !Number.isSafeInteger(id))
-      throw AppError.badRequest("代办人员标识无效")
-    // 以 Elysia 已匹配的路由模板限制代办入口；不因原始地址编码或新路由而默认放行。
-    const routePath = route.replace(/^\/api(?=\/)/, "").replace(/\/+$/, "")
-    const read = request.method === "GET" || request.method === "HEAD"
-    const businessRoute =
-      /^\/(analysis|approvals|dashboard|execution|files|headquarters|knowledge|management-followups|projects|resources|service)(\/|$)/.test(
-        routePath,
-      )
-    const identityRead =
-      read &&
-      /^\/(dictionaries|orgs|permissions|regions|registrations|roles|system|users)(\/|$)/.test(
-        routePath,
-      )
-    if (
-      !businessRoute &&
-      !identityRead &&
-      !(routePath === "/auth/profile" && request.method === "GET")
-    )
-      throw AppError.forbidden("请先恢复管理员身份再执行账号或系统管理操作")
-    // 只留匹配模板及数字业务标识，拒绝把原始查询、凭证或自由输入写进日志。
-    const requestPath = new URL(request.url).pathname
-      .replace(/^\/api(?=\/)/, "")
-      .replace(/\/+$/, "")
-    const routeParts = routePath.split("/")
-    const path = routeParts
-      .map((part, index) => {
-        if (!part.startsWith(":")) return part
-        const value = requestPath.split("/")[index]
-        return value && /^[0-9]+$/.test(value) ? value : part
-      })
-      .join("/")
+    const { id, path } = parseDemoRequest(request, route, demoActorHeader)
     return identities.delegate(actor, id, request.method, path)
   }
 

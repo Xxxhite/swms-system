@@ -9,7 +9,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { PERM } from '@/api/permissions'
-import { useMock } from '@/api/config'
+
 import { taskApi } from '@/api/modules/service/tasks'
 import {
     taskForms,
@@ -35,7 +35,7 @@ const canRegister = [
 const defaultView =
     store.profile?.teamId &&
     store.profile.positionCode !== 'position-4' &&
-    !store.profile.isDevSuperadmin
+    !store.profile.isDemoSuperadmin
         ? 'mine'
         : 'all'
 const view = computed({
@@ -98,7 +98,7 @@ function calendarRange() {
 }
 async function load() {
     const seq = ++generation
-    if (useMock || !canBrowse) return
+    if (!canBrowse) return
     loading.value = true
     try {
         const q = Object.fromEntries(
@@ -167,7 +167,7 @@ watch(
 )
 onMounted(async () => {
     void load()
-    if (!useMock && canBrowse)
+    if (canBrowse)
         try {
             candidates.value = await taskApi.candidates()
         } catch {
@@ -191,7 +191,6 @@ onMounted(async () => {
                 <el-button
                     v-if="canBrowse && store.hasPermission(PERM.TASK_CREATE)"
                     type="primary"
-                    :disabled="useMock"
                     @click="dialog = true"
                 >
                     新增服务任务
@@ -207,12 +206,7 @@ onMounted(async () => {
                     <el-radio-button v-if="canRegister" value="pending">待我登记</el-radio-button>
                     <el-radio-button value="calendar">任务日历</el-radio-button>
                 </el-radio-group>
-                <el-alert
-                    v-if="useMock"
-                    title="演示模式仅展示任务入口，任务数据需连接业务系统。"
-                    type="info"
-                    :closable="false"
-                />
+
                 <FilterPanel :inline="true" class="filter-form" @submit.prevent="search">
                     <el-form-item label="任务标题">
                         <el-input v-model="query.keyword" clearable />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import HeadquartersSurface from '../../components/HeadquartersSurface.vue'
@@ -81,12 +82,7 @@ async function download(row: HeadquartersMaterialItem) {
     if (!props.id || !row.file) return
     try {
         const blob = await headquartersApi.downloadMaterial(props.id, row.id)
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = row.file.name
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        saveDownload(blob, row.file.name)
     } catch {
         /* 请求层已提示 */
     }

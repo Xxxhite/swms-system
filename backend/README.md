@@ -1,77 +1,38 @@
 # 后端
 
-Bun + Elysia + TypeScript，使用 Drizzle ORM 访问 MySQL。业务接口统一位于 `/api`，响应格式为 `{ code, message, data }`，成功码为 `0`。
+Bun + Elysia + TypeScript，Drizzle ORM 访问 MySQL。业务接口统一位于 `/api`，响应为 `{ code, message, data }`，成功码为 `0`。
 
-## 首次运行
+## 启动与重建
 
-先创建 MySQL 数据库及应用账号，在 `backend/` 目录安装依赖：
+本机和服务器展示使用同一套代码、业务数据及数据库命令，数据库为各自本机 MySQL 的 `127.0.0.1:3306/swms`。复制 `.env.example` 为 `.env`，填数据库连接和 JWT 密钥即可。所有虚构初始人员（含 admin）的密码为 `12345678`。
 
 ```bash
 bun install
-```
-
-复制 `.env.example` 为本地 `.env`，填写数据库连接、`JWT_SECRET` 和初始化管理员密码 `SEED_ADMIN_PASSWORD`。数据库名以下以 `swms` 为例。
-
-```bash
-bun run db:migrate
-bun run db:seed:regions --database=swms
-bun run db:seed:regions --database=swms --apply
-bun run db:seed
+bun run db:reset:defense
 bun run dev
 ```
 
-地区初始化先预览，再用 `--apply` 写入；目标名必须与环境配置的数据库一致。常规初始化保留已有账号密码。已有环境升级时先备份，再应用目标版本迁移及对应的权限／地区补充脚本。
+重置会直接删除当前 swms 虚构数据和四类配置附件、重新执行正式迁移并生成完整样例，无须独立测试库及备份。正常监听 `http://127.0.0.1:6174`，健康检查 `/health`，接口文档 `/docs`；前端正常 6173。完整演示见 [DEMO-DEFENSE.md](DEMO-DEFENSE.md)。
 
-默认监听 `http://127.0.0.1:6174`，健康检查为 `/health`，接口文档为 `/docs`。
-
-本机开发、答辩和数据库集成测试使用同一个虚构 `swms` 库；首次配置及一键重置、快捷登录见 [DEMO-DEFENSE.md](DEMO-DEFENSE.md)。
+如果只想建立空业务库，先执行 `bun run db:migrate` 再执行 `bun run db:seed`，后者一次初始化身份与全部权限目录、默认角色及 admin；完整演示空库直接执行 `bun run db:seed:demo --database=swms`。无需逐批补角色权限。
 
 ## 常用命令
 
 | 命令 | 用途 |
 | --- | --- |
-| `bun run check` | 类型、代码规范、格式及常规测试 |
+| `bun run check` | 类型、规范、格式及常规测试 |
 | `bun run db:generate` | 从 schema 生成正式迁移 |
 | `bun run db:migrate` | 应用正式迁移 |
-| `bun run db:preflight --database=swms` | 只读核对发布目标 |
+| `bun run db:seed` | 初始化身份、权限及管理员 |
+| `bun run db:seed:demo --database=swms` | 在已迁移空库生成全部虚构业务数据 |
+| `bun run db:reset:defense` | 清除旧虚构数据和附件，重新迁移、初始化 |
+| `bun run db:preflight --database=swms` | 只读核对表、迁移、权限及附件 |
 | `bun run db:studio` | 查看数据库 |
-| `bun run db:reset:defense` | 重建本机 swms 与答辩附件（清空原数据） |
-| `bun run test:integration` | 串行 MySQL 集成测试，结束自动还原答辩数据 |
-| `bun run test:demo-data` | 单独数据集测试，结束自动还原答辩数据 |
+| `bun run test:integration` | 串行执行真实 MySQL 集成测试并恢复演示数据 |
 
-本机集成测试与日常演示使用相同 swms，先停止本地前后端再执行，测试结束重新启动。常规检查默认跳过写入数据库的集成用例。`db:push` 用于开发试验，正式结构变更使用迁移。
+数据库集成前停止正常前后端；所有数据库读写测试都在 swms 完成。集成结束自动恢复答辩数据，常规 `check` 跳过写入数据库的集成用例。日常表变化先改 schema、生成迁移、执行正式迁移，不直接改历史迁移文件。
 
-## 已有环境升级与验收
-
-先核对目标版本的正式迁移，再预览相应缺失权限；管理跟进与质量反馈分别使用：
-
-```bash
-bun run db:seed:management-permissions
-bun run db:seed:feedback-permissions
-```
-
-核对差异后给对应命令追加 `--apply`，只补缺失目录和默认角色授权。地区、资源、任务和执行权限使用各自显式脚本，保留已有账号、密码及自定义授权。
-
-发布目标以当前 `drizzle/meta/_journal.json` 及 schema 为准。本机集成、演示重建与浏览器业务写入需串行使用 swms，重建直接清除虚构数据。实际资料部署时应在稳定窗口联合保存数据库、合同与执行附件；恢复先使用独立目标，对照原数据、审批量、权限和文件，再决定切换，步骤见部署说明。
-
-### 发布前只读核对
-
-完成正式迁移后，使用与目标应用相同的环境配置和运行账号，在后端目录执行：
-
-```bash
-bun run db:preflight --database=swms
-bun run db:preflight --database=swms --hq-user=project_manager
-```
-
-数据库名须与 `DB_NAME` 及实际连接一致；第二条仅为本地有对应虚构账号的演示数据核对。
-命令输出 JSON：动态迁移时间及哈希、预期表和列、总部与知识权限目录、样例数量及受控附件存在性和大小。
-可重复传入 `--hq-user`，由原业务身份与总部列表服务计算实际角色、范围及可见项目数；无参数则跳过该项，不能据此判断总部演示可用；这只检查台账是否可见，金额及导出授权单独报告，不保证全部业务动作。可通过 `--knowledge-reader=social` 检查指定账号的阅读／下载权限和可见已发布附件资料，实际下载仍需浏览器验收。
-任一失败返回非零；缺少结构会跳过后续检查。样例数量只统计（标为 skip），不要求生产环境必须有样例。空附件组通过只表示没有待查附件。
-这不替代角色越权、工作流和真实浏览器验收，也不验证完整附件哈希或全部列类型/索引。
-命令不会迁移、初始化、授予权限、修改数据或输出密码／私有路径。
-`db:seed:headquarters-permissions` 与 `db:seed:knowledge-permissions` **执行即写入权限目录**，不分配角色或账号；不得作为预览命令。岗位及权限需单独核对。
-
-本机虚构演示增量初始化见 [DEMO-FEATURES.md](DEMO-FEATURES.md)；答辩新库及单账号演示样例见 [DEMO-DEFENSE.md](DEMO-DEFENSE.md)。
+可通过 `db:preflight --database=swms --hq-user=project_manager --knowledge-reader=supervisor` 额外查看两个角色在真实业务中的权限和样例可见性。预检只读，不替代实际审批、执行和浏览器验收。
 
 ## 项目树
 
@@ -117,8 +78,16 @@ backend/
 │   │   └── dashboard/          工作台
 │   ├── db/
 │   │   ├── schema/             Drizzle 表结构
-│   │   ├── data/               地区字典等数据
-│   │   └── *.ts                连接、种子及发布预检
+│   │   │   ├── contract/       合同包、指标、服务记录与附件
+│   │   │   ├── headquarters/   总部项目、成果、履约、回款、跟进、材料
+│   │   │   ├── shared.ts       共用时间与版本列
+│   │   │   └── *.ts            其他业务表、旧迁移保留表与统一导出
+│   │   ├── data/               地区字典
+│   │   ├── seed/               身份权限与地区初始化
+│   │   │   └── demo/           完整演示：人员、合同、服务、总部、资源、知识
+│   │   ├── maintenance/        一键重置、预检、地区规范
+│   │   ├── index.ts            数据库连接
+│   │   └── test-local.ts       唯一数据库集成执行入口
 │   ├── plugins/                认证及应用插件
 │   └── utils/                  共用工具
 ├── drizzle/                    正式迁移及 meta/
@@ -135,7 +104,7 @@ backend/
 
 - `src/app.ts` 装配应用，`src/index.ts` 启动监听。
 - `src/modules/` 按业务划分，路由、业务规则和数据库访问分层；共用事务仓储直接复用。
-- `src/db/schema/` 定义表结构，`drizzle/` 保存正式迁移及元数据，`src/db/data/` 保存地区字典。
+- `src/db/schema/` 定义85张数据表，`drizzle/` 保存37份正式迁移，`src/db/data/` 保存地区字典。`src/db/seed/initialize.ts` 一次初始化权限与管理员；`src/db/seed/demo/index.ts` 编排人员、合同、服务、资源、总部及知识样例；`src/db/maintenance/reset-demo.ts` 负责清空虚构库、运行迁移及重新生成完整数据。
 - 测试与模块源码相邻，命名为 `*.test.ts`；集成场景由身份集成入口统一装配。
 
 ## 后端编码约定
@@ -151,7 +120,7 @@ backend/
 
 路由保持当前版本的 `method(path, handler, options)` 调用顺序。测试通过注入身份服务、仓储或测试密钥隔离依赖，使用 `app.handle(new Request(...))` 验证响应及拒绝路径。排版由现有 ESLint、Prettier 统一。
 
-合同、执行、总部与知识附件分别使用各自配置的私有存储目录，通过受控接口访问。配置与示例见 [.env.example](.env.example)，部署时将附件放在版本目录之外，并与数据库联合备份。
+合同、执行、总部与知识附件分别使用各自配置的私有存储目录，通过受控接口访问。配置与示例见 [.env.example](.env.example)，服务器展示的附件目录可配置为版本目录之外的路径，重置时统一重建。
 
 项目概览见[根目录说明](../README.md)，部署步骤见[部署说明](../deploy/README.md)。
 
@@ -161,5 +130,5 @@ backend/
 使用 `bun run db:seed:institution-admin --database=目标库名` 只读预览；确认目标后加
 `--apply` 事务补齐完整权限目录、内置 admin 角色的所有权限，以及启用机构管理员
 （岗位 position-12、ALL 范围）所属总部组织树内启用组织的明确负责范围（排除待分配节点）。
-真实业务库执行必须另行审批并核对授权范围；测试验收使用隔离库。重复执行无新增时不写入。新增权限或组织后可重新执行；不会修改普通角色、人员岗位、原授权或业务记录。
+本项目统一 swms；完整初始化已经同步机构管理员权限，通常不必单独运行。重复执行无新增时不写入。新增权限或组织后可重新执行；不会修改普通角色、人员岗位、原授权或业务记录。
 机构管理员获得功能权限和机构内数据范围，不代表自动获得业务审批分派或可自审；原责任关系和流程约束继续有效。

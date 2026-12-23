@@ -2,11 +2,11 @@ import { mkdir, unlink } from "node:fs/promises"
 import { resolve, basename } from "node:path"
 import { env } from "@/utils/env"
 import { requirePermission, type Actor } from "@/utils/authorization"
-import { assertBusinessAccess } from "@/utils/business-scope"
+import { assertBusinessAccess, canMaintainProject } from "@/utils/business-scope"
 import { AppError } from "@/utils/errors"
 import { businessAudit } from "@/utils/business-audit"
 import { ProjectRepository, projectRepository } from "@/modules/project/project.repository"
-import { manageProject, fullProject, visibleTeams } from "@/modules/project/project.service"
+import { manageProject, visibleTeams } from "@/modules/project/project.service"
 import { contractFileType } from "./file.validation"
 /** 只输出附件展示字段，磁盘存储键和校验值不发送至浏览器。 */
 function fileDto(file: {
@@ -92,7 +92,7 @@ export class FileService {
       const p = data.projects.find((p) => p.id === f?.projectId && !p.deletedAt)
       if (!f || !p) throw AppError.notFound()
       assertBusinessAccess(
-        fullProject(data, current, p) || visibleTeams(data, current, p.id).length > 0,
+        canMaintainProject(current, p) || visibleTeams(data, current, p.id).length > 0,
       )
       await businessAudit(
         tx,

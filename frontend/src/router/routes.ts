@@ -201,7 +201,7 @@ function flattenMenu(
     return flat
 }
 
-/** 为每个可见菜单节点生成路由；业务页面接入时在此替换对应占位组件。 */
+/** 为每个可见菜单节点生成路由；父菜单直接进入首个有权限的子页面。 */
 export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
     const pages: Record<string, RouteRecordRaw['component']> = {
         '/activity': () => import('@/views/service/tasks/index.vue'),
@@ -227,12 +227,18 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
         '/system/roles': () => import('@/views/system/roles/index.vue'),
         '/system/logs': () => import('@/views/system/logs/index.vue'),
     }
-    const routes: RouteRecordRaw[] = flattenMenu(nodes).map(({ node, parents }) => ({
-        path: node.path,
-        name: `menu:${node.path}`,
-        component: pages[node.path] ?? (() => import('@/views/placeholder/ModulePlaceholder.vue')),
-        meta: { title: node.title, parents },
-    }))
+    const routes: RouteRecordRaw[] = flattenMenu(nodes).map(({ node, parents }) => {
+        const base = {
+            path: node.path,
+            name: `menu:${node.path}`,
+            meta: { title: node.title, parents },
+        }
+        if (node.children?.length) return { ...base, redirect: node.children[0]!.path }
+        return {
+            ...base,
+            component: pages[node.path] ?? (() => import('@/views/error/NotFound.vue')),
+        }
+    })
     if (routes.some((route) => route.path === '/service/contract-package-projects'))
         routes.push({
             path: '/service/contract-package-projects/:id',
@@ -242,8 +248,6 @@ export function menuToRoutes(nodes: MenuNode[]): RouteRecordRaw[] {
         })
     const hq = nodes.find((node) => node.path === '/headquarters')
     if (hq?.children?.length) {
-        const group = routes.find((r) => r.path === '/headquarters')
-        if (group) group.redirect = hq.children[0]!.path
         routes.push({
             path: '/project',
             redirect: (to) => ({ path: hq.children![0]!.path, query: to.query, hash: to.hash }),
@@ -328,12 +332,6 @@ export const publicRoutes: RouteRecordRaw[] = [
         name: 'Login',
         component: () => import('@/views/login/index.vue'),
         meta: { title: '登录', public: true },
-    },
-    {
-        path: '/test',
-        name: 'TestPage',
-        component: () => import('@/views/test/index.vue'),
-        meta: { title: '测试页', public: true },
     },
 ]
 

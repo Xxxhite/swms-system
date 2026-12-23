@@ -7,7 +7,10 @@ import {
 } from "@/db/schema/index"
 import { decimalText, decimalUnits } from "@/utils/decimal"
 import { AppError } from "@/utils/errors"
-import { activeInstallments, type HeadquartersFinanceQuery } from "./headquarters-receivable.route"
+import {
+  activeInstallments,
+  type HeadquartersFinanceQuery,
+} from "./headquarters-receivable.service"
 
 export const allocationInput = t.Array(
   t.Object(

@@ -43,11 +43,11 @@ export function sourceReadable(
   const has = (p: string) => actor.profile.permissions.includes(p)
   const scope =
     row.teamId === null
-      ? responsibleFor(actor, p) || !!actor.profile.isDevSuperadmin
+      ? responsibleFor(actor, p) || !!actor.profile.isDemoSuperadmin
       : taskReadable(data, actor, p.id, row.teamId)
   if (
     !scope ||
-    (isManagement(actor) && !responsibleFor(actor, p) && !actor.profile.isDevSuperadmin)
+    (isManagement(actor) && !responsibleFor(actor, p) && !actor.profile.isDemoSuperadmin)
   )
     return false
   if (row.sourceType === "PROJECT") return row.sourceId === p.id && has("project:record:view")
@@ -95,7 +95,7 @@ export function canReadFollowup(data: ManagementState, actor: Actor, row: Manage
     actor.profile.permissions.includes("management:followup:view") &&
     sourceReadable(data, actor, row) &&
     (actualManager(data, actor, row.projectId, row.teamId) ||
-      !!actor.profile.isDevSuperadmin ||
+      !!actor.profile.isDemoSuperadmin ||
       row.ownerId === actor.user.id ||
       row.createdBy === actor.user.id)
   )

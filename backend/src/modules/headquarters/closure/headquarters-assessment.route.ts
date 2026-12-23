@@ -20,7 +20,7 @@ import {
   headquartersViewPermission,
 } from "../shared/headquarters-permissions"
 import { headquartersId } from "../project/headquarters.validation"
-import { headquartersMaterialAccess } from "./headquarters-material.route"
+import { headquartersMaterialAccess } from "./headquarters-material.service"
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 type Query = Tx | typeof db

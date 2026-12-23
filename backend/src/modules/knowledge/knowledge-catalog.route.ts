@@ -3,24 +3,12 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import { db } from "@/db"
 import { knowledgeCategories as categories, organizations } from "@/db/schema"
 import { createAuthentication } from "@/plugins/auth"
-import { requirePermission, type Actor } from "@/utils/authorization"
+import { requirePermission } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
 import { ok } from "@/utils/response"
-import {
-  knowledgeCategoryMaintain,
-  knowledgeDocumentMaintain,
-  knowledgeReview,
-  knowledgeView,
-} from "./knowledge-permissions"
+import { knowledgeCategoryMaintain, knowledgeView } from "./knowledge-permissions"
+import { knowledgeOrgIds } from "./knowledge.authorization"
 
-export function knowledgeOrgIds(actor: Actor) {
-  const extra = [knowledgeCategoryMaintain, knowledgeDocumentMaintain, knowledgeReview].some(
-    (code) => actor.profile.permissions.includes(code),
-  )
-    ? actor.profile.managedOrgIds
-    : []
-  return [...new Set([...(actor.user.orgId ? [actor.user.orgId] : []), ...extra])]
-}
 const form = t.Object(
   {
     name: t.String({ minLength: 1, maxLength: 100 }),
@@ -28,6 +16,7 @@ const form = t.Object(
   },
   { additionalProperties: false },
 )
+
 export function createKnowledgeCatalogRoutes() {
   return new Elysia({ prefix: "/knowledge", tags: ["知识管理"] })
     .use(createAuthentication())

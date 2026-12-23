@@ -1,5 +1,5 @@
 /**
- * 功能权限码表。菜单（src/router/routes.ts）和 mock 账号（src/mock/auth.ts）都用它，
+ * 功能权限码表。菜单（src/router/routes.ts）和前端业务入口共用，
  * 统一前端功能权限标识；后端接入时需对齐权限编码并独立执行授权校验。
  */
 export const PERM = {

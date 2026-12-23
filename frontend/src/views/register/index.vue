@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import { authApi } from '@/api/modules/auth'
-import { useMock } from '@/api/config'
+
 import PersonnelFields from './PersonnelFields.vue'
 import { nullablePersonnel, personnelDefaults, registrationRules } from './fields'
 const router = useRouter()
@@ -13,7 +13,7 @@ const formRef = ref<FormInstance>()
 const busy = ref(false)
 /** 校验并提交注册资料，成功后跳转登录页并带回账号。 */
 async function submit() {
-    if (busy.value || useMock || !(await formRef.value?.validate().catch(() => false))) return
+    if (busy.value || !(await formRef.value?.validate().catch(() => false))) return
     busy.value = true
     try {
         const { username, password, ...personnel } = form
@@ -31,18 +31,12 @@ async function submit() {
     <main class="account-page">
         <el-card class="account-card">
             <template #header><h1>员工注册</h1></template>
-            <el-alert
-                v-if="useMock"
-                title="当前为演示模式；真实注册需在真实接口模式使用。"
-                type="info"
-                :closable="false"
-            />
+
             <el-form
                 ref="formRef"
                 :model="form"
                 :rules="registrationRules"
                 label-width="100px"
-                :disabled="useMock"
                 @submit.prevent="submit"
             >
                 <el-form-item label="账号" prop="username">

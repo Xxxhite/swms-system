@@ -23,7 +23,7 @@ import {
   headquartersOutcomeReviewPermission,
   headquartersViewPermission,
 } from "../shared/headquarters-permissions"
-import { headquartersOutcomeMemberScope } from "./headquarters-outcome.route"
+import { headquartersOutcomeMemberScope } from "./headquarters-outcome.service"
 
 const numericId = t.Numeric({ minimum: 1, maximum: 4294967295, multipleOf: 1 })
 const outcomeParams = t.Object({ id: numericId, outcomeId: numericId })

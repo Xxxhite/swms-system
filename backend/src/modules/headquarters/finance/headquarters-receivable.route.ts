@@ -6,10 +6,9 @@ import {
   headquartersMaterials as materials,
   headquartersProjects as projects,
   headquartersProjectChanges as changes,
-  userManagedOrgs,
 } from "@/db/schema/index"
 import { createAuthentication } from "@/plugins/auth"
-import { requirePermission, type Actor } from "@/utils/authorization"
+import { requirePermission } from "@/utils/authorization"
 import { decimalText, decimalUnits } from "@/utils/decimal"
 import { AppError } from "@/utils/errors"
 import { ok } from "@/utils/response"
@@ -20,15 +19,9 @@ import {
   signedDecimal,
   type InstallmentReceipts,
 } from "./headquarters-receivable-aging"
-import { requiredMaterialBlockers } from "../closure/headquarters-material.route"
+import { requiredMaterialBlockers } from "../closure/headquarters-material.service"
 import { headquartersId } from "../project/headquarters.validation"
-import {
-  headquartersViewPermission,
-  headquartersAmountPermission,
-  headquartersReceivableViewPermission,
-  headquartersInstallmentPermission,
-} from "../shared/headquarters-permissions"
-
+import { headquartersInstallmentPermission } from "../shared/headquarters-permissions"
 import {
   correctionInput,
   decideReceipt,
@@ -41,44 +34,8 @@ import {
   reviewReceiptInput,
 } from "./headquarters-receipts.service"
 import { headquartersReceiptPermission } from "../shared/headquarters-permissions"
+import { financeProject, activeInstallments } from "./headquarters-receivable.service"
 
-export type HeadquartersFinanceQuery =
-  typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0]
-export async function financeProject(
-  q: HeadquartersFinanceQuery,
-  id: number,
-  actor: Actor,
-  lock = false,
-) {
-  requirePermission(actor, headquartersViewPermission)
-  requirePermission(actor, headquartersAmountPermission)
-  requirePermission(actor, headquartersReceivableViewPermission)
-  const query = q
-    .select({
-      id: projects.id,
-      status: projects.status,
-      version: projects.version,
-      contractAmount: projects.contractAmount,
-      effectiveReceivable: projects.effectiveReceivable,
-      managerId: projects.managerId,
-      directorId: projects.directorId,
-      ownerOrgId: projects.ownerOrgId,
-    })
-    .from(projects)
-    .where(eq(projects.id, id))
-  const [p] = lock ? await query.for("update") : await query
-  if (!p) throw AppError.notFound("项目分期不可见")
-  if (actor.user.id !== p.managerId && actor.user.id !== p.directorId) {
-    const [bound] = await q
-      .select({ id: userManagedOrgs.orgId })
-      .from(userManagedOrgs)
-      .where(
-        and(eq(userManagedOrgs.userId, actor.user.id), eq(userManagedOrgs.orgId, p.ownerOrgId)),
-      )
-    if (!bound) throw AppError.notFound("项目分期不可见")
-  }
-  return p
-}
 export const installmentInput = t.Object(
   {
     id: t.Nullable(t.Integer({ minimum: 1, maximum: 4294967295 })),
@@ -90,26 +47,12 @@ export const installmentInput = t.Object(
   },
   { additionalProperties: false },
 )
+
 const input = t.Object(
   { version: t.Integer({ minimum: 1 }), rows: t.Array(installmentInput, { maxItems: 60 }) },
   { additionalProperties: false },
 )
-export async function activeInstallments(q: HeadquartersFinanceQuery, id: number) {
-  return q
-    .select({
-      id: installments.id,
-      name: installments.name,
-      amount: installments.amount,
-      dueDate: installments.dueDate,
-      condition: installments.condition,
-      isTail: installments.isTail,
-      dueDateSetBy: installments.dueDateSetBy,
-      dueDateSetAt: installments.dueDateSetAt,
-    })
-    .from(installments)
-    .where(and(eq(installments.projectId, id), eq(installments.active, true)))
-    .orderBy(installments.position, installments.id)
-}
+
 const dueInput = t.Object(
   {
     version: t.Integer({ minimum: 1 }),
@@ -118,6 +61,7 @@ const dueInput = t.Object(
   },
   { additionalProperties: false },
 )
+
 const canDateStage = (status: string | null) => ["EXECUTING", "ARCHIVED"].includes(status ?? "")
 
 export function createHeadquartersReceivableRoutes() {

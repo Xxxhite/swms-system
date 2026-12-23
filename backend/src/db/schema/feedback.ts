@@ -9,7 +9,7 @@ import {
 } from "drizzle-orm/mysql-core"
 import { users } from "./identity"
 import { serviceTasks } from "./task"
-import { businessTimestamps } from "./project"
+import { businessTimestamps } from "./shared"
 
 /** 一任务一份汇总；更正、作废及恢复历史沿用审计日志。 */
 export const serviceTaskFeedback = mysqlTable(

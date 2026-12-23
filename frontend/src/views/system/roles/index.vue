@@ -9,7 +9,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
-import { useMock } from '@/api/config'
+
 import { identityApi } from '@/api/modules/identity'
 import type { Permission, Role } from '@/api/types'
 const rows = ref<Role[]>([])
@@ -40,7 +40,6 @@ const form = reactive({ code: '', name: '', description: '', status: 'ACTIVE' as
 const codes = ref<string[]>([])
 /** 并行加载角色与权限目录，供角色列表和权限分组表单使用。 */
 async function load() {
-    if (useMock) return
     try {
         ;[rows.value, permissions.value] = await Promise.all([
             identityApi.roles(),
@@ -119,77 +118,64 @@ onMounted(load)
     <section>
         <PageHeader title="角色与权限">
             <template #actions>
-                <div v-if="!useMock" class="page-actions">
+                <div class="page-actions">
                     <el-button type="primary" @click="edit(null)">新增角色</el-button>
                     <el-button @click="load">刷新</el-button>
                 </div>
             </template>
         </PageHeader>
         <el-card>
-            <el-alert
-                v-if="useMock"
-                title="当前为演示模式；角色维护需使用真实接口模式。"
-                type="info"
-                :closable="false"
-            />
-            <template v-else>
-                <ResponsiveTable
-                    :ref="setTableRef"
-                    :data="sortedRows.slice((page - 1) * pageSize, page * pageSize)"
-                    :default-sort="defaultSort"
-                    @sort-change="onSortChange"
+            <ResponsiveTable
+                :ref="setTableRef"
+                :data="sortedRows.slice((page - 1) * pageSize, page * pageSize)"
+                :default-sort="defaultSort"
+                @sort-change="onSortChange"
+            >
+                <!-- @vue-generic {Role} -->
+                <el-table-column prop="name" sortable="custom" label="角色名称" min-width="140" />
+                <!-- @vue-generic {Role} -->
+                <el-table-column prop="code" sortable="custom" label="编码" min-width="120" />
+                <!-- @vue-generic {Role} -->
+                <el-table-column prop="description" label="说明" min-width="160" />
+                <!-- @vue-generic {Role} -->
+                <el-table-column label="状态" width="100">
+                    <template #default="{ row }">
+                        <el-tag :type="statusTag(row.status === 'ACTIVE' ? '启用' : '停用')">
+                            {{ row.status === 'ACTIVE' ? '启用' : '停用' }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <!-- @vue-generic {Role} -->
+                <el-table-column
+                    prop="createdAt"
+                    label="创建时间"
+                    min-width="180"
+                    sortable="custom"
                 >
-                    <!-- @vue-generic {Role} -->
-                    <el-table-column
-                        prop="name"
-                        sortable="custom"
-                        label="角色名称"
-                        min-width="140"
-                    />
-                    <!-- @vue-generic {Role} -->
-                    <el-table-column prop="code" sortable="custom" label="编码" min-width="120" />
-                    <!-- @vue-generic {Role} -->
-                    <el-table-column prop="description" label="说明" min-width="160" />
-                    <!-- @vue-generic {Role} -->
-                    <el-table-column label="状态" width="100">
-                        <template #default="{ row }">
-                            <el-tag :type="statusTag(row.status === 'ACTIVE' ? '启用' : '停用')">
-                                {{ row.status === 'ACTIVE' ? '启用' : '停用' }}
-                            </el-tag>
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {Role} -->
-                    <el-table-column
-                        prop="createdAt"
-                        label="创建时间"
-                        min-width="180"
-                        sortable="custom"
-                    >
-                        <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-                    </el-table-column>
-                    <!-- @vue-generic {Role} -->
-                    <el-table-column label="操作" fixed="right" width="230">
-                        <template #default="{ row }">
-                            <el-button link type="primary" @click="edit(row)">编辑</el-button>
-                            <el-button link type="primary" @click="editPermissions(row)">
-                                权限
-                            </el-button>
-                            <el-button v-if="!row.builtIn" link type="danger" @click="remove(row)">
-                                删除
-                            </el-button>
-                        </template>
-                    </el-table-column>
-                </ResponsiveTable>
-                <ResponsivePagination
-                    v-model:current-page="page"
-                    v-model:page-size="pageSize"
-                    :page-sizes="[10, 20, 50, 100]"
-                    :total="rows.length"
-                    layout="total, sizes, prev, pager, next"
-                    class="table-pagination"
-                    @size-change="page = 1"
-                />
-            </template>
+                    <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+                </el-table-column>
+                <!-- @vue-generic {Role} -->
+                <el-table-column label="操作" fixed="right" width="230">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="edit(row)">编辑</el-button>
+                        <el-button link type="primary" @click="editPermissions(row)">
+                            权限
+                        </el-button>
+                        <el-button v-if="!row.builtIn" link type="danger" @click="remove(row)">
+                            删除
+                        </el-button>
+                    </template>
+                </el-table-column>
+            </ResponsiveTable>
+            <ResponsivePagination
+                v-model:current-page="page"
+                v-model:page-size="pageSize"
+                :page-sizes="[10, 20, 50, 100]"
+                :total="rows.length"
+                layout="total, sizes, prev, pager, next"
+                class="table-pagination"
+                @size-change="page = 1"
+            />
             <el-dialog v-model="dialog" :title="selected ? '编辑角色' : '新增角色'" width="520px">
                 <el-form label-width="90px">
                     <el-form-item label="编码" required>

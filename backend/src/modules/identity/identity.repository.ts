@@ -21,7 +21,7 @@ import { AppError } from "@/utils/errors"
 import { resolveSort, type SortQuery } from "@/utils/list-sort"
 
 export type Database = typeof db
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0]
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0]
 type Connection = Database | Transaction
 export type AuthorizationInput = {
   roleIds: number[]

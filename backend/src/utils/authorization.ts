@@ -7,8 +7,7 @@ export type DataScope = User["dataScope"]
 export type SafeUser = Omit<User, "passwordHash">
 export interface CurrentUser {
   isSupervisor?: boolean
-  isDevSuperadmin?: boolean
-  superadminMode?: "development" | "testing" | null
+  isDemoSuperadmin?: boolean
   demo?: {
     enabled: true
     realActor: { id: number; name: string; username: string }

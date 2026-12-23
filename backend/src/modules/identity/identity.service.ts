@@ -7,11 +7,23 @@ import {
   assertVersion,
   safeUser,
   type Actor,
-  type User,
 } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
-import { env } from "@/utils/env"
-import { dictionaries, positions, canSupervise } from "./identity.constants"
+import {
+  actorFrom,
+  currentActor,
+  requireDemoAdmin,
+  withDemoProfile,
+  demoCandidate,
+} from "./identity.actor"
+import {
+  validateAuthorization,
+  sameApproval,
+  validatePlacement,
+  protectAdministrator,
+  validateServiceFields,
+  type Placement,
+} from "./identity.rules"
 import {
   identityRepository,
   type IdentityRepository,
@@ -20,229 +32,20 @@ import {
   type ListQuery,
 } from "./identity.repository"
 
-/** 根据账号及关联表计算有效身份；角色负责功能权限，账号 dataScope 独立决定数据范围。 */
-export function actorFrom(state: IdentityState, user: User): Actor {
-  const active = user.status === "ACTIVE"
-  const assigned = state.roles.filter(
-    (role) =>
-      role.status === "ACTIVE" &&
-      state.userRoles.some((item) => item.userId === user.id && item.roleId === role.id),
-  )
-  // 仅启用角色参与权限合并，个人附加权限取并集；多个角色不会自动扩大 dataScope。
-  const permissions = [
-    ...new Set([
-      ...state.rolePermissions
-        .filter((item) => assigned.some((role) => role.id === item.roleId))
-        .map((item) => item.permissionCode),
-      ...state.extras.filter((item) => item.userId === user.id).map((item) => item.permissionCode),
-    ]),
-  ]
-  const effectiveScope =
-    ["position-1", "position-2", "position-3", "position-4"].includes(user.positionCode ?? "") &&
-    !assigned.some((r) => r.code === "admin") &&
-    ["ALL", "SUBTREE"].includes(user.dataScope)
-      ? "TEAM"
-      : user.dataScope
-  const org = state.orgs.find((item) => item.id === user.orgId)
-  // 待分配人员仅保留本人及已授权知识入口；管理员例外，确保初始化后能管理机构。
-  const unassigned =
-    (!org || org.code === "unassigned") && !assigned.some((role) => role.code === "admin")
-  const managedOrgIds = active
-    ? state.managed.filter((item) => item.userId === user.id).map((item) => item.orgId)
-    : []
-  const team = active ? teamFor(state.orgs, user.orgId) : undefined
-  const developmentSuperadmin =
-    active &&
-    env.nodeEnv !== "production" &&
-    !!env.devSuperadminUsername &&
-    user.username === env.devSuperadminUsername
-  const testingSuperadmin =
-    active &&
-    !!env.testSuperadminUsername &&
-    user.username === env.testSuperadminUsername &&
-    assigned.some((role) => role.code === "admin")
-  // TEAM/SUBTREE 展开成组织 ID 集合供列表和详情复用；SELF 直接按人员 ID 校验。
-  const orgIds = unassigned
-    ? []
-    : effectiveScope === "ALL"
-      ? state.orgs.map((item) => item.id)
-      : effectiveScope === "TEAM"
-        ? descendants(state.orgs, team ? [team.id] : [])
-        : effectiveScope === "SUBTREE"
-          ? descendants(state.orgs, managedOrgIds)
-          : []
-  return {
-    user,
-    orgIds,
-    profile: {
-      id: user.id,
-      username: user.username,
-      name: user.name,
-      status: user.status,
-      reviewComment: user.reviewComment,
-      orgId: active ? user.orgId : null,
-      orgName: active ? (state.orgs.find((item) => item.id === user.orgId)?.name ?? null) : null,
-      teamId: team?.id ?? null,
-      teamName: team?.name ?? null,
-      isSupervisor: active && user.isSupervisor,
-      serviceFieldCodes: user.serviceFieldCodes ?? [],
-      // 保留既有业务范围判断字段；展示模式明确区分开发与测试授权。
-      isDevSuperadmin: developmentSuperadmin || testingSuperadmin,
-      superadminMode: testingSuperadmin ? "testing" : developmentSuperadmin ? "development" : null,
-      positionCode: active ? user.positionCode : null,
-      supervisorId: active ? user.supervisorId : null,
-      managedOrgIds,
-      dataScope: active && !unassigned ? effectiveScope : "SELF",
-      roles: active ? assigned.map((item) => item.code) : [],
-      roleNames: active ? assigned.map((item) => item.name) : [],
-      permissions: active
-        ? unassigned
-          ? permissions.filter((code) => code.startsWith("knowledge:"))
-          : permissions
-        : [],
-    },
-  }
-}
-/** 代办是独立的本机演示能力，不等同于普通的数据范围超级管理员。 */
-export function canDemoDelegate(actor: Actor): boolean {
-  return (
-    env.demoDelegationEnabled &&
-    actor.user.status === "ACTIVE" &&
-    !!actor.profile.isDevSuperadmin &&
-    actor.profile.roles.includes("admin")
-  )
-}
+export { actorFrom, canDemoDelegate, withDemoProfile } from "./identity.actor"
+export {
+  validateAuthorization,
+  validateServiceField,
+  validateServiceFields,
+  type Placement,
+} from "./identity.rules"
 
-/** 仅认证接口返回该标记；不改变责任人的正常岗位、角色或数据范围。 */
-export function withDemoProfile(actor: Actor, real = actor): Actor {
-  if (!canDemoDelegate(real)) return actor
-  return {
-    ...actor,
-    profile: {
-      ...actor.profile,
-      demo: {
-        enabled: true,
-        realActor: { id: real.user.id, name: real.user.name, username: real.user.username },
-        effectiveActorId: actor.user.id === real.user.id ? null : actor.user.id,
-      },
-    },
-  }
-}
-
-function demoCandidate(actor: Actor) {
-  return (
-    actor.user.status === "ACTIVE" &&
-    !actor.profile.isDevSuperadmin &&
-    !actor.profile.roles.includes("admin") &&
-    !!actor.profile.orgId &&
-    !!actor.profile.positionCode
-  )
-}
-
-/** 写事务内再次授权，避免请求鉴权通过后、等待锁期间账号状态或角色已被更改。 */
+/** 在锁定后的身份状态上重新核对管理权限。 */
 function fresh(state: IdentityState, actor: Actor, permission: string): Actor {
-  const user = state.users.find((item) => item.id === actor.user.id)
-  if (!user || user.authVersion !== actor.user.authVersion) throw AppError.tokenExpired()
-  const current = actorFrom(state, user)
+  const current = currentActor(state, actor)
   requireAdmin(current, permission)
   return current
 }
-/** 校验完整授权集合：条目不重复，角色及组织启用，权限编码存在，子树范围有根节点。 */
-export function validateAuthorization(state: IdentityState, input: AuthorizationInput) {
-  if (
-    new Set(input.roleIds).size !== input.roleIds.length ||
-    new Set(input.extraPermissions).size !== input.extraPermissions.length ||
-    new Set(input.managedOrgIds).size !== input.managedOrgIds.length
-  )
-    throw AppError.badRequest("授权条目重复")
-  if (
-    input.roleIds.some(
-      (id) => !state.roles.some((role) => role.id === id && role.status === "ACTIVE"),
-    )
-  )
-    throw AppError.badRequest("角色不存在或已停用")
-  if (input.extraPermissions.some((code) => !state.permissions.some((item) => item.code === code)))
-    throw AppError.badRequest("权限编码不存在")
-  if (
-    input.managedOrgIds.some(
-      (id) => !state.orgs.some((org) => org.id === id && org.status === "ACTIVE"),
-    )
-  )
-    throw AppError.badRequest("负责组织不存在或已停用")
-  if (input.dataScope === "SUBTREE" && !input.managedOrgIds.length)
-    throw AppError.badRequest("请选择负责组织")
-}
-/** 找出同时满足账号启用、管理员角色启用及角色已分配的人员。 */
-function administratorIds(state: IdentityState): number[] {
-  const role = state.roles.find((item) => item.code === "admin" && item.status === "ACTIVE")
-  return state.users
-    .filter(
-      (user) =>
-        user.status === "ACTIVE" &&
-        state.userRoles.some((item) => item.userId === user.id && item.roleId === role?.id),
-    )
-    .map((item) => item.id)
-}
-/** 基于锁定后的身份状态检查，防止并发停用或移除角色导致机构无人能管理。 */
-function protectAdministrator(
-  state: IdentityState,
-  target: User,
-  status: User["status"],
-  roleIds?: number[],
-) {
-  const admins = administratorIds(state)
-  const adminRole = state.roles.find((item) => item.code === "admin")
-  if (
-    admins.length === 1 &&
-    admins[0] === target.id &&
-    (status !== "ACTIVE" || (roleIds && !roleIds.includes(adminRole!.id)))
-  )
-    throw AppError.conflict("必须保留至少一名启用的机构管理员")
-}
-export type Placement = {
-  orgId: number
-  positionCode: string
-  supervisorId: number | null
-  isSupervisor?: boolean
-}
-/** 校验任职组织、岗位和直接主管链，阻止无效任职与循环主管关系。 */
-function validatePlacement(state: IdentityState, target: User, input: Placement) {
-  if (!state.orgs.some((org) => org.id === input.orgId && org.status === "ACTIVE"))
-    throw AppError.badRequest("请选择启用的组织")
-  if (!positions.some((item) => item.code === input.positionCode))
-    throw AppError.badRequest("岗位编码不存在")
-  if ((input.isSupervisor ?? target.isSupervisor) && !canSupervise(input.positionCode))
-    throw AppError.badRequest("总部专员和团队主任及以下岗位不能担任督导，请先取消督导身份")
-  let id = input.supervisorId
-  // 从目标本人开始记录，既拦截自设主管，也拦截经多级主管回到本人的间接循环。
-  const visited = new Set<number>([target.id])
-  while (id !== null) {
-    if (visited.has(id)) throw AppError.conflict("主管关系不能形成循环")
-    visited.add(id)
-    const supervisor = state.users.find((user) => user.id === id)
-    if (!supervisor || supervisor.status !== "ACTIVE")
-      throw AppError.badRequest("主管不存在或未启用")
-    id = supervisor.supervisorId
-  }
-}
-/** 校验可选服务领域是否来自固定字典，空值表示尚未补填。 */
-export function validateServiceField(value: string | null | undefined) {
-  if (value && !dictionaries.serviceFields.some((item) => item.code === value))
-    throw AppError.badRequest("服务领域不存在")
-}
-
-/** 验证多领域选择；未修改该字段时保留旧资料。 */
-export function validateServiceFields(values: string[] | undefined, required = false) {
-  if (values === undefined && !required) return
-  if (
-    !values?.length ||
-    values.length > serviceFieldCount ||
-    new Set(values).size !== values.length
-  )
-    throw AppError.badRequest("请至少选择一个不重复的服务领域")
-  for (const value of values) validateServiceField(value)
-}
-const serviceFieldCount = dictionaries.serviceFields.length
 
 /** 身份业务服务：负责有效授权、组织人员维护、注册审核及角色管理规则。 */
 export class IdentityService {
@@ -256,11 +59,9 @@ export class IdentityService {
   }
   /** 每次从当前身份快照校验真实管理员，只列可用的普通业务责任人。 */
   async demoActors(real: Actor) {
-    if (!canDemoDelegate(real)) throw AppError.forbidden("未启用演示代办")
+    requireDemoAdmin(real)
     const state = await this.repository.state()
-    const current = state.users.find((u) => u.id === real.user.id)
-    if (!current || current.authVersion !== real.user.authVersion) throw AppError.tokenExpired()
-    if (!canDemoDelegate(actorFrom(state, current))) throw AppError.forbidden("未启用演示代办")
+    requireDemoAdmin(currentActor(state, real))
     return state.users
       .map((user) => actorFrom(state, user))
       .filter(demoCandidate)
@@ -274,12 +75,10 @@ export class IdentityService {
 
   /** 验证实际登录人和代办目标，不使用目标登录凭证，不授予目标额外权限。 */
   async delegate(real: Actor, id: number, method: string, path: string) {
-    if (!canDemoDelegate(real)) throw AppError.forbidden("未启用演示代办")
+    requireDemoAdmin(real)
     return this.repository.recordDelegation(real.user.id, id, method, path, (state) => {
-      const realUser = state.users.find((u) => u.id === real.user.id)
-      if (!realUser || realUser.authVersion !== real.user.authVersion) throw AppError.tokenExpired()
-      const current = actorFrom(state, realUser)
-      if (!canDemoDelegate(current)) throw AppError.forbidden("未启用演示代办")
+      const current = currentActor(state, real)
+      requireDemoAdmin(current)
       const user = state.users.find((u) => u.id === id)
       if (!user) throw AppError.forbidden("代办人员不存在或不可用")
       const target = actorFrom(state, user)
@@ -341,33 +140,7 @@ export class IdentityService {
         if (!canSee(currentActor, target)) throw AppError.forbidden()
         // 批准请求可能因重试或并发再次到达；已启用且授权完全一致时视为同一次成功。
         if (target.status === "ACTIVE") {
-          // 授权数组按集合比较，表单选项顺序不影响幂等判断。
-          const assigned = state.userRoles
-            .filter((row) => row.userId === id)
-            .map((row) => row.roleId)
-            .sort()
-            .join(",")
-          const extras = state.extras
-            .filter((row) => row.userId === id)
-            .map((row) => row.permissionCode)
-            .sort()
-            .join(",")
-          const managed = state.managed
-            .filter((row) => row.userId === id)
-            .map((row) => row.orgId)
-            .sort()
-            .join(",")
-          if (
-            target.orgId !== input.orgId ||
-            target.positionCode !== input.positionCode ||
-            target.isSupervisor !== (input.isSupervisor ?? false) ||
-            target.supervisorId !== input.supervisorId ||
-            target.dataScope !== input.dataScope ||
-            assigned !== [...input.roleIds].sort().join(",") ||
-            extras !== [...input.extraPermissions].sort().join(",") ||
-            managed !== [...input.managedOrgIds].sort().join(",")
-          )
-            throw AppError.conflict("已审核，授权内容已变化")
+          if (!sameApproval(state, target, input)) throw AppError.conflict("已审核，授权内容已变化")
           return { patch: {} }
         }
         // 首次批准才校验申请版本；确认管理员看到的申请资料没有被员工再次修改。

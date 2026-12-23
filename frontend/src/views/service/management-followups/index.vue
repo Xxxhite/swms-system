@@ -5,7 +5,7 @@ import { ref, reactive, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useViewport } from '@/composables/useViewport'
 import { projectApi } from '@/api/modules/service/contract-package-projects'
-import { useMock } from '@/api/config'
+
 import { useUserStore } from '@/stores/user'
 import { managementApi } from '@/api/modules/service/management-followups'
 import {
@@ -134,14 +134,13 @@ watch(
 )
 watch(() => route.query.followupId, locate)
 onMounted(async () => {
-    if (!useMock)
-        try {
-            const options = await projectApi.filterOptions()
-            projects.value = options.projects ?? []
-            teams.value = options.organizations
-        } catch {
-            /* 请求层提示 */
-        }
+    try {
+        const options = await projectApi.filterOptions()
+        projects.value = options.projects ?? []
+        teams.value = options.organizations
+    } catch {
+        /* 请求层提示 */
+    }
     await load()
     await locate()
 })

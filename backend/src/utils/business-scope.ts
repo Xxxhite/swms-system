@@ -17,20 +17,20 @@ export function responsibleFor(
     [project.directorId, project.seniorDirectorId, project.supervisorId].includes(actor.user.id)
   )
 }
-/** 开发超级管理员可配置业务，普通账号继续检查实际管理岗位。 */
+/** 演示超级管理员可配置业务，普通账号继续检查实际管理岗位。 */
 export function canConfigureProjects(actor: Actor): boolean {
-  return !!actor.profile.isDevSuperadmin || isManagement(actor)
+  return !!actor.profile.isDemoSuperadmin || isManagement(actor)
 }
-/** 开发维护能力独立于项目负责关系，不改变实际岗位及督导资格。 */
+/** 演示维护能力独立于项目负责关系，不改变实际岗位及督导资格。 */
 export function canMaintainProject(
   actor: Actor,
   project: Parameters<typeof responsibleFor>[1],
 ): boolean {
-  return !!actor.profile.isDevSuperadmin || responsibleFor(actor, project)
+  return !!actor.profile.isDemoSuperadmin || responsibleFor(actor, project)
 }
-/** 只有显式开发账号全局读取；其他查询由负责信息或本人团队成员关联收紧。 */
+/** 只有显式演示账号全局读取；其他查询由负责信息或本人团队成员关联收紧。 */
 export function projectScope(actor: Actor) {
-  if (actor.profile.isDevSuperadmin) return sql`true`
+  if (actor.profile.isDemoSuperadmin) return sql`true`
   if (isManagement(actor))
     return or(
       eq(s.projects.directorId, actor.user.id),
@@ -45,7 +45,7 @@ export function projectScope(actor: Actor) {
 }
 /** 团队成员始终仅本团队；管理人员的具体项目关系由项目上下文再验证。 */
 export function canReadTeam(actor: Actor, teamId: number): boolean {
-  return !!actor.profile.isDevSuperadmin || isManagement(actor) || actor.profile.teamId === teamId
+  return !!actor.profile.isDemoSuperadmin || isManagement(actor) || actor.profile.teamId === teamId
 }
 /** 写入失败统一返回权限错误，避免继续执行部分更新。 */
 export function assertBusinessAccess(

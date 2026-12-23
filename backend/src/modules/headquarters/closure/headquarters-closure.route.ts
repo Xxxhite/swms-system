@@ -19,7 +19,7 @@ import {
   eligibleLifecycleReviewer,
   hasStoredPermission,
 } from "../shared/headquarters-lifecycle.authorization"
-import { requiredMaterialBlockers } from "./headquarters-material.route"
+import { requiredMaterialBlockers } from "./headquarters-material.service"
 import {
   headquartersAmountPermission,
   headquartersClosurePermission,
@@ -31,7 +31,7 @@ import {
   currentReceivable,
   validateAllocation,
 } from "../finance/headquarters-receivable-adjustment"
-import { activeInstallments } from "../finance/headquarters-receivable.route"
+import { activeInstallments } from "../finance/headquarters-receivable.service"
 import {
   headquartersInstallmentPermission,
   headquartersReceivableViewPermission,

@@ -21,7 +21,7 @@ import {
     type LegacyContract,
 } from '@/api/modules/resource/types'
 import { useTableSort } from '@/utils/tableSort'
-import { useMock } from '@/api/config'
+
 import ResourceEditor from './components/ResourceEditor.vue'
 const router = useRouter(),
     store = useUserStore()
@@ -59,7 +59,7 @@ const legacy = ref<LegacyContract[]>([]),
 let generation = 0
 async function load() {
     const seq = ++generation
-    if (useMock) return
+
     loading.value = true
     try {
         const result = await resourceApi.list(
@@ -150,12 +150,11 @@ async function link(row: LegacyContract) {
 }
 onMounted(async () => {
     await load()
-    if (!useMock) {
-        try {
-            candidates.value = await resourceApi.candidates()
-        } catch {
-            /* 请求层提示 */
-        }
+
+    try {
+        candidates.value = await resourceApi.candidates()
+    } catch {
+        /* 请求层提示 */
     }
 })
 </script>
@@ -166,27 +165,16 @@ onMounted(async () => {
                 <el-button
                     v-if="store.hasPermission('resource:record:create')"
                     type="primary"
-                    :disabled="useMock"
                     @click="create"
                 >
                     新增单位资源
                 </el-button>
-                <el-button
-                    v-if="store.hasPermission('project:record:update')"
-                    :disabled="useMock"
-                    @click="openLegacy"
-                >
+                <el-button v-if="store.hasPermission('project:record:update')" @click="openLegacy">
                     历史合同核对
                 </el-button>
             </template>
         </PageHeader>
         <el-card>
-            <el-alert
-                v-if="useMock"
-                title="资源业务请切换真实接口模式后使用"
-                type="info"
-                :closable="false"
-            />
             <FilterPanel regional :model="query" inline label-width="5em" @submit.prevent="search">
                 <el-form-item label="单位名称">
                     <el-input v-model="query.keyword" clearable />

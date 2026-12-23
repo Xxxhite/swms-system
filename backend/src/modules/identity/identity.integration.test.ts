@@ -45,6 +45,7 @@ import { createIdentityRoutes } from "./identity.route"
 import { IdentityRepository, type Database } from "./identity.repository"
 import { IdentityService } from "./identity.service"
 import { seedIdentity } from "./identity.seed.repository"
+import { seedIdentityFixture } from "./identity.integration-fixture"
 
 const testDatabase = process.env.SWMS_DB_TEST === "1" ? process.env.DB_NAME : undefined
 const demoPassword = "IdentityTest_2026"
@@ -120,8 +121,8 @@ describe.skipIf(!testDatabase)("本机 MySQL 身份集成", () => {
     await seedIdentity(database, {
       adminUsername: "admin",
       adminPassword: demoPassword,
-      demoPassword,
     })
+    await seedIdentityFixture(database, demoPassword)
     repository = new IdentityRepository(database)
     const identities = new IdentityService(repository)
     const auth = new AuthService(new AuthRepository(repository), identities)

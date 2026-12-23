@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { useMock } from '@/api/config'
+
 import { analysisApi } from '@/api/modules/analysis'
 import { projectApi } from '@/api/modules/service/contract-package-projects'
 import type {
@@ -150,13 +151,8 @@ async function download() {
     if (!report.value || exporting.value) return
     exporting.value = true
     try {
-        const blob = await analysisApi.managementExport(props.kind, frozen()),
-            url = URL.createObjectURL(blob),
-            a = document.createElement('a')
-        a.href = url
-        a.download = `${report.value.title}.xlsx`
-        a.click()
-        URL.revokeObjectURL(url)
+        const blob = await analysisApi.managementExport(props.kind, frozen())
+        saveDownload(blob, `${report.value.title}.xlsx`)
     } catch {
         /* 请求层提示 */
     } finally {
@@ -165,7 +161,7 @@ async function download() {
 }
 onMounted(async () => {
     void load()
-    if (!useMock && props.kind !== 'resources')
+    if (props.kind !== 'resources')
         try {
             const options = await projectApi.filterOptions()
             projects.value = options.projects ?? []
@@ -314,7 +310,7 @@ onMounted(async () => {
             </p>
             <div class="page-actions">
                 <el-button
-                    v-if="store.hasPermission('analysis:report:export') && !useMock"
+                    v-if="store.hasPermission('analysis:report:export')"
                     :loading="exporting"
                     @click="download"
                 >

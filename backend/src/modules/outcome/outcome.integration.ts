@@ -226,7 +226,7 @@ export function registerOutcomeTests(
         .map((r: { indicatorId: number; cumulative: string }) => [r.indicatorId, r.cumulative])
     }
     beforeAll(async () => {
-      Object.assign(env, { devSuperadminUsername: "" })
+      Object.assign(env, { demoSuperadminUsername: "" })
       const db = context().database
       async function login(name: string) {
         return (

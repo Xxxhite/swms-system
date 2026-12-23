@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { analysisApi } from '@/api/modules/analysis'
 import { projectApi } from '@/api/modules/service/contract-package-projects'
 import { resourceApi } from '@/api/modules/resource/index'
-import { useMock } from '@/api/config'
+
 import { useUserStore } from '@/stores/user'
 import {
     feedbackRatings,
@@ -95,12 +96,7 @@ async function download() {
             ...snapshot.value,
             fingerprint: data.value.meta.fingerprint,
         })
-        const url = URL.createObjectURL(blob),
-            a = document.createElement('a')
-        a.href = url
-        a.download = `${data.value.title}.xlsx`
-        a.click()
-        URL.revokeObjectURL(url)
+        saveDownload(blob, `${data.value.title}.xlsx`)
     } catch {
         /* 请求层提示刷新 */
     } finally {
@@ -110,21 +106,21 @@ async function download() {
 watch(kind, reset)
 onMounted(async () => {
     if (!available.value && store.hasPermission('resource:view')) kind.value = 'cooperation'
-    if (!useMock) {
+
+    try {
+        const p = await projectApi.filterOptions()
+        projects.value = p.projects ?? []
+        teams.value = p.organizations
+    } catch {
+        /* 请求层提示 */
+    }
+    if (store.hasPermission('resource:view'))
         try {
-            const p = await projectApi.filterOptions()
-            projects.value = p.projects ?? []
-            teams.value = p.organizations
+            resources.value = (await resourceApi.candidates()).resources
         } catch {
             /* 请求层提示 */
         }
-        if (store.hasPermission('resource:view'))
-            try {
-                resources.value = (await resourceApi.candidates()).resources
-            } catch {
-                /* 请求层提示 */
-            }
-    }
+
     await load()
 })
 </script>
@@ -216,7 +212,7 @@ onMounted(async () => {
                 :stroke-width="12"
             />
             <el-button
-                v-if="store.hasPermission('analysis:report:export') && !useMock"
+                v-if="store.hasPermission('analysis:report:export')"
                 :disabled="dirty || loading"
                 :loading="exporting"
                 @click="download"

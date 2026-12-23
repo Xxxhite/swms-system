@@ -9,6 +9,11 @@ function toPositiveInt(value: string | undefined, fallback: number): number {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback
 }
 
+const demoDatabase =
+  ["localhost", "127.0.0.1", "::1"].includes(process.env.DB_HOST?.trim() ?? "") &&
+  process.env.DB_NAME === "swms" &&
+  Number(process.env.DB_PORT ?? 3306) === 3306
+
 export const env = {
   knowledgeUploadDir: process.env.KNOWLEDGE_UPLOAD_DIR?.trim() || "./storage/knowledge",
   executionUploadDir: process.env.EXECUTION_UPLOAD_DIR?.trim() || "./storage/execution",
@@ -17,18 +22,9 @@ export const env = {
   uploadDir: process.env.UPLOAD_DIR?.trim() || "./storage/contracts",
   uploadMaxBytes: toPositiveInt(process.env.UPLOAD_MAX_BYTES, 20 * 1024 * 1024),
   nodeEnv: process.env.NODE_ENV ?? "development",
-  // 仅开发环境中显式指定的启用账号可全局查看、维护项目和填写服务档案。
-  devSuperadminUsername: process.env.DEV_SUPERADMIN_USERNAME?.trim() ?? "",
-  // 显式测试授权仅作用于拥有启用管理员角色的指定账号，可用于生产部署的测试。
-  testSuperadminUsername: process.env.TEST_SUPERADMIN_USERNAME?.trim() ?? "",
-  // 单会话代办仅允许显式指定的本机虚构开发/测试库；生产部署无条件关闭。
-  demoDelegationEnabled:
-    process.env.DEMO_DELEGATION_ENABLED === "1" &&
-    ["development", "test"].includes(process.env.NODE_ENV ?? "development") &&
-    ["localhost", "127.0.0.1", "::1"].includes(process.env.DB_HOST?.trim() ?? "") &&
-    process.env.DB_NAME === "swms" &&
-    Number(process.env.DB_PORT) === 3306 &&
-    process.env.DEMO_DELEGATION_DATABASE === process.env.DB_NAME,
+  // 仅指定的启用管理员获得额外演示范围；本机与演示站使用同一套规则。
+  demoSuperadminUsername: demoDatabase ? (process.env.DEMO_SUPERADMIN_USERNAME?.trim() ?? "") : "",
+  demoDelegationEnabled: demoDatabase && process.env.DEMO_DELEGATION_ENABLED === "1",
   // 线上由本机 Nginx 转发；显式指定 HOST 可调整监听地址。
   host: process.env.HOST?.trim() || "127.0.0.1",
   port: toPositiveInt(process.env.PORT, 6174),
@@ -44,5 +40,3 @@ export const env = {
     .map((origin) => origin.trim())
     .filter(Boolean),
 } as const
-
-export const isDev = env.nodeEnv !== "production"

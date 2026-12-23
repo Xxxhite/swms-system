@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { ref, watch } from 'vue'
 import {
     knowledgeApi,
-    saveKnowledgeAttachment,
     type KnowledgeCategory,
     type PublishedKnowledge,
 } from '@/api/modules/knowledge'
@@ -43,8 +43,7 @@ async function show(id: number) {
 }
 async function download() {
     const item = detail.value
-    if (item?.fileName)
-        saveKnowledgeAttachment(await knowledgeApi.downloadPublished(item.id), item.fileName)
+    if (item?.fileName) saveDownload(await knowledgeApi.downloadPublished(item.id), item.fileName)
 }
 </script>
 <template>

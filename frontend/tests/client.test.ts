@@ -48,7 +48,7 @@ describe('请求与错误契约', () => {
         expect(messages).toEqual([])
     })
 
-    test('mock 响应保留业务错误文案', async () => {
+    test('业务失败响应保留业务错误文案', async () => {
         const { http, messages, expired } = fixture(async (config) =>
             response(config, { code: 2003, message: '无权访问此团队', data: null }, 403),
         )

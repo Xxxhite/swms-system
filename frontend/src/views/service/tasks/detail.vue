@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { PERM } from '@/api/permissions'
-import { useMock } from '@/api/config'
+
 import { taskApi } from '@/api/modules/service/tasks'
 import {
     taskForms,
@@ -28,7 +28,7 @@ const route = useRoute(),
     copy = ref(false)
 const canBrowse = store.hasPermission(PERM.ACTIVITY)
 async function load() {
-    if (useMock || !canBrowse) return
+    if (!canBrowse) return
     loading.value = true
     try {
         task.value = await taskApi.detail(Number(route.params.id))

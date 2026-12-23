@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import HeadquartersSurface from '../../components/HeadquartersSurface.vue'
@@ -74,12 +75,7 @@ async function download(evaluationId: number) {
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
         }
         const blob = await headquartersApi.downloadAssessment(props.id, evaluationId)
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = '评估附件-' + evaluationId + '.' + (names[blob.type] ?? 'bin')
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        saveDownload(blob, '评估附件-' + evaluationId + '.' + (names[blob.type] ?? 'bin'))
     } catch {
         /* 请求层已提示 */
     }

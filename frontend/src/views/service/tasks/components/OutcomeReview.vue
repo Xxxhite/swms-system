@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import { regionText } from '@/api/modules/region/types'
 import { ref, watch } from 'vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
@@ -44,12 +45,7 @@ defineExpose({
 async function download(id: number, name: string) {
     try {
         const result = await executionApi.download(id)
-        const url = URL.createObjectURL(result)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = name
-        a.click()
-        URL.revokeObjectURL(url)
+        saveDownload(result, name)
     } catch {
         /* 请求层提示 */
     }

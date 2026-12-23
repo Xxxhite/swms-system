@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import { participationApi } from '@/api/modules/service/participation'
 import type { ParticipationPage } from '@/api/modules/service/execution-types'
 import { formatDateTime } from '@/utils/dateTime'
-import { useMock } from '@/api/config'
+
 const route = useRoute(),
     data = ref<ParticipationPage>(),
     loading = ref(false),
@@ -29,10 +29,7 @@ async function load() {
     requestKey.value = crypto.randomUUID()
     role.value = 'SELF'
     relation.value = ''
-    if (useMock) {
-        error.value = '参与确认使用真实服务凭证'
-        return
-    }
+
     if (!/^[A-Za-z0-9_-]{43}$/.test(token.value)) {
         error.value = '参与凭证无效或已失效，请联系现场工作人员'
         return

@@ -10,7 +10,7 @@ import { planApi } from '@/api/modules/service/plans'
 import { taskApi } from '@/api/modules/service/tasks'
 import { emptyCandidates, type Plan } from '@/api/modules/service/task-types'
 import { PERM } from '@/api/permissions'
-import { useMock } from '@/api/config'
+
 import { useUserStore } from '@/stores/user'
 import PlanDialog from './components/PlanDialog.vue'
 const router = useRouter(),
@@ -30,7 +30,7 @@ const query = reactive({
 let generation = 0
 async function load() {
     const seq = ++generation
-    if (useMock) return
+
     loading.value = true
     try {
         const result = await planApi.list(
@@ -58,12 +58,11 @@ function reset() {
 }
 onMounted(async () => {
     void load()
-    if (!useMock)
-        try {
-            candidates.value = await taskApi.candidates()
-        } catch {
-            /* 请求层提示 */
-        }
+    try {
+        candidates.value = await taskApi.candidates()
+    } catch {
+        /* 请求层提示 */
+    }
 })
 </script>
 <template>
@@ -73,7 +72,6 @@ onMounted(async () => {
                 <el-button
                     v-if="store.hasPermission(PERM.PLAN_MANAGE)"
                     type="primary"
-                    :disabled="useMock"
                     @click="dialog = true"
                 >
                     新增阶段计划
@@ -81,12 +79,6 @@ onMounted(async () => {
             </template>
         </PageHeader>
         <el-card>
-            <el-alert
-                v-if="useMock"
-                title="演示模式展示计划入口；阶段计划使用真实接口维护。"
-                type="info"
-                :closable="false"
-            />
             <FilterPanel :inline="true" class="filter-form" @submit.prevent="search">
                 <el-form-item label="合同包">
                     <el-select

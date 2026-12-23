@@ -18,7 +18,7 @@ import {
 } from '@/utils/businessValidation'
 import 'element-plus/es/components/message/style/css'
 import { useUserStore } from '@/stores/user'
-import { useMock } from '@/api/config'
+
 import { serviceApi } from '@/api/modules/service/records'
 import {
     businessStatus,
@@ -116,7 +116,6 @@ const { setTableRef, defaultSort, onSortChange, resetSort } = useTableSort(
 let generation = 0
 /** 列表按当前范围读取，并忽略旧筛选的迟到响应。 */
 async function load() {
-    if (useMock) return
     const request = ++generation
     loading.value = true
     try {
@@ -249,7 +248,7 @@ function withdrawInitial(id: number) {
 }
 async function locateRecord() {
     const id = Number(route.query.recordId)
-    if (!useMock && Number.isSafeInteger(id) && id > 0)
+    if (Number.isSafeInteger(id) && id > 0)
         try {
             history.value = await serviceApi.detail(id)
             historyDialog.value = true
@@ -261,14 +260,13 @@ watch(() => route.query.recordId, locateRecord)
 onMounted(async () => {
     await locateRecord()
     await load()
-    if (!useMock) {
-        try {
-            const options = await projectApi.filterOptions()
-            filterTeams.value = options.organizations
-            filterProjects.value = options.projects ?? []
-        } catch {
-            /* 请求层提示 */
-        }
+
+    try {
+        const options = await projectApi.filterOptions()
+        filterTeams.value = options.organizations
+        filterProjects.value = options.projects ?? []
+    } catch {
+        /* 请求层提示 */
     }
 })
 </script>
@@ -277,7 +275,7 @@ onMounted(async () => {
         <PageHeader title="服务档案">
             <template #actions>
                 <el-button
-                    v-if="!useMock && store.hasPermission('service:monthly:create')"
+                    v-if="store.hasPermission('service:monthly:create')"
                     type="primary"
                     @click="edit()"
                 >
@@ -286,289 +284,258 @@ onMounted(async () => {
             </template>
         </PageHeader>
         <el-card>
-            <el-alert
-                v-if="useMock"
-                title="服务档案填报请使用真实接口模式。"
-                type="info"
-                :closable="false"
-            />
-            <template v-else>
-                <p class="list-note">
-                    已有服务任务时，从任务登记并提交。未关联任务的服务可在此手工填报。档案经直接主管批准后计入统计。
-                </p>
-                <FilterPanel class="filter-form" @submit.prevent="search">
-                    <el-form-item label="项目／指标">
-                        <el-input v-model="query.keyword" clearable />
-                    </el-form-item>
-                    <el-form-item label="服务月份">
-                        <el-date-picker v-model="query.month" type="month" value-format="YYYY-MM" />
-                    </el-form-item>
-                    <el-form-item label="状态">
-                        <el-select v-model="query.status" clearable>
-                            <el-option
-                                v-for="value in [
-                                    'DRAFT',
-                                    'IN_REVIEW',
-                                    'REJECTED',
-                                    'SUBMITTED',
-                                    'VOID',
-                                ]"
-                                :key="value"
-                                :value="value"
-                                :label="businessStatus[value]"
-                            />
-                        </el-select>
-                    </el-form-item>
-                    <el-form-item label="项目">
-                        <el-select v-model="query.projectId" clearable filterable>
-                            <el-option
-                                v-for="p in filterProjects"
-                                :key="p.id"
-                                :label="p.name"
-                                :value="p.id"
-                            />
-                        </el-select>
-                    </el-form-item>
-                    <el-form-item label="团队">
-                        <el-select v-model="query.teamId" clearable filterable>
-                            <el-option
-                                v-for="t in filterTeams"
-                                :key="t.id"
-                                :label="t.name"
-                                :value="t.id"
-                            />
-                        </el-select>
-                    </el-form-item>
-                    <el-form-item class="filter-form__actions">
-                        <el-button type="primary" native-type="submit">查询</el-button>
-                        <el-button @click="reset">重置</el-button>
-                    </el-form-item>
-                </FilterPanel>
-                <ResponsiveTable
-                    :ref="setTableRef"
-                    v-loading="loading"
-                    :data="rows"
-                    :default-sort="defaultSort"
-                    @sort-change="onSortChange"
+            <p class="list-note">
+                已有服务任务时，从任务登记并提交。未关联任务的服务可在此手工填报。档案经直接主管批准后计入统计。
+            </p>
+            <FilterPanel class="filter-form" @submit.prevent="search">
+                <el-form-item label="项目／指标">
+                    <el-input v-model="query.keyword" clearable />
+                </el-form-item>
+                <el-form-item label="服务月份">
+                    <el-date-picker v-model="query.month" type="month" value-format="YYYY-MM" />
+                </el-form-item>
+                <el-form-item label="状态">
+                    <el-select v-model="query.status" clearable>
+                        <el-option
+                            v-for="value in ['DRAFT', 'IN_REVIEW', 'REJECTED', 'SUBMITTED', 'VOID']"
+                            :key="value"
+                            :value="value"
+                            :label="businessStatus[value]"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="项目">
+                    <el-select v-model="query.projectId" clearable filterable>
+                        <el-option
+                            v-for="p in filterProjects"
+                            :key="p.id"
+                            :label="p.name"
+                            :value="p.id"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="团队">
+                    <el-select v-model="query.teamId" clearable filterable>
+                        <el-option
+                            v-for="t in filterTeams"
+                            :key="t.id"
+                            :label="t.name"
+                            :value="t.id"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item class="filter-form__actions">
+                    <el-button type="primary" native-type="submit">查询</el-button>
+                    <el-button @click="reset">重置</el-button>
+                </el-form-item>
+            </FilterPanel>
+            <ResponsiveTable
+                :ref="setTableRef"
+                v-loading="loading"
+                :data="rows"
+                :default-sort="defaultSort"
+                @sort-change="onSortChange"
+            >
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column
+                    prop="projectName"
+                    sortable="custom"
+                    label="项目"
+                    min-width="160"
+                    show-overflow-tooltip
+                />
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column
+                    prop="indicatorName"
+                    sortable="custom"
+                    label="指标"
+                    min-width="140"
+                    show-overflow-tooltip
+                />
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column prop="teamName" sortable="custom" label="团队" min-width="130" />
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column prop="serviceDate" sortable="custom" label="服务日期" width="150">
+                    <template #default="{ row }">
+                        {{ row.serviceDate || `${row.month}（历史月汇总）` }}
+                    </template>
+                </el-table-column>
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column
+                    prop="actualValue"
+                    align="right"
+                    sortable="custom"
+                    label="本次完成量"
+                    width="120"
+                />
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column prop="unit" label="单位" width="70" />
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column label="状态" width="100">
+                    <template #default="{ row }">
+                        <el-tag :type="statusTag(businessStatus[row.status])">
+                            {{ businessStatus[row.status] }}
+                        </el-tag>
+                        <span v-if="row.changes.some((c) => c.pendingReportId)">／变更待审</span>
+                    </template>
+                </el-table-column>
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column
+                    prop="createdAt"
+                    label="创建时间"
+                    min-width="180"
+                    sortable="custom"
                 >
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column
-                        prop="projectName"
-                        sortable="custom"
-                        label="项目"
-                        min-width="160"
-                        show-overflow-tooltip
-                    />
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column
-                        prop="indicatorName"
-                        sortable="custom"
-                        label="指标"
-                        min-width="140"
-                        show-overflow-tooltip
-                    />
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column
-                        prop="teamName"
-                        sortable="custom"
-                        label="团队"
-                        min-width="130"
-                    />
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column
-                        prop="serviceDate"
-                        sortable="custom"
-                        label="服务日期"
-                        width="150"
-                    >
-                        <template #default="{ row }">
-                            {{ row.serviceDate || `${row.month}（历史月汇总）` }}
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column
-                        prop="actualValue"
-                        align="right"
-                        sortable="custom"
-                        label="本次完成量"
-                        width="120"
-                    />
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column prop="unit" label="单位" width="70" />
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column label="状态" width="100">
-                        <template #default="{ row }">
-                            <el-tag :type="statusTag(businessStatus[row.status])">
-                                {{ businessStatus[row.status] }}
-                            </el-tag>
-                            <span v-if="row.changes.some((c) => c.pendingReportId)">
-                                ／变更待审
-                            </span>
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column
-                        prop="createdAt"
-                        label="创建时间"
-                        min-width="180"
-                        sortable="custom"
-                    >
-                        <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-                    </el-table-column>
-                    <!-- @vue-generic {Monthly} -->
-                    <el-table-column label="操作" min-width="280" fixed="right">
-                        <template #default="{ row }">
-                            <el-button link type="primary" @click="showHistory(row)">
-                                详情
-                            </el-button>
+                    <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+                </el-table-column>
+                <!-- @vue-generic {Monthly} -->
+                <el-table-column label="操作" min-width="280" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="showHistory(row)">详情</el-button>
+                        <el-button
+                            v-if="row.outcome"
+                            link
+                            type="primary"
+                            @click="router.push(`/activity/${row.outcome.taskId}`)"
+                        >
+                            查看任务来源
+                        </el-button>
+                        <template
+                            v-if="
+                                ['DRAFT', 'REJECTED'].includes(row.status) &&
+                                row.canMaintain &&
+                                !row.legacyReportId &&
+                                !row.outcome
+                            "
+                        >
                             <el-button
-                                v-if="row.outcome"
+                                v-if="store.hasPermission('service:monthly:update')"
                                 link
                                 type="primary"
-                                @click="router.push(`/activity/${row.outcome.taskId}`)"
+                                @click="edit(row)"
                             >
-                                查看任务来源
+                                编辑
                             </el-button>
-                            <template
-                                v-if="
-                                    ['DRAFT', 'REJECTED'].includes(row.status) &&
-                                    row.canMaintain &&
-                                    !row.legacyReportId &&
-                                    !row.outcome
-                                "
+                            <el-tooltip
+                                :disabled="row.canSubmit"
+                                content="当前成员归属已过期或未生效，不能提交"
+                                placement="top"
                             >
-                                <el-button
-                                    v-if="store.hasPermission('service:monthly:update')"
-                                    link
-                                    type="primary"
-                                    @click="edit(row)"
-                                >
-                                    编辑
-                                </el-button>
-                                <el-tooltip
-                                    :disabled="row.canSubmit"
-                                    content="当前成员归属已过期或未生效，不能提交"
-                                    placement="top"
-                                >
-                                    <span>
-                                        <el-button
-                                            v-if="store.hasPermission('service:monthly:submit')"
-                                            link
-                                            type="primary"
-                                            :disabled="busy || !row.canSubmit"
-                                            @click="submitMonthly(row)"
-                                        >
-                                            提交
-                                        </el-button>
-                                    </span>
-                                </el-tooltip>
-                                <span
-                                    v-if="
-                                        !row.canSubmit &&
-                                        store.hasPermission('service:monthly:submit')
-                                    "
-                                    class="membership-hint"
-                                >
-                                    当前成员归属已过期或未生效，不能提交
+                                <span>
+                                    <el-button
+                                        v-if="store.hasPermission('service:monthly:submit')"
+                                        link
+                                        type="primary"
+                                        :disabled="busy || !row.canSubmit"
+                                        @click="submitMonthly(row)"
+                                    >
+                                        提交
+                                    </el-button>
                                 </span>
-                                <el-button
-                                    v-if="store.hasPermission('service:monthly:delete')"
-                                    link
-                                    type="danger"
-                                    @click="removeMonthly(row)"
-                                >
-                                    删除
-                                </el-button>
-                            </template>
+                            </el-tooltip>
+                            <span
+                                v-if="
+                                    !row.canSubmit && store.hasPermission('service:monthly:submit')
+                                "
+                                class="membership-hint"
+                            >
+                                当前成员归属已过期或未生效，不能提交
+                            </span>
                             <el-button
-                                v-if="
-                                    row.status === 'IN_REVIEW' &&
-                                    row.submissions?.some(
-                                        (i) =>
-                                            i.status === 'IN_REVIEW' &&
-                                            i.applicantId === store.profile?.id,
-                                    )
-                                "
+                                v-if="store.hasPermission('service:monthly:delete')"
                                 link
-                                type="warning"
-                                @click="withdrawInitial(row.id)"
+                                type="danger"
+                                @click="removeMonthly(row)"
                             >
-                                撤回提交
+                                删除
                             </el-button>
-                            <template
-                                v-else-if="
-                                    row.canMaintain &&
-                                    !row.outcome &&
-                                    !row.changes.some((c) => c.pendingReportId)
-                                "
-                            >
-                                <el-tooltip
-                                    :disabled="row.canChange"
-                                    content="当前成员归属已过期，不能申请变更"
-                                    placement="top"
-                                >
-                                    <span>
-                                        <el-button
-                                            v-if="
-                                                row.status === 'SUBMITTED' &&
-                                                store.hasPermission('service:monthly:update')
-                                            "
-                                            link
-                                            type="primary"
-                                            :disabled="busy || !row.canChange"
-                                            @click="openChange(row, 'CORRECT')"
-                                        >
-                                            申请更正
-                                        </el-button>
-                                        <el-button
-                                            v-if="
-                                                row.status === 'SUBMITTED' &&
-                                                store.hasPermission('service:monthly:delete')
-                                            "
-                                            link
-                                            type="danger"
-                                            :disabled="busy || !row.canChange"
-                                            @click="openChange(row, 'DELETE')"
-                                        >
-                                            申请撤销
-                                        </el-button>
-                                        <el-button
-                                            v-if="
-                                                row.status === 'VOID' &&
-                                                store.hasPermission('service:monthly:update')
-                                            "
-                                            link
-                                            type="primary"
-                                            :disabled="busy || !row.canChange"
-                                            @click="openChange(row, 'RESTORE')"
-                                        >
-                                            申请恢复
-                                        </el-button>
-                                    </span>
-                                </el-tooltip>
-                                <span
-                                    v-if="
-                                        !row.canChange && ['SUBMITTED', 'VOID'].includes(row.status)
-                                    "
-                                    class="membership-hint"
-                                >
-                                    当前成员归属已过期，不能申请变更
-                                </span>
-                            </template>
                         </template>
-                    </el-table-column>
-                </ResponsiveTable>
-                <ResponsivePagination
-                    v-model:current-page="query.page"
-                    class="table-pagination"
-                    :total="total"
-                    v-model:page-size="query.pageSize"
-                    :page-sizes="[10, 20, 50, 100]"
-                    layout="total, sizes, prev, pager, next"
-                    @size-change="search"
-                    @current-change="load"
-                />
-            </template>
+                        <el-button
+                            v-if="
+                                row.status === 'IN_REVIEW' &&
+                                row.submissions?.some(
+                                    (i) =>
+                                        i.status === 'IN_REVIEW' &&
+                                        i.applicantId === store.profile?.id,
+                                )
+                            "
+                            link
+                            type="warning"
+                            @click="withdrawInitial(row.id)"
+                        >
+                            撤回提交
+                        </el-button>
+                        <template
+                            v-else-if="
+                                row.canMaintain &&
+                                !row.outcome &&
+                                !row.changes.some((c) => c.pendingReportId)
+                            "
+                        >
+                            <el-tooltip
+                                :disabled="row.canChange"
+                                content="当前成员归属已过期，不能申请变更"
+                                placement="top"
+                            >
+                                <span>
+                                    <el-button
+                                        v-if="
+                                            row.status === 'SUBMITTED' &&
+                                            store.hasPermission('service:monthly:update')
+                                        "
+                                        link
+                                        type="primary"
+                                        :disabled="busy || !row.canChange"
+                                        @click="openChange(row, 'CORRECT')"
+                                    >
+                                        申请更正
+                                    </el-button>
+                                    <el-button
+                                        v-if="
+                                            row.status === 'SUBMITTED' &&
+                                            store.hasPermission('service:monthly:delete')
+                                        "
+                                        link
+                                        type="danger"
+                                        :disabled="busy || !row.canChange"
+                                        @click="openChange(row, 'DELETE')"
+                                    >
+                                        申请撤销
+                                    </el-button>
+                                    <el-button
+                                        v-if="
+                                            row.status === 'VOID' &&
+                                            store.hasPermission('service:monthly:update')
+                                        "
+                                        link
+                                        type="primary"
+                                        :disabled="busy || !row.canChange"
+                                        @click="openChange(row, 'RESTORE')"
+                                    >
+                                        申请恢复
+                                    </el-button>
+                                </span>
+                            </el-tooltip>
+                            <span
+                                v-if="!row.canChange && ['SUBMITTED', 'VOID'].includes(row.status)"
+                                class="membership-hint"
+                            >
+                                当前成员归属已过期，不能申请变更
+                            </span>
+                        </template>
+                    </template>
+                </el-table-column>
+            </ResponsiveTable>
+            <ResponsivePagination
+                v-model:current-page="query.page"
+                class="table-pagination"
+                :total="total"
+                v-model:page-size="query.pageSize"
+                :page-sizes="[10, 20, 50, 100]"
+                layout="total, sizes, prev, pager, next"
+                @size-change="search"
+                @current-change="load"
+            />
             <el-dialog v-model="dialog" destroy-on-close title="服务档案草稿" width="600px">
                 <el-form
                     ref="formRef"

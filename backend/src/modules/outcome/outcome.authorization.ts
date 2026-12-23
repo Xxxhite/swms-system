@@ -18,7 +18,7 @@ export function outcomeAccess(
     session?.snapshot.staff.some((s) => s.userId === actor.user.id) ||
     data.scheduling.staff.some((s) => s.taskId === taskId && s.userId === actor.user.id)
   // 显式超级管理员可读取已授权任务来源，维护和提交仍须实际职责。
-  if (!(actor.profile.isDevSuperadmin && !write) && !actual && !actualArranger(data, actor, task))
+  if (!(actor.profile.isDemoSuperadmin && !write) && !actual && !actualArranger(data, actor, task))
     throw AppError.forbidden("仅实际任务工作人员或业务负责人可整理来源档案")
   if (write) {
     if (task.executionMode === "SIMPLE" && task.leaderId !== actor.user.id)

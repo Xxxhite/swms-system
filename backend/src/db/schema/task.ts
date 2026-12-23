@@ -13,8 +13,9 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core"
 import { users, organizations } from "./identity"
-import { projects, projectServicePoints, businessTimestamps } from "./project"
-import { projectIndicators, teamIndicatorTargets } from "./indicator"
+import { projects, projectServicePoints } from "./contract/project"
+import { businessTimestamps } from "./shared"
+import { projectIndicators, teamIndicatorTargets } from "./contract/indicators"
 import { resources, resourceContacts } from "./resource"
 
 export const servicePlanVersions = mysqlTable(

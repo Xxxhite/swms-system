@@ -18,12 +18,7 @@ import {
   type ProjectRepository,
   type BusinessState,
 } from "@/modules/project/project.repository"
-import {
-  findProject,
-  visibleTeams,
-  fullProject,
-  type Project,
-} from "@/modules/project/project.service"
+import { findProject, visibleTeams, type Project } from "@/modules/project/project.service"
 import { sortRows, sortDecimal } from "@/utils/list-sort"
 import { pageResult, type BusinessQuery } from "@/modules/project/project.validation"
 import { businessToday, indicatorWarning } from "./indicator-calculation"
@@ -580,7 +575,7 @@ export class ServiceService {
         asOfDate,
         false,
       ).note
-      if (!q.teamId && fullProject(data, actor, p)) {
+      if (!q.teamId && canMaintainProject(actor, p)) {
         const cumulative = actual()
         rows.push({
           ...base,
@@ -660,4 +655,3 @@ export class ServiceService {
     )
   }
 }
-export const serviceService = new ServiceService()

@@ -5,7 +5,7 @@ import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
 import PageHeader from '@/components/PageHeader.vue'
 import { useUserStore } from '@/stores/user'
-import { useMock } from '@/api/config'
+
 import HeadquartersApprovalInbox from './components/HeadquartersApprovalInbox.vue'
 import HeadquartersOutcomeReviewInbox from './components/HeadquartersOutcomeReviewInbox.vue'
 import HeadquartersChangesDialog from '../closure/components/HeadquartersChangesDialog.vue'
@@ -47,18 +47,13 @@ async function refresh() {
     <section>
         <PageHeader title="项目审批">
             <template #actions>
-                <el-button v-if="options.length && !useMock" @click="refresh">刷新本区</el-button>
+                <el-button v-if="options.length" @click="refresh">刷新本区</el-button>
             </template>
         </PageHeader>
         <p class="hq-caption">按照实际分派处理申请；历史审批与项目业务资料独立保存。</p>
+
         <el-alert
-            v-if="useMock"
-            title="审批中心请切换真实接口模式使用。"
-            type="info"
-            :closable="false"
-        />
-        <el-alert
-            v-else-if="!options.length"
+            v-if="!options.length"
             title="当前账号没有总部审批权限。"
             type="warning"
             :closable="false"

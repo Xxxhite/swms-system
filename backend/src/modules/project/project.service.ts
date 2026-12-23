@@ -54,14 +54,10 @@ export function visibleTeams(data: BusinessState, actor: Actor, projectId: numbe
     (t) => t.projectId === projectId && (full || t.teamId === actor.profile.teamId),
   )
 }
-/** 只有开发全局查看或明确负责本项目的管理人员取得完整项目范围。 */
-export function fullProject(_data: BusinessState, actor: Actor, p: Project) {
-  return canMaintainProject(actor, p)
-}
 /** 普通管理岗可选择的归属组织：新建为本人组织子树，编辑再加入项目现有团队和原归属组织。 */
 export function allowedOwnerOrgIds(data: BusinessState, actor: Actor, project?: Project) {
   const ids = new Set(
-    actor.profile.isDevSuperadmin
+    actor.profile.isDemoSuperadmin
       ? data.identity.orgs.filter((org) => org.status === "ACTIVE").map((org) => org.id)
       : descendants(data.identity.orgs, actor.user.orgId === null ? [] : [actor.user.orgId]),
   )
@@ -92,7 +88,7 @@ export async function bumpProject(tx: BusinessConnection, p: Project) {
 export function projectDto(data: BusinessState, actor: Actor, p: Project) {
   const today = businessDate()
   const teams = visibleTeams(data, actor, p.id),
-    full = fullProject(data, actor, p)
+    full = canMaintainProject(actor, p)
   return {
     ...p,
     // 只返回已授权项目关联的显示名称，详情无需读取编辑候选或人员管理接口。
@@ -278,7 +274,7 @@ export class ProjectService {
       requirePermission(current, "project:record:create")
       assertBusinessAccess(canConfigureProjects(current), "仅高级主任及以上可登记项目")
       assertBusinessAccess(
-        !!current.profile.isDevSuperadmin ||
+        !!current.profile.isDemoSuperadmin ||
           [input.directorId, input.seniorDirectorId, input.supervisorId].includes(current.user.id),
         "请将本人填写为项目负责人员",
       )
@@ -793,4 +789,3 @@ export class ProjectService {
     }
   }
 }
-export const projectService = new ProjectService()

@@ -41,7 +41,7 @@ export default defineConfig({
     server: {
         port: 6173,
         proxy: {
-            // 开发时把 /api 转发到后端，避免跨域；mocked 模式下这条用不到
+            // 开发时把 /api 转发到后端，避免跨域
             '/api': {
                 target: 'http://127.0.0.1:6174',
                 changeOrigin: true,

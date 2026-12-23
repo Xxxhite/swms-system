@@ -565,9 +565,9 @@ export function registerRegistrationTests(
       const db = context().database,
         id = await create([ids[1]!]),
         body = await input(id)
-      const prior = { nodeEnv: env.nodeEnv, devSuperadminUsername: env.devSuperadminUsername }
+      const prior = { nodeEnv: env.nodeEnv, demoSuperadminUsername: env.demoSuperadminUsername }
       try {
-        Object.assign(env, { nodeEnv: "development", devSuperadminUsername: "admin" })
+        Object.assign(env, { nodeEnv: "development", demoSuperadminUsername: "admin" })
         expect((await request(base(id), "PUT", admin, body)).status).toBe(403)
       } finally {
         Object.assign(env, prior)

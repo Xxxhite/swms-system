@@ -16,10 +16,11 @@ import { requirePermission, type Actor } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
 import { ok } from "@/utils/response"
 import { env } from "@/utils/env"
-import { knowledgeOrgIds } from "./knowledge-catalog.route"
-import { knowledgeId, maintenance, ownKnowledgeDocument } from "./knowledge-document.route"
+import { knowledgeOrgIds } from "./knowledge.authorization"
+import { knowledgeId } from "./knowledge-document.validation"
+import { maintenance, ownKnowledgeDocument } from "./knowledge-document.service"
 import { knowledgeDownload, knowledgeView, knowledgeReview } from "./knowledge-permissions"
-import { resolveKnowledgeSupervisor } from "./knowledge-review.route"
+import { resolveKnowledgeSupervisor } from "./knowledge-review.service"
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 function access(actor: Actor) {

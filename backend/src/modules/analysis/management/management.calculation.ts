@@ -343,7 +343,7 @@ export function calculateReport(
       col("status", "状态"),
       col("hours", "等待／处理小时"),
     ]
-    const allApprovals = !!actor.profile.isDevSuperadmin
+    const allApprovals = !!actor.profile.isDemoSuperadmin
     basis = `${allApprovals ? "指定超级管理员全局只读审批统计" : "仅本人发起或实际审批任务"}；重提按轮次，撤回单列。待审等待计算至生成时间，已办计算至本轮决定，不混合样本。`
     for (const i of data.instances) {
       if (!isHandledApproval(data, i)) continue

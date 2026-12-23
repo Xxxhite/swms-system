@@ -15,7 +15,7 @@ interface ClientOptions {
     onError: (message: string) => void
 }
 
-/** 识别后端响应信封；HTTP 状态和 mock 状态均走同一套业务错误处理。 */
+/** 识别后端响应信封；HTTP 状态与业务码均走统一业务错误处理。 */
 function isApiResponse(value: unknown): value is ApiResponse<unknown> {
     return (
         typeof value === 'object' &&
@@ -135,7 +135,7 @@ export function createApiClient(options: ClientOptions): AxiosInstance {
                 report(message)
                 return Promise.reject(new Error(message))
             }
-            // mock 适配器也可能将业务失败送入成功分支，因此仍需检查业务码。
+            // 即使 HTTP 成功也必须校验业务码。
             if (body.code !== ErrorCode.OK) {
                 const message = body.message || '请求失败'
                 report(

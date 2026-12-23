@@ -1,10 +1,9 @@
-import { and, desc, eq, sql } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { Elysia, t } from "elysia"
 import { db } from "@/db/index"
 import {
   headquartersMetricTargets as targets,
   headquartersOutcomes as outcomes,
-  headquartersProjectMembers as members,
   headquartersProjectMetrics as metrics,
   headquartersProjectPlans as plans,
   headquartersProjects as projects,
@@ -20,6 +19,7 @@ import {
 } from "../shared/headquarters-permissions"
 import { headquartersId } from "../project/headquarters.validation"
 import { headquartersPlanVersion } from "./headquarters-plan.validation"
+import { outcomeValues, headquartersOutcomeMemberScope } from "./headquarters-outcome.service"
 
 const input = t.Object(
   {
@@ -33,29 +33,6 @@ const input = t.Object(
   },
   { additionalProperties: false },
 )
-
-function outcomeValues(
-  kind: "QUANTITATIVE" | "QUALITATIVE",
-  body: { quantity?: string; description?: string },
-) {
-  const description = body.description?.trim()
-  const quantity = body.quantity
-  if (kind === "QUANTITATIVE") {
-    if (
-      body.description !== undefined ||
-      quantity === undefined ||
-      !/^(?:0|[1-9][0-9]{0,9})(?:[.][0-9]{1,2})?$/.test(quantity)
-    )
-      throw AppError.badRequest("定量成果须填写非负数量，最多两位小数")
-  } else if (!description || quantity !== undefined)
-    throw AppError.badRequest("定性成果须填写事实描述")
-  return { quantity: quantity ?? null, description: description ?? null }
-}
-
-export const headquartersOutcomeMemberScope = (actorId: number) => sql`
-  (${projects.managerId} = ${actorId} or exists (
-    select 1 from ${members} where ${members.projectId} = ${projects.id} and ${members.userId} = ${actorId}
-  ))`
 
 export function createHeadquartersOutcomeRoutes() {
   return new Elysia({ prefix: "/headquarters/projects", tags: ["总部项目"] })

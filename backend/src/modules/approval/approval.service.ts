@@ -21,7 +21,7 @@ export class ApprovalService {
           data.tasks
             .filter(
               (t) =>
-                (t.approverId === actor.user.id || !!data.actor?.profile.isDevSuperadmin) &&
+                (t.approverId === actor.user.id || !!data.actor?.profile.isDemoSuperadmin) &&
                 data.instances.some(
                   (i) =>
                     i.id === t.instanceId &&
@@ -94,7 +94,7 @@ export class ApprovalService {
         i.applicantId === actor.user.id ? "service:monthly:view" : "service:monthly:approve",
       )
       assertBusinessAccess(
-        !!data.actor?.profile.isDevSuperadmin ||
+        !!data.actor?.profile.isDemoSuperadmin ||
           i.applicantId === actor.user.id ||
           data.tasks.some((t) => t.instanceId === id && t.approverId === actor.user.id),
       )

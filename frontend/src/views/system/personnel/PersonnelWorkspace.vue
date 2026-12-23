@@ -14,7 +14,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
 import { identityApi } from '@/api/modules/identity'
-import { useMock } from '@/api/config'
+
 import { PERM } from '@/api/permissions'
 import {
     statusLabels,
@@ -81,9 +81,8 @@ watch(
         if (!canSupervise(value)) form.isSupervisor = false
     },
 )
-/** 真实接口模式按当前入口查询；演示模式不发送人员管理请求。 */
+/** 按当前人员入口查询。 */
 async function load() {
-    if (useMock) return 'superseded'
     return loadUsers()
 }
 /** 写入弹窗才加载授权选项，只有查询权限的主管查看详情时不请求管理员接口。 */
@@ -279,200 +278,186 @@ const { isMobile } = useViewport()
     <section>
         <PageHeader :title="title">
             <template #actions>
-                <el-button v-if="!useMock" @click="load">刷新</el-button>
+                <el-button @click="load">刷新</el-button>
             </template>
         </PageHeader>
         <el-card>
-            <el-alert
-                v-if="useMock"
-                title="当前为演示模式；人员维护与审核需使用真实接口模式。"
-                type="info"
-                :closable="false"
-            />
-            <template v-else>
-                <FilterPanel class="filter-form" @submit.prevent="search">
-                    <el-form-item label="姓名或账号">
-                        <el-input v-model="query.keyword" clearable maxlength="100" />
-                    </el-form-item>
-                    <el-form-item label="状态">
-                        <el-select v-model="query.status" clearable>
-                            <el-option
-                                v-for="(label, status) in statusLabels"
-                                v-show="!registrations || ['PENDING', 'REJECTED'].includes(status)"
-                                :key="status"
-                                :label="label"
-                                :value="status"
-                            />
-                        </el-select>
-                    </el-form-item>
-                    <el-form-item class="filter-form__actions">
-                        <el-button type="primary" native-type="submit">查询</el-button>
-                        <el-button @click="resetSearch">重置</el-button>
-                    </el-form-item>
-                </FilterPanel>
-                <p v-if="!registrations" class="list-note">
-                    待审核账号须在“注册审核”中批准并分配任职与权限；已驳回账号须由申请人修改后重新提交。
-                </p>
-                <ResponsiveTable
-                    :ref="setTableRef"
-                    v-loading="loading"
-                    :data="rows"
-                    :default-sort="defaultSort"
-                    @sort-change="onSortChange"
+            <FilterPanel class="filter-form" @submit.prevent="search">
+                <el-form-item label="姓名或账号">
+                    <el-input v-model="query.keyword" clearable maxlength="100" />
+                </el-form-item>
+                <el-form-item label="状态">
+                    <el-select v-model="query.status" clearable>
+                        <el-option
+                            v-for="(label, status) in statusLabels"
+                            v-show="!registrations || ['PENDING', 'REJECTED'].includes(status)"
+                            :key="status"
+                            :label="label"
+                            :value="status"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item class="filter-form__actions">
+                    <el-button type="primary" native-type="submit">查询</el-button>
+                    <el-button @click="resetSearch">重置</el-button>
+                </el-form-item>
+            </FilterPanel>
+            <p v-if="!registrations" class="list-note">
+                待审核账号须在“注册审核”中批准并分配任职与权限；已驳回账号须由申请人修改后重新提交。
+            </p>
+            <ResponsiveTable
+                :ref="setTableRef"
+                v-loading="loading"
+                :data="rows"
+                :default-sort="defaultSort"
+                @sort-change="onSortChange"
+            >
+                <!-- @vue-generic {UserSummary} -->
+                <el-table-column
+                    prop="name"
+                    sortable="custom"
+                    label="姓名"
+                    min-width="120"
+                    show-overflow-tooltip
+                />
+                <!-- @vue-generic {UserSummary} -->
+                <el-table-column
+                    prop="username"
+                    sortable="custom"
+                    label="账号"
+                    min-width="160"
+                    show-overflow-tooltip
+                />
+                <!-- @vue-generic {UserSummary} -->
+                <el-table-column prop="phone" label="电话" min-width="140" />
+                <!-- @vue-generic {UserSummary} -->
+                <el-table-column label="状态" width="100">
+                    <template #default="{ row }">
+                        <el-tag
+                            :type="statusTag(statusLabels[row.status as keyof typeof statusLabels])"
+                        >
+                            {{ statusLabels[row.status as keyof typeof statusLabels] }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <!-- @vue-generic {UserSummary} -->
+                <el-table-column
+                    prop="proposedPosition"
+                    label="申请岗位"
+                    min-width="160"
+                    show-overflow-tooltip
+                />
+                <!-- @vue-generic {UserSummary} -->
+                <el-table-column prop="dataScope" label="范围" min-width="140">
+                    <template #default="{ row }">
+                        {{
+                            scopeOptions.find((scope) => scope.value === row.dataScope)?.label ??
+                            '未知范围'
+                        }}
+                    </template>
+                </el-table-column>
+                <!-- @vue-generic {UserSummary} -->
+                <el-table-column
+                    prop="createdAt"
+                    label="注册时间"
+                    min-width="180"
+                    sortable="custom"
                 >
-                    <!-- @vue-generic {UserSummary} -->
-                    <el-table-column
-                        prop="name"
-                        sortable="custom"
-                        label="姓名"
-                        min-width="120"
-                        show-overflow-tooltip
-                    />
-                    <!-- @vue-generic {UserSummary} -->
-                    <el-table-column
-                        prop="username"
-                        sortable="custom"
-                        label="账号"
-                        min-width="160"
-                        show-overflow-tooltip
-                    />
-                    <!-- @vue-generic {UserSummary} -->
-                    <el-table-column prop="phone" label="电话" min-width="140" />
-                    <!-- @vue-generic {UserSummary} -->
-                    <el-table-column label="状态" width="100">
-                        <template #default="{ row }">
-                            <el-tag
-                                :type="
-                                    statusTag(statusLabels[row.status as keyof typeof statusLabels])
-                                "
+                    <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+                </el-table-column>
+                <!-- @vue-generic {UserSummary} -->
+                <el-table-column label="操作" width="300" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="open(row, 'view')">详情</el-button>
+                        <el-button
+                            v-if="
+                                !registrations &&
+                                ['PENDING', 'REJECTED'].includes(row.status) &&
+                                store.hasPermission(PERM.REGISTRATION_VIEW) &&
+                                store.hasPermission(PERM.REGISTRATION_APPROVE)
+                            "
+                            link
+                            type="primary"
+                            @click="router.push('/system/registrations')"
+                        >
+                            前往审核
+                        </el-button>
+                        <template
+                            v-if="
+                                registrations &&
+                                row.status === 'PENDING' &&
+                                store.hasPermission(PERM.REGISTRATION_APPROVE)
+                            "
+                        >
+                            <el-button link type="primary" @click="open(row, 'approve')">
+                                批准
+                            </el-button>
+                            <el-button link type="danger" @click="open(row, 'reject')">
+                                驳回
+                            </el-button>
+                        </template>
+                        <template
+                            v-if="!registrations && !['PENDING', 'REJECTED'].includes(row.status)"
+                        >
+                            <el-button
+                                v-if="store.hasPermission(PERM.USER_MANAGE)"
+                                link
+                                type="primary"
+                                @click="open(row, 'edit')"
                             >
-                                {{ statusLabels[row.status as keyof typeof statusLabels] }}
-                            </el-tag>
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {UserSummary} -->
-                    <el-table-column
-                        prop="proposedPosition"
-                        label="申请岗位"
-                        min-width="160"
-                        show-overflow-tooltip
-                    />
-                    <!-- @vue-generic {UserSummary} -->
-                    <el-table-column prop="dataScope" label="范围" min-width="140">
-                        <template #default="{ row }">
-                            {{
-                                scopeOptions.find((scope) => scope.value === row.dataScope)
-                                    ?.label ?? '未知范围'
-                            }}
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {UserSummary} -->
-                    <el-table-column
-                        prop="createdAt"
-                        label="注册时间"
-                        min-width="180"
-                        sortable="custom"
-                    >
-                        <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-                    </el-table-column>
-                    <!-- @vue-generic {UserSummary} -->
-                    <el-table-column label="操作" width="300" fixed="right">
-                        <template #default="{ row }">
-                            <el-button link type="primary" @click="open(row, 'view')">
-                                详情
+                                编辑
                             </el-button>
                             <el-button
                                 v-if="
-                                    !registrations &&
-                                    ['PENDING', 'REJECTED'].includes(row.status) &&
-                                    store.hasPermission(PERM.REGISTRATION_VIEW) &&
-                                    store.hasPermission(PERM.REGISTRATION_APPROVE)
+                                    row.status === 'ACTIVE' &&
+                                    store.hasPermission(PERM.USER_AUTHORIZE)
                                 "
                                 link
                                 type="primary"
-                                @click="router.push('/system/registrations')"
+                                @click="open(row, 'authorize')"
                             >
-                                前往审核
+                                授权
                             </el-button>
-                            <template
-                                v-if="
-                                    registrations &&
-                                    row.status === 'PENDING' &&
-                                    store.hasPermission(PERM.REGISTRATION_APPROVE)
-                                "
-                            >
-                                <el-button link type="primary" @click="open(row, 'approve')">
-                                    批准
-                                </el-button>
-                                <el-button link type="danger" @click="open(row, 'reject')">
-                                    驳回
-                                </el-button>
-                            </template>
-                            <template
-                                v-if="
-                                    !registrations && !['PENDING', 'REJECTED'].includes(row.status)
-                                "
-                            >
+                            <template v-if="store.hasPermission(PERM.USER_MANAGE)">
                                 <el-button
-                                    v-if="store.hasPermission(PERM.USER_MANAGE)"
+                                    v-if="row.status !== 'ACTIVE'"
                                     link
                                     type="primary"
-                                    @click="open(row, 'edit')"
+                                    @click="changeStatus(row, 'ACTIVE')"
                                 >
-                                    编辑
+                                    启用
                                 </el-button>
                                 <el-button
-                                    v-if="
-                                        row.status === 'ACTIVE' &&
-                                        store.hasPermission(PERM.USER_AUTHORIZE)
-                                    "
+                                    v-if="row.status === 'ACTIVE'"
                                     link
-                                    type="primary"
-                                    @click="open(row, 'authorize')"
+                                    type="warning"
+                                    @click="changeStatus(row, 'DISABLED')"
                                 >
-                                    授权
+                                    停用
                                 </el-button>
-                                <template v-if="store.hasPermission(PERM.USER_MANAGE)">
-                                    <el-button
-                                        v-if="row.status !== 'ACTIVE'"
-                                        link
-                                        type="primary"
-                                        @click="changeStatus(row, 'ACTIVE')"
-                                    >
-                                        启用
-                                    </el-button>
-                                    <el-button
-                                        v-if="row.status === 'ACTIVE'"
-                                        link
-                                        type="warning"
-                                        @click="changeStatus(row, 'DISABLED')"
-                                    >
-                                        停用
-                                    </el-button>
-                                    <el-button
-                                        v-if="row.status !== 'LEFT'"
-                                        link
-                                        type="danger"
-                                        @click="changeStatus(row, 'LEFT')"
-                                    >
-                                        离职
-                                    </el-button>
-                                </template>
+                                <el-button
+                                    v-if="row.status !== 'LEFT'"
+                                    link
+                                    type="danger"
+                                    @click="changeStatus(row, 'LEFT')"
+                                >
+                                    离职
+                                </el-button>
                             </template>
                         </template>
-                    </el-table-column>
-                </ResponsiveTable>
-                <ResponsivePagination
-                    v-model:current-page="query.page"
-                    v-model:page-size="query.pageSize"
-                    :page-sizes="[10, 20, 50, 100]"
-                    :total="total"
-                    layout="total, sizes, prev, pager, next"
-                    @size-change="search"
-                    class="table-pagination"
-                    @current-change="load"
-                />
-            </template>
+                    </template>
+                </el-table-column>
+            </ResponsiveTable>
+            <ResponsivePagination
+                v-model:current-page="query.page"
+                v-model:page-size="query.pageSize"
+                :page-sizes="[10, 20, 50, 100]"
+                :total="total"
+                layout="total, sizes, prev, pager, next"
+                @size-change="search"
+                class="table-pagination"
+                @current-change="load"
+            />
             <el-dialog
                 v-model="dialog"
                 :title="

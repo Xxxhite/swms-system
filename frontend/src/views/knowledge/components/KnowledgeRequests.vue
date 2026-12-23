@@ -1,12 +1,9 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import {
-    knowledgeApi,
-    saveKnowledgeAttachment,
-    type KnowledgeReviewRequest,
-} from '@/api/modules/knowledge'
+import { knowledgeApi, type KnowledgeReviewRequest } from '@/api/modules/knowledge'
 const props = defineProps<{ refresh: number; reviewerId?: number; canDownload: boolean }>()
 const emit = defineEmits<{ decided: [] }>()
 const rows = ref<KnowledgeReviewRequest[]>([])
@@ -23,7 +20,7 @@ const showing = ref(false)
 const activeRequestId = ref<number>()
 async function download() {
     if (activeRequestId.value && detail.value?.fileName)
-        saveKnowledgeAttachment(
+        saveDownload(
             await knowledgeApi.downloadReview(activeRequestId.value),
             detail.value.fileName,
         )

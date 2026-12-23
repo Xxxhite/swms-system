@@ -93,7 +93,7 @@ export function registerProjectTests(
       )
     }
     beforeAll(async () => {
-      Object.assign(env, { devSuperadminUsername: "" })
+      Object.assign(env, { demoSuperadminUsername: "" })
       admin = await login("admin")
       manager = await login("project_manager")
       supervisor = await login("supervisor")
@@ -591,16 +591,15 @@ export function registerProjectTests(
       expect(book.getWorksheet("团队指标")!.getCell("H2").numFmt).toBe("0.00")
     })
     test("权限验收：开发业务维护独立启用，普通管理员无全局业务例外", async () => {
-      const original = env.devSuperadminUsername
+      const original = env.demoSuperadminUsername
       const originalNodeEnv = env.nodeEnv
       try {
-        Object.assign(env, { devSuperadminUsername: "admin" })
-        Object.assign(env, { nodeEnv: "production" })
-        expect((await request("/auth/profile", "GET", admin)).data.isDevSuperadmin).toBe(false)
+        Object.assign(env, { demoSuperadminUsername: "" })
+        expect((await request("/auth/profile", "GET", admin)).data.isDemoSuperadmin).toBe(false)
         expect((await request(base, "GET", admin)).data.total).toBe(0)
         expect((await request(`${base}/candidates`, "GET", admin)).code).toBe(2003)
-        Object.assign(env, { nodeEnv: originalNodeEnv })
-        expect((await request("/auth/profile", "GET", admin)).data.isDevSuperadmin).toBe(true)
+        Object.assign(env, { demoSuperadminUsername: "admin", nodeEnv: "production" })
+        expect((await request("/auth/profile", "GET", admin)).data.isDemoSuperadmin).toBe(true)
         expect((await request(base, "GET", admin)).data.total).toBe(3)
         expect((await raw(`/files/${fileId}/download`, "GET", admin)).status).toBe(200)
         const tasks = (await request("/approvals/tasks?pageSize=100", "GET", admin)).data.list
@@ -615,7 +614,7 @@ export function registerProjectTests(
           ).code,
         ).toBe(0)
       } finally {
-        Object.assign(env, { devSuperadminUsername: original, nodeEnv: originalNodeEnv })
+        Object.assign(env, { demoSuperadminUsername: original, nodeEnv: originalNodeEnv })
       }
       expect((await request(base, "GET", admin)).data.total).toBe(0)
       await context()
@@ -633,11 +632,10 @@ export function registerProjectTests(
         .set({ dataScope: "TEAM" })
         .where(eq(s.users.id, socialId))
     })
-    test("生产测试超管须显式指定启用管理员，关闭和角色撤销即时收回", async () => {
+    test("演示超管须显式指定启用管理员，关闭和角色撤销即时收回", async () => {
       const original = {
           nodeEnv: env.nodeEnv,
-          devSuperadminUsername: env.devSuperadminUsername,
-          testSuperadminUsername: env.testSuperadminUsername,
+          demoSuperadminUsername: env.demoSuperadminUsername,
         },
         database = context().database
       const [adminUser] = await database.select().from(s.users).where(eq(s.users.username, "admin"))
@@ -649,14 +647,12 @@ export function registerProjectTests(
       try {
         Object.assign(env, {
           nodeEnv: "production",
-          devSuperadminUsername: "admin",
-          testSuperadminUsername: "",
+          demoSuperadminUsername: "",
         })
-        expect((await request("/auth/profile", "GET", admin)).data.superadminMode).toBeNull()
-        Object.assign(env, { testSuperadminUsername: "admin" })
+        expect((await request("/auth/profile", "GET", admin)).data.isDemoSuperadmin).toBe(false)
+        Object.assign(env, { demoSuperadminUsername: "admin" })
         const profile = (await request("/auth/profile", "GET", admin)).data
-        expect(profile.isDevSuperadmin).toBe(true)
-        expect(profile.superadminMode).toBe("testing")
+        expect(profile.isDemoSuperadmin).toBe(true)
         expect((await request(base, "GET", admin)).data.total).toBe(3)
         expect((await request(`${base}/candidates`, "GET", admin)).code).toBe(0)
         const tasks = (await request("/approvals/tasks?pageSize=100", "GET", admin)).data.list
@@ -669,16 +665,16 @@ export function registerProjectTests(
             })
           ).code,
         ).not.toBe(0)
-        Object.assign(env, { testSuperadminUsername: "social" })
-        expect((await request("/auth/profile", "GET", social)).data.isDevSuperadmin).toBe(false)
-        Object.assign(env, { testSuperadminUsername: "admin" })
+        Object.assign(env, { demoSuperadminUsername: "social" })
+        expect((await request("/auth/profile", "GET", social)).data.isDemoSuperadmin).toBe(false)
+        Object.assign(env, { demoSuperadminUsername: "admin" })
         await database.delete(s.userRoles).where(eq(s.userRoles.userId, adminUser!.id))
-        expect((await request("/auth/profile", "GET", admin)).data.isDevSuperadmin).toBe(false)
+        expect((await request("/auth/profile", "GET", admin)).data.isDemoSuperadmin).toBe(false)
         await database.insert(s.userRoles).values(grants)
         await database.update(s.roles).set({ status: "DISABLED" }).where(eq(s.roles.id, role!.id))
-        expect((await request("/auth/profile", "GET", admin)).data.isDevSuperadmin).toBe(false)
+        expect((await request("/auth/profile", "GET", admin)).data.isDemoSuperadmin).toBe(false)
         await database.update(s.roles).set({ status: "ACTIVE" }).where(eq(s.roles.id, role!.id))
-        expect((await request("/auth/profile", "GET", admin)).data.isDevSuperadmin).toBe(true)
+        expect((await request("/auth/profile", "GET", admin)).data.isDemoSuperadmin).toBe(true)
         await database
           .update(s.users)
           .set({ status: "DISABLED" })
@@ -688,8 +684,8 @@ export function registerProjectTests(
           .update(s.users)
           .set({ status: "ACTIVE" })
           .where(eq(s.users.id, adminUser!.id))
-        Object.assign(env, { testSuperadminUsername: "" })
-        expect((await request("/auth/profile", "GET", admin)).data.isDevSuperadmin).toBe(false)
+        Object.assign(env, { demoSuperadminUsername: "" })
+        expect((await request("/auth/profile", "GET", admin)).data.isDemoSuperadmin).toBe(false)
         expect((await request(base, "GET", admin)).data.total).toBe(0)
       } finally {
         Object.assign(env, original)
@@ -703,12 +699,12 @@ export function registerProjectTests(
       }
     })
     test("开发超管可新增维护和跨团队填报，负责人资格与直接主管审批保留", async () => {
-      const original = env.devSuperadminUsername,
+      const original = env.demoSuperadminUsername,
         originalNodeEnv = env.nodeEnv
       const database = context().database
       const [adminUser] = await database.select().from(s.users).where(eq(s.users.username, "admin"))
       try {
-        Object.assign(env, { devSuperadminUsername: "admin", nodeEnv: "development" })
+        Object.assign(env, { demoSuperadminUsername: "admin", nodeEnv: "development" })
         const candidates = await request(`${base}/candidates`, "GET", admin)
         expect(candidates.code).toBe(0)
         expect(candidates.data.users.some((u: { id: number }) => u.id === managerId)).toBe(true)
@@ -794,9 +790,9 @@ export function registerProjectTests(
         expect((await decide(recordId, true, supervisor)).code).toBe(0)
         expect((await read()).status).toBe("SUBMITTED")
 
-        Object.assign(env, { devSuperadminUsername: "social" })
+        Object.assign(env, { demoSuperadminUsername: "social" })
         expect((await request(base, "POST", social, payload)).code).toBe(2003)
-        Object.assign(env, { devSuperadminUsername: "admin", nodeEnv: "production" })
+        Object.assign(env, { demoSuperadminUsername: "" })
         expect((await request(base, "POST", admin, payload)).code).toBe(2003)
         expect((await request("/service/records", "POST", admin, input)).code).toBe(2003)
       } finally {
@@ -804,7 +800,7 @@ export function registerProjectTests(
           .update(s.users)
           .set({ supervisorId: adminUser.supervisorId })
           .where(eq(s.users.id, adminUser.id))
-        Object.assign(env, { devSuperadminUsername: original, nodeEnv: originalNodeEnv })
+        Object.assign(env, { demoSuperadminUsername: original, nodeEnv: originalNodeEnv })
       }
     })
     test("迁移验收：历史月份与总部数据保留，旧在途变更可继续审批", async () => {

@@ -38,8 +38,7 @@ export interface CurrentUser {
         realActor: { id: number; name: string; username: string }
         effectiveActorId: number | null
     }
-    isDevSuperadmin?: boolean
-    superadminMode?: 'development' | 'testing' | null
+    isDemoSuperadmin?: boolean
     serviceFieldCodes?: string[]
     positionCode: string | null
     supervisorId: number | null

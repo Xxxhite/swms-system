@@ -194,10 +194,8 @@ async function handleCommand(command: string): Promise<void> {
                     <!-- 展示当前用户的数据访问范围 -->
                     <el-tag v-if="!isNarrow" type="info" size="small" round>
                         {{
-                            userStore.profile?.isDevSuperadmin
-                                ? userStore.profile.superadminMode === 'testing'
-                                    ? '测试超级管理员'
-                                    : '开发超级管理员'
+                            userStore.profile?.isDemoSuperadmin
+                                ? '演示超级管理员'
                                 : userStore.dataScopeText
                         }}
                     </el-tag>
@@ -243,7 +241,10 @@ async function handleCommand(command: string): Promise<void> {
             <el-main class="layout__main">
                 <el-scrollbar class="layout__content-scrollbar" view-class="layout__content">
                     <div id="swms-main" ref="mainContent" tabindex="-1">
-                        <router-view v-if="!userStore.changingActor" :key="userStore.profile?.id" />
+                        <router-view
+                            v-if="!userStore.changingActor"
+                            :key="`${userStore.profile?.id ?? ''}:${route.params.id ?? ''}`"
+                        />
                     </div>
                 </el-scrollbar>
             </el-main>

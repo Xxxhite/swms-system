@@ -7,7 +7,7 @@ import {
     type HeadquartersRow,
 } from '@/api/modules/headquarters/projects'
 import { useUserStore } from '@/stores/user'
-import { useMock } from '@/api/config'
+
 import PageHeader from '@/components/PageHeader.vue'
 import FilterPanel from '@/components/FilterPanel.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
@@ -260,7 +260,7 @@ async function summarize(row: HeadquartersRow, request: number, stage: Stage) {
     }
 }
 async function load() {
-    if (useMock || !authorized.value) return
+    if (!authorized.value) return
     const request = ++generation,
         stage = props.stage
     loading.value = true
@@ -324,14 +324,9 @@ watch(
             <template #actions><el-button @click="load">刷新</el-button></template>
         </PageHeader>
         <p class="queue-description">{{ descriptions[stage] }}</p>
+
         <el-alert
-            v-if="useMock"
-            type="info"
-            :closable="false"
-            title="总部工作区请切换真实接口模式使用。"
-        />
-        <el-alert
-            v-else-if="!authorized"
+            v-if="!authorized"
             type="warning"
             :closable="false"
             title="当前账号没有本工作区所需授权。"

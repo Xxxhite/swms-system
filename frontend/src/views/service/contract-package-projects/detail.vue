@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import RegionSelect from '@/components/RegionSelect.vue'
-import CalculationRuleDialog from './components/CalculationRuleDialog.vue'
-import IndicatorPanel from './components/IndicatorPanel.vue'
+import ContractIndicatorManagement from './components/ContractIndicatorManagement.vue'
 import { useViewport } from '@/composables/useViewport'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -16,7 +16,7 @@ import {
 import 'element-plus/es/components/message/style/css'
 import { useUserStore } from '@/stores/user'
 import { projectApi } from '@/api/modules/service/contract-package-projects'
-import { useMock } from '@/api/config'
+
 import {
     businessStatus,
     projectCategories,
@@ -24,21 +24,10 @@ import {
     type ProjectInput,
     type ContractInput,
     type Candidates,
-    type Indicator,
 } from '@/api/modules/service/contract-package-types'
 import ProjectForm from './components/ProjectForm.vue'
 import ContractResourcePicker from '@/views/resource/components/ContractResourcePicker.vue'
 defineOptions({ name: 'ProjectDetail' })
-const ruleOpen = ref(false),
-    ruleIndicator = ref<{ id: number; name: string; unit: string }>()
-function openCalculationRule(row: { id: number; name: string; unit: string }) {
-    if (useMock) {
-        ElMessage.info('计算口径设置请使用真实接口模式')
-        return
-    }
-    ruleIndicator.value = row
-    ruleOpen.value = true
-}
 const route = useRoute(),
     router = useRouter(),
     store = useUserStore()
@@ -82,43 +71,10 @@ const configurationGaps = computed(() => {
             : []),
     ]
 })
-const categories = computed(() =>
-    Array.from(
-        new Set(project.value?.indicators.flatMap((row) => (row.category ? [row.category] : []))),
-    ).sort((a, b) => a.localeCompare(b, 'zh-CN')),
-)
-function suggestCategories(keyword: string, done: (items: { value: string }[]) => void) {
-    const term = keyword.trim().toLowerCase()
-    done(
-        categories.value
-            .filter(
-                (name) =>
-                    !['全部指标', '未分类'].includes(name) && name.toLowerCase().includes(term),
-            )
-            .map((value) => ({ value })),
-    )
-}
 const canManage = computed(() => project.value?.canManage ?? false)
 const has = (permission: string) => canManage.value && store.hasPermission(permission)
-const indicatorDialog = ref(false),
-    allocationDialog = ref(false),
-    selected = ref<Indicator>()
-const indicator = reactive({
-    category: '',
-    name: '',
-    unit: '人次',
-    definition: '',
-    targetValue: '0.00',
-})
-const allocations = ref<
-    Array<{ teamId: number; teamName: string; targetValue: string; selected: boolean }>
->([])
-const targetPlan = reactive({ targetValue: '0.00', reason: '' })
 const baseRef = ref<InstanceType<typeof ProjectForm>>()
-const contractRef = ref<FormInstance>(),
-    indicatorRef = ref<FormInstance>(),
-    allocationRef = ref<FormInstance>()
-const allocationModel = computed(() => ({ ...targetPlan, allocations: allocations.value }))
+const contractRef = ref<FormInstance>()
 const contractRules: FormRules = {
     partnerName: [fieldRule((value) => textIssue(value, '合作方', 150))],
     startDate: [fieldRule((value) => dateIssue(value, '开始日期'))],
@@ -133,28 +89,6 @@ const contractRules: FormRules = {
     ],
     amount: [fieldRule((value) => decimalIssue(value, '合同金额', false, 12))],
     serviceArea: [fieldRule((value) => textIssue(value, '服务区域', 100))],
-}
-const indicatorRules: FormRules = {
-    category: [
-        fieldRule((value) => {
-            const category = String(value ?? '').trim()
-            if (category.length > 50) return '指标分类最多 50 个字符'
-            if (category !== selected.value?.category && ['全部指标', '未分类'].includes(category))
-                return '该名称为系统分组，请更换分类名称或留空'
-        }),
-    ],
-    name: [fieldRule((value) => textIssue(value, '指标名称', 150))],
-    unit: [fieldRule((value) => textIssue(value, '单位', 20))],
-    definition: [fieldRule((value) => textIssue(value, '统计口径', 5000))],
-    targetValue: [fieldRule((value) => decimalIssue(value, '合同目标', true))],
-}
-const allocationRules: FormRules = {
-    targetValue: [fieldRule((value) => decimalIssue(value, '合同目标', true))],
-    reason: [
-        fieldRule((value) =>
-            selected.value?.status === 'ACTIVE' ? textIssue(value, '调整原因', 1000) : undefined,
-        ),
-    ],
 }
 /** 刷新后统一回填版本和编辑副本，避免直接改动表格中的已保存对象。 */
 async function load() {
@@ -206,8 +140,6 @@ async function operate(work: () => Promise<unknown>, validate?: () => Promise<bo
     try {
         if (validate && !(await validate())) return
         await work()
-        indicatorDialog.value = false
-        allocationDialog.value = false
         await load()
         ElMessage.success('已保存')
     } catch {
@@ -215,53 +147,6 @@ async function operate(work: () => Promise<unknown>, validate?: () => Promise<bo
     } finally {
         busy.value = false
     }
-}
-/** 打开指标资料副本；修改目标的完整分配在独立操作中提交。 */
-function editIndicator(row?: Indicator, category = '') {
-    selected.value = row
-    Object.assign(
-        indicator,
-        row
-            ? {
-                  category: row.category ?? '',
-                  name: row.name,
-                  unit: row.unit,
-                  definition: row.definition,
-                  targetValue: row.targetValue ?? '0.00',
-              }
-            : { category, name: '', unit: '人次', definition: '', targetValue: '0.00' },
-    )
-    indicatorDialog.value = true
-}
-/** 分配表可选择实际承担指标的部分团队，完整方案在一次请求中保存。 */
-function editAllocations(row: Indicator) {
-    selected.value = row
-    targetPlan.targetValue = row.targetValue ?? '0.00'
-    targetPlan.reason = ''
-    allocations.value = project.value!.teams.map((t) => ({
-        teamId: t.teamId,
-        teamName: t.teamName,
-        targetValue: row.allocations.find((a) => a.teamId === t.teamId)?.targetValue ?? '0.00',
-        selected: row.allocations.some((a) => a.teamId === t.teamId),
-    }))
-    allocationDialog.value = true
-}
-/** 提交整个分配方案；已启用指标同时传入最新合同目标和调整原因。 */
-function saveAllocations() {
-    const row = selected.value!
-    void operate(
-        () =>
-            projectApi.allocations(
-                project.value!.id,
-                row,
-                allocations.value
-                    .filter((a) => a.selected)
-                    .map((a) => ({ teamId: a.teamId, targetValue: a.targetValue })),
-                targetPlan.targetValue,
-                targetPlan.reason,
-            ),
-        () => validateForm(allocationRef.value),
-    )
 }
 /** 各表单只提交对应资源，所有写入共用忙碌状态及版本刷新。 */
 function activateProject() {
@@ -293,23 +178,6 @@ function saveTeams() {
 function savePoints() {
     void operate(() => projectApi.points(project.value!, points.value))
 }
-function saveIndicator() {
-    void operate(
-        () =>
-            projectApi.indicator(
-                project.value!.id,
-                { ...indicator, category: indicator.category?.trim() || null },
-                selected.value,
-            ),
-        () => validateForm(indicatorRef.value),
-    )
-}
-function activateIndicator(row: Indicator) {
-    void operate(() => projectApi.activateIndicator(project.value!.id, row))
-}
-function removeIndicator(row: Indicator) {
-    void operate(() => projectApi.removeIndicator(project.value!.id, row))
-}
 /** 多个电子合同逐项上传并刷新结果，已成功文件在后续文件失败时保留。 */
 async function uploadContract(event: Event) {
     const input = event.target as HTMLInputElement
@@ -337,12 +205,7 @@ async function downloadContract(
 ) {
     try {
         const blob = await projectApi.downloadFile(file.id)
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = file.name
-        a.click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        saveDownload(blob, file.name)
     } catch {
         /* 请求层提示 */
     }
@@ -693,130 +556,13 @@ const { isMobile } = useViewport()
                 </div>
             </el-tab-pane>
             <el-tab-pane label="指标及目标">
-                <IndicatorPanel
+                <ContractIndicatorManagement
                     :project="project"
-                    :categories="categories"
-                    :can-manage="has('service:indicator:manage')"
-                    :can-allocate="has('service:indicator:allocate')"
-                    :busy="busy"
-                    @create="editIndicator(undefined, $event)"
-                    @edit="editIndicator"
-                    @allocate="editAllocations"
-                    @rules="openCalculationRule"
-                    @activate="activateIndicator"
-                    @remove="removeIndicator"
+                    :refresh="load"
+                    v-model:busy="busy"
                 />
             </el-tab-pane>
         </el-tabs>
-        <CalculationRuleDialog @saved="load" v-model="ruleOpen" :indicator="ruleIndicator" />
-        <el-dialog
-            v-model="indicatorDialog"
-            :title="selected ? '编辑指标' : '新增指标'"
-            width="min(580px, 94vw)"
-            destroy-on-close
-        >
-            <el-form
-                ref="indicatorRef"
-                class="business-form"
-                :model="indicator"
-                :rules="indicatorRules"
-                label-width="100px"
-                scroll-to-error
-            >
-                <el-form-item label="名称" prop="name" required>
-                    <el-input v-model="indicator.name" maxlength="150" />
-                </el-form-item>
-                <el-form-item label="指标分类" prop="category">
-                    <el-autocomplete
-                        v-model="indicator.category"
-                        :fetch-suggestions="suggestCategories"
-                        clearable
-                        maxlength="50"
-                        placeholder="选择或输入分类，留空归入未分类"
-                    />
-                </el-form-item>
-                <el-form-item label="单位" prop="unit" required>
-                    <el-input v-model="indicator.unit" maxlength="20" />
-                </el-form-item>
-                <el-form-item label="统计口径" prop="definition" required>
-                    <el-input v-model="indicator.definition" type="textarea" maxlength="5000" />
-                </el-form-item>
-                <el-form-item label="合同目标" prop="targetValue" required>
-                    <el-input
-                        v-model="indicator.targetValue"
-                        :disabled="selected?.status === 'ACTIVE'"
-                    />
-                </el-form-item>
-            </el-form>
-            <template #footer>
-                <el-button @click="indicatorDialog = false">取消</el-button>
-                <el-button type="primary" :loading="busy" @click="saveIndicator()">保存</el-button>
-            </template>
-        </el-dialog>
-        <el-dialog
-            v-model="allocationDialog"
-            destroy-on-close
-            :title="selected ? selected.name + ' · 团队目标分配' : '团队目标分配'"
-            width="min(620px, 94vw)"
-        >
-            <el-alert
-                title="启用时团队目标总和须等于合同目标；已有月报的团队不可取消分配。"
-                type="info"
-                :closable="false"
-                class="notice"
-            />
-            <el-form
-                ref="allocationRef"
-                class="business-form"
-                :model="allocationModel"
-                :rules="allocationRules"
-                label-width="100px"
-                scroll-to-error
-            >
-                <el-form-item label="合同目标" prop="targetValue" required>
-                    <el-input
-                        v-model="targetPlan.targetValue"
-                        :disabled="selected?.status !== 'ACTIVE'"
-                    />
-                </el-form-item>
-                <el-form-item
-                    v-if="selected?.status === 'ACTIVE'"
-                    label="调整原因"
-                    prop="reason"
-                    required
-                >
-                    <el-input v-model="targetPlan.reason" type="textarea" maxlength="1000" />
-                </el-form-item>
-                <el-form-item
-                    v-for="(a, index) in allocations"
-                    :key="a.teamId"
-                    :prop="`allocations.${index}.targetValue`"
-                    :rules="[
-                        fieldRule((value) =>
-                            a.selected ? decimalIssue(value, '团队目标', true) : undefined,
-                        ),
-                    ]"
-                >
-                    <el-checkbox
-                        v-model="a.selected"
-                        @change="allocationRef?.clearValidate(`allocations.${index}.targetValue`)"
-                    >
-                        {{ a.teamName }}
-                    </el-checkbox>
-                    <el-input
-                        v-model="a.targetValue"
-                        :disabled="!a.selected"
-                        placeholder="团队目标"
-                    />
-                </el-form-item>
-            </el-form>
-            <template #footer>
-                <el-button @click="allocationDialog = false">取消</el-button>
-                <el-button type="primary" :loading="busy" @click="saveAllocations">
-                    保存完整方案
-                </el-button>
-            </template>
-        </el-dialog>
     </el-card>
 </template>
 <style scoped>

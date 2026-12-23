@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import { regionText } from '@/api/modules/region/types'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import QRCode from 'qrcode'
 import { executionApi } from '@/api/modules/service/execution'
-import { useMock } from '@/api/config'
+
 import { useViewport } from '@/composables/useViewport'
 import { useUserStore } from '@/stores/user'
 import { taskStatuses } from '@/api/modules/service/task-types'
@@ -25,6 +25,7 @@ import AttendanceDialog from './AttendanceDialog.vue'
 import PolicyDialog from './PolicyDialog.vue'
 import ParticipantDialog from './ParticipantDialog.vue'
 import EvidencePicker from './EvidencePicker.vue'
+import ParticipationCardDialog from './ParticipationCardDialog.vue'
 const props = defineProps<{ taskId: number; mobile?: boolean; embedded?: boolean }>(),
     emit = defineEmits<{ changed: [] }>(),
     store = useUserStore()
@@ -49,9 +50,8 @@ const rosterOpen = ref(false),
     participantOpen = ref(false),
     selectedRoster = ref<Roster>(),
     participationKind = ref<'CONFIRM' | 'CORRECT' | 'VOID'>('CONFIRM')
-const issued = ref<{ id: number; link: string; qr: string; expiresAt: string; name: string }>(),
-    credentialOpen = ref(false),
-    exceptionOpen = ref(false),
+const participationCard = ref<InstanceType<typeof ParticipationCardDialog>>()
+const exceptionOpen = ref(false),
     selectedException = ref<ExecutionException>(),
     explanation = ref(''),
     exceptionFiles = ref<number[]>([]),
@@ -61,15 +61,6 @@ const editPerson = ref<Participant>(),
     editName = ref(''),
     editPhone = ref(''),
     editReason = ref('')
-const issueRequests = new Map<
-    number,
-    {
-        sourceVersion: number
-        requestKey: string
-        rosterId: number
-        purpose: 'COLLECTIVE' | 'HOME_CONFIRM'
-    }
->()
 let generation = 0
 const methodLabels: Record<string, string> = {
     SELF: '本人确认',
@@ -81,7 +72,7 @@ const contactAllowed = computed(() => store.hasPermission('service:participant:c
 const canRecord = computed(() => !!data.value?.canRecord)
 async function load() {
     const seq = ++generation
-    if (useMock) return
+
     loading.value = true
     try {
         const result = await executionApi.detail(props.taskId)
@@ -194,67 +185,6 @@ function participate(r: Roster, kind: typeof participationKind.value) {
     participationKind.value = kind
     participantOpen.value = true
 }
-async function issue(r: Roster) {
-    if (!data.value) return
-    busy.value = true
-    try {
-        const input = issueRequests.get(r.id) ?? {
-            sourceVersion: data.value.sourceVersion,
-            requestKey: crypto.randomUUID(),
-            rosterId: r.id,
-            purpose:
-                data.value.task.form === 'HOME_VISIT'
-                    ? ('HOME_CONFIRM' as const)
-                    : ('COLLECTIVE' as const),
-        }
-        issueRequests.set(r.id, input)
-        const result = await executionApi.issue(props.taskId, input)
-        const link =
-            window.location.origin +
-            window.location.pathname +
-            '#/participation?token=' +
-            encodeURIComponent(result.token)
-        issued.value = {
-            id: result.id,
-            link,
-            qr: await QRCode.toDataURL(link, { width: 280, margin: 2 }),
-            expiresAt: result.expiresAt,
-            name: r.person.name,
-        }
-        issueRequests.delete(r.id)
-        credentialOpen.value = true
-    } catch (error) {
-        if ((error as { response?: { status?: number } }).response?.status === 409) {
-            issueRequests.delete(r.id)
-            await load()
-        }
-    } finally {
-        busy.value = false
-    }
-}
-async function revoke() {
-    if (!issued.value) return
-    busy.value = true
-    try {
-        await executionApi.revoke(props.taskId, issued.value.id, '工作人员撤销本次参与卡')
-        credentialOpen.value = false
-        issued.value = undefined
-        ElMessage.success('参与卡已撤销')
-    } catch {
-        /* 请求层提示 */
-    } finally {
-        busy.value = false
-    }
-}
-async function copyLink() {
-    if (!issued.value) return
-    try {
-        await navigator.clipboard.writeText(issued.value.link)
-        ElMessage.success('链接已复制')
-    } catch {
-        ElMessage.info('可选择下方链接后手动复制')
-    }
-}
 function explain(e: ExecutionException) {
     selectedException.value = e
     explanation.value = ''
@@ -293,13 +223,8 @@ async function saveExplanation() {
 }
 async function download(f: Pick<Evidence, 'id' | 'name'>) {
     try {
-        const blob = await executionApi.download(f.id),
-            url = URL.createObjectURL(blob),
-            a = document.createElement('a')
-        a.href = url
-        a.download = f.name
-        a.click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        const blob = await executionApi.download(f.id)
+        saveDownload(blob, f.name)
     } catch {
         /* 请求层提示 */
     }
@@ -369,12 +294,6 @@ onMounted(load)
 </script>
 <template>
     <section v-loading="loading" class="execution-panel" :class="{ 'is-mobile': mobile }">
-        <el-alert
-            v-if="useMock"
-            title="现场执行使用真实接口；演示模式可查看手机与桌面入口。"
-            type="info"
-            :closable="false"
-        />
         <ExecutionRegistration
             v-if="data?.task.executionMode === 'SIMPLE'"
             :task-id="taskId"
@@ -543,7 +462,7 @@ onMounted(load)
                                     v-if="data.canIssue && r.person.status === 'ACTIVE'"
                                     type="primary"
                                     :loading="busy"
-                                    @click="issue(r)"
+                                    @click="participationCard?.issue(r)"
                                 >
                                     发放参与卡
                                 </el-button>
@@ -615,7 +534,7 @@ onMounted(load)
                                     link
                                     type="primary"
                                     :loading="busy"
-                                    @click="issue(row as Roster)"
+                                    @click="participationCard?.issue(row as Roster)"
                                 >
                                     发放参与卡
                                 </el-button>
@@ -807,31 +726,12 @@ onMounted(load)
                     </el-button>
                 </template>
             </el-dialog>
-            <el-dialog
-                v-model="credentialOpen"
-                title="个人参与卡"
-                width="min(440px, calc(100vw - 24px))"
-                @closed="issued = undefined"
-            >
-                <template v-if="issued">
-                    <p>{{ issued.name }} · 有效至 {{ formatDateTime(issued.expiresAt) }}</p>
-                    <img
-                        :src="issued.qr"
-                        alt="本次个人参与确认二维码"
-                        class="execution-panel__qr"
-                    />
-                    <el-input :model-value="issued.link" readonly aria-label="个人参与链接" />
-                    <p class="execution-panel__hint">
-                        本人或家属打开参与卡确认本次服务；重新发放、结束或中止会使旧卡失效。
-                    </p>
-                </template>
-                <template #footer>
-                    <el-button @click="copyLink">复制链接</el-button>
-                    <el-button type="danger" plain :loading="busy" @click="revoke">
-                        撤销参与卡
-                    </el-button>
-                </template>
-            </el-dialog>
+            <ParticipationCardDialog
+                ref="participationCard"
+                :detail="data"
+                :refresh="load"
+                v-model:busy="busy"
+            />
             <el-dialog
                 v-model="exceptionOpen"
                 title="补充异常说明"
@@ -879,7 +779,7 @@ onMounted(load)
                 </template>
             </el-dialog>
         </template>
-        <el-empty v-else-if="!loading && !useMock" description="现场执行不可访问" />
+        <el-empty v-else-if="!loading" description="现场执行不可访问" />
         <TaskFeedback
             v-if="store.hasPermission('service:feedback:view')"
             :key="taskId"
@@ -903,11 +803,6 @@ onMounted(load)
 .execution-panel__hint {
     color: var(--el-text-color-secondary);
     font-size: 14px;
-}
-.execution-panel__qr {
-    display: block;
-    max-width: 100%;
-    margin: 16px auto;
 }
 .execution-panel :deep(.el-select) {
     width: 100%;

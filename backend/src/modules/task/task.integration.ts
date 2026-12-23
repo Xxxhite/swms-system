@@ -94,7 +94,7 @@ export function registerTaskTests(
     const detail = async (id = taskId, token = manager) =>
       (await request(`${base}/${id}`, "GET", token)).data
     beforeAll(async () => {
-      Object.assign(env, { devSuperadminUsername: "" })
+      Object.assign(env, { demoSuperadminUsername: "" })
       const db = context().database
       await grantTaskPermissions(db, true)
       manager = await login("project_manager")

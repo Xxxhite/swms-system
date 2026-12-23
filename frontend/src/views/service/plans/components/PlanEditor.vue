@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { taskApi } from '@/api/modules/service/tasks'
 import { emptyCandidates, splitAmount, type PlanInput } from '@/api/modules/service/task-types'
-import { useMock } from '@/api/config'
+
 const model = defineModel<PlanInput>({ required: true })
 const props = defineProps<{ locked?: boolean }>()
 const candidates = ref(emptyCandidates())
@@ -53,12 +53,11 @@ function valid() {
 }
 defineExpose({ valid })
 onMounted(async () => {
-    if (!useMock)
-        try {
-            candidates.value = await taskApi.candidates()
-        } catch {
-            /* 请求层提示 */
-        }
+    try {
+        candidates.value = await taskApi.candidates()
+    } catch {
+        /* 请求层提示 */
+    }
 })
 </script>
 <template>

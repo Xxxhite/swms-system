@@ -11,7 +11,8 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core"
 import { users } from "./identity"
-import { projects, businessTimestamps } from "./project"
+import { projects } from "./contract/project"
+import { businessTimestamps } from "./shared"
 import { serviceTasks } from "./task"
 
 export interface ExecutionPolicy {

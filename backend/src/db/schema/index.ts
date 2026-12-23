@@ -1,20 +1,23 @@
 export * from "./identity"
 export * from "./audit"
-export * from "./project"
-export * from "./indicator"
+export * from "./region"
+export * from "./shared"
+export * from "./contract/project"
+export * from "./contract/indicators"
+export * from "./contract/records"
+export * from "./contract/files"
+export * from "./headquarters/project"
+export * from "./headquarters/delivery"
+export * from "./headquarters/closure"
+export * from "./headquarters/finance"
+export * from "./headquarters/followups"
+export * from "./headquarters/materials"
 export * from "./approval"
-export * from "./legacy"
-export * from "./file"
-
 export * from "./resource"
-
 export * from "./task"
-
 export * from "./execution"
 export * from "./outcome"
-
-export * from "./region"
-
 export * from "./management"
 export * from "./feedback"
 export * from "./knowledge"
+export * from "./legacy"

@@ -1,44 +1,34 @@
-# 答辩演示数据（仅本机虚构环境）
+# 答辩演示数据
 
-## 本地重置与启动
+## 初始化与重置
 
-本地开发、集成测试、浏览器验收与答辩统一使用现有 `127.0.0.1:3306/swms`，以及正常前端 6173／后端 6174。不需要另建测试库、额外 MySQL 实例或演示启动器。
+本机开发、集成测试、浏览器验收和服务器展示使用同一套系统及虚构数据。各自连接本机 MySQL `127.0.0.1:3306/swms`。本地开发使用前端6173、后端6174，不需要另建测试库、额外 MySQL 实例或展示启动器。
 
-在 `backend/.env` 配置已有数据库账号、JWT 密钥、虚构账号密码和以下本机配置。真实业务／生产环境不使用此入口。
+在 `backend/.env` 配置数据库账号与密码、JWT 密钥，使用 `.env.example` 中的数据库和附件目录设置。需要演示代办时启用：
 
 ```dotenv
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_NAME=swms
-NODE_ENV=development
-PORT=6174
-UPLOAD_DIR=./storage/contracts
-EXECUTION_UPLOAD_DIR=./storage/execution
-HEADQUARTERS_UPLOAD_DIR=./storage/headquarters
-KNOWLEDGE_UPLOAD_DIR=./storage/knowledge
+DEMO_SUPERADMIN_USERNAME=admin
 DEMO_DELEGATION_ENABLED=1
-DEMO_DELEGATION_DATABASE=swms
-DEV_SUPERADMIN_USERNAME=admin
 ```
 
-在本地 `.env` 设置 `DEMO_DATA_ADMIN_PASSWORD` 和 `DEMO_DATA_PASSWORD`，与 `frontend/.env` 的 `VITE_DEV_ADMIN_PASSWORD`、`VITE_DEV_DEMO_PASSWORD` 对应；前端采用 `VITE_USE_MOCK=false` 和 `VITE_API_BASE_URL=/api`。密码只在本地环境文件中，不入 Git。
+所有虚构初始人员（含管理员）的登录密码固定 `12345678`，数据库仍存密码哈希。前端使用真实接口 `VITE_API_BASE_URL=/api`，快捷账号默认可见。
 
-停止本地前后端，在 `backend/` 执行：
+停止正在运行的前后端，在 `backend/` 执行：
 
 ```bash
 bun run db:reset:defense
 bun run db:preflight --database=swms --hq-user=project_manager --knowledge-reader=supervisor
 ```
 
-重置会直接清除 `swms` 中全部虚构数据、旧业务附件与测试附件，按正式迁移重新建库，生成最新完整答辩样例，不备份。正常启动时两端各执行 `bun run dev`。若运行失败，直接重新执行一键重置即可。所有正式审批、执行登记、成果及回款状态仍通过实际业务 API 或业务服务生成；日期以初始化当天 UTC+8 业务日期为基准。文件大小、PDF 文件头和对应 SHA256 会在种子中核对。`backend/storage/summary.json` 和 `accounts.json` 只保留本轮摘要及账号信息，不含密码。
+重置会直接清除 swms 虚构数据、旧附件与测试附件，按37份正式迁移重新创建85张表和完整演示数据，不备份。各端正常启动执行 `bun run dev`；服务器使用同样的 `db:reset:defense`，附件路径按配置，不用另一套种子。`src/db/maintenance/reset-demo.ts` 编排重建，`src/db/seed/demo/index.ts` 按人员、合同、资源、总部、知识、服务任务和人工档案历史初始化。所有审批、执行登记、成果、回款均经实际业务 API 或服务生成；日期以初始化当天 UTC+8 业务日期为准。PDF 文件大小与哈希自动核对。
 
 ## 数据库自动化验收
 
-停止前后端，进入 `backend/` 执行 `bun run test:integration`。命令串行运行身份／业务集成与完整数据测试，结束后自动执行 `db:reset:defense` 还原答辩初始数据（测试失败亦如此）。单独执行数据测试使用 `bun run test:demo-data`；常规 `bun run check` 不执行有写入的数据库集成。不要同时启动多个数据库写入测试。真实浏览器验收仍在正常 6173 上，验收后需要清空时直接重置。
+停止前后端，在 `backend/` 执行 `bun run test:integration`。该命令在 swms 内串行执行身份与业务集成测试，自动重置完整模拟数据（测试失败亦重置），然后实际核对初始账号、合同、总部、服务与附件。常规 `bun run check` 不执行写入数据库的集成用例。
 
 ## 单会话演示
 
-进入 `http://127.0.0.1:6173/#/login`，选 admin 快捷填入再登录，一次会话内通过页头演示身份切换实际业务责任人，随后恢复管理员。实际账号须启用且持有启用的 admin 角色。生产环境禁止演示代办；普通角色不因此扩大权限，原审批责任及独立审核规则不变，审计保留真实登录者与有效责任人。
+进入 `http://127.0.0.1:6173/#/login`，选择 admin 快捷填入并登录；通过页头切换实际业务责任人，随后恢复管理员。账号须启用且持有启用的 admin 角色，普通角色不因此扩大权限；审批与独立审核规则不变，审计保留真实登录者与有效责任人。
 
 | 身份 | 实际岗位和用途 |
 | --- | --- |
@@ -50,7 +40,7 @@ bun run db:preflight --database=swms --hq-user=project_manager --knowledge-reade
 | leader_b / other_social | 冯团队主任／刘社工；人工档案变更历史的正常业务责任人 |
 | intern / pending / rejected / disabled / left | 原身份或账号状态边界的回归样例；普通账号不具代办能力 |
 
-以上姓名及机构、合作单位、服务对象均为虚构。用户 ID 和项目 ID 不固定，按实际 `summary.json` 和名称定位。
+以上姓名及机构、合作单位、服务对象均为虚构。用户 ID 和项目 ID 不固定，按页面里的实际名称定位。
 
 ## 现场演示路线
 

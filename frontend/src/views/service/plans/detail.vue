@@ -8,7 +8,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { planApi } from '@/api/modules/service/plans'
 import { businessDay, type Plan } from '@/api/modules/service/task-types'
 import { formatDateTime } from '@/utils/dateTime'
-import { useMock } from '@/api/config'
+
 import PlanDialog from './components/PlanDialog.vue'
 const route = useRoute(),
     router = useRouter(),
@@ -20,7 +20,6 @@ const route = useRoute(),
     effectiveDate = ref(businessDay()),
     reason = ref('')
 async function load() {
-    if (useMock) return
     loading.value = true
     try {
         plan.value = await planApi.detail(Number(route.params.id))

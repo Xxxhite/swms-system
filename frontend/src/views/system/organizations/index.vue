@@ -7,7 +7,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
-import { useMock } from '@/api/config'
+
 import { identityApi } from '@/api/modules/identity'
 import type { Organization } from '@/api/types'
 import { organizationTree } from '../shared'
@@ -35,7 +35,6 @@ const form = reactive({
 const typeNames = { HEADQUARTERS: '总部', DEPARTMENT: '部门', TEAM: '团队' }
 /** 读取可见组织列表，树形展示由计算属性统一转换。 */
 async function load() {
-    if (useMock) return
     try {
         rows.value = await identityApi.orgs()
     } catch {
@@ -113,68 +112,50 @@ onMounted(load)
     <section>
         <PageHeader title="组织管理">
             <template #actions>
-                <div v-if="!useMock" class="page-actions">
+                <div class="page-actions">
                     <el-button type="primary" @click="edit()">新增组织</el-button>
                     <el-button @click="load">刷新</el-button>
                 </div>
             </template>
         </PageHeader>
         <el-card>
-            <el-alert
-                v-if="useMock"
-                title="当前为演示模式；组织维护需使用真实接口模式。"
-                type="info"
-                :closable="false"
-            />
-            <template v-else>
-                <ResponsiveTable
-                    :mobile-cards="false"
-                    :ref="setTableRef"
-                    :data="tree"
-                    row-key="id"
-                    default-expand-all
-                    :default-sort="defaultSort"
-                    @sort-change="onSortChange"
-                >
-                    <!-- @vue-generic {Organization} -->
-                    <el-table-column
-                        prop="name"
-                        sortable="custom"
-                        label="组织名称"
-                        min-width="180"
-                    />
-                    <!-- @vue-generic {Organization} -->
-                    <el-table-column prop="code" sortable="custom" label="编码" min-width="140" />
-                    <!-- @vue-generic {Organization} -->
-                    <el-table-column label="类型" width="100">
-                        <template #default="{ row }">
-                            {{ typeNames[row.type as Organization['type']] }}
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {Organization} -->
-                    <el-table-column label="状态" width="100">
-                        <template #default="{ row }">
-                            <el-tag :type="statusTag(row.status === 'ACTIVE' ? '启用' : '停用')">
-                                {{ row.status === 'ACTIVE' ? '启用' : '停用' }}
-                            </el-tag>
-                        </template>
-                    </el-table-column>
-                    <!-- @vue-generic {Organization} -->
-                    <el-table-column
-                        prop="sortOrder"
-                        label="排序值"
-                        width="110"
-                        sortable="custom"
-                    />
-                    <!-- @vue-generic {Organization} -->
-                    <el-table-column label="操作" fixed="right" width="160">
-                        <template #default="{ row }">
-                            <el-button link type="primary" @click="edit(row)">编辑</el-button>
-                            <el-button link type="danger" @click="remove(row)">删除</el-button>
-                        </template>
-                    </el-table-column>
-                </ResponsiveTable>
-            </template>
+            <ResponsiveTable
+                :mobile-cards="false"
+                :ref="setTableRef"
+                :data="tree"
+                row-key="id"
+                default-expand-all
+                :default-sort="defaultSort"
+                @sort-change="onSortChange"
+            >
+                <!-- @vue-generic {Organization} -->
+                <el-table-column prop="name" sortable="custom" label="组织名称" min-width="180" />
+                <!-- @vue-generic {Organization} -->
+                <el-table-column prop="code" sortable="custom" label="编码" min-width="140" />
+                <!-- @vue-generic {Organization} -->
+                <el-table-column label="类型" width="100">
+                    <template #default="{ row }">
+                        {{ typeNames[row.type as Organization['type']] }}
+                    </template>
+                </el-table-column>
+                <!-- @vue-generic {Organization} -->
+                <el-table-column label="状态" width="100">
+                    <template #default="{ row }">
+                        <el-tag :type="statusTag(row.status === 'ACTIVE' ? '启用' : '停用')">
+                            {{ row.status === 'ACTIVE' ? '启用' : '停用' }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <!-- @vue-generic {Organization} -->
+                <el-table-column prop="sortOrder" label="排序值" width="110" sortable="custom" />
+                <!-- @vue-generic {Organization} -->
+                <el-table-column label="操作" fixed="right" width="160">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="edit(row)">编辑</el-button>
+                        <el-button link type="danger" @click="remove(row)">删除</el-button>
+                    </template>
+                </el-table-column>
+            </ResponsiveTable>
             <el-dialog v-model="dialog" :title="selectedId ? '编辑组织' : '新增组织'" width="520px">
                 <el-form label-width="90px" @submit.prevent="save">
                     <el-form-item label="组织编码" required>

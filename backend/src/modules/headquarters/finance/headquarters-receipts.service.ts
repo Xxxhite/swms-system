@@ -20,7 +20,7 @@ import {
   headquartersReceiptReviewPermission,
   headquartersReceivableViewPermission,
 } from "../shared/headquarters-permissions"
-import type { HeadquartersFinanceQuery } from "./headquarters-receivable.route"
+import type { HeadquartersFinanceQuery } from "./headquarters-receivable.service"
 
 type Tx = HeadquartersFinanceQuery
 const positiveId = t.Integer({ minimum: 1, maximum: 4294967295 })

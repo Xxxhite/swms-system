@@ -4,7 +4,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
-import { useMock } from '@/api/config'
+
 import { positionLabel, serviceFields } from '@/constants/personnel'
 import { authApi } from '@/api/modules/auth'
 import type { PersonalProfile } from '@/api/types'
@@ -17,7 +17,6 @@ const passwords = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 const busy = ref(false)
 /** 加载本人资料及版本，回填个人中心可编辑的联系信息。 */
 async function load() {
-    if (useMock) return
     try {
         detail.value = await authApi.detail()
         form.serviceFieldCodes = detail.value.serviceFieldCodes ?? []
@@ -95,24 +94,12 @@ const { isMobile } = useViewport()
                 {{ store.profile?.isSupervisor ? '是' : '否' }}
             </el-descriptions-item>
             <el-descriptions-item label="超级管理员">
-                {{
-                    store.profile?.isDevSuperadmin
-                        ? store.profile.superadminMode === 'testing'
-                            ? '测试授权已启用'
-                            : '开发授权已启用'
-                        : '未启用'
-                }}
+                {{ store.profile?.isDemoSuperadmin ? '演示授权已启用' : '未启用' }}
             </el-descriptions-item>
             <el-descriptions-item label="数据范围">{{ store.dataScopeText }}</el-descriptions-item>
         </el-descriptions>
-        <el-alert
-            v-if="useMock"
-            class="notice"
-            title="演示模式仅展示身份，资料维护请使用真实接口模式。"
-            type="info"
-            :closable="false"
-        />
-        <div v-else class="forms">
+
+        <div class="forms">
             <el-form label-width="110px" @submit.prevent="save">
                 <h2>个人资料</h2>
                 <el-form-item label="联系电话">

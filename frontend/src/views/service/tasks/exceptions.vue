@@ -1,14 +1,14 @@
 <script setup lang="ts">
+import { saveDownload } from '@/utils/download'
 import { onMounted, ref } from 'vue'
 import { executionApi } from '@/api/modules/service/execution'
-import { useMock } from '@/api/config'
+
 import { formatDateTime } from '@/utils/dateTime'
 import type { ExecutionException } from '@/api/modules/service/execution-types'
 defineOptions({ name: 'FieldExceptionList' })
 const rows = ref<ExecutionException[]>([]),
     loading = ref(false)
 async function load() {
-    if (useMock) return
     loading.value = true
     try {
         rows.value = await executionApi.exceptions()
@@ -20,13 +20,8 @@ async function load() {
 }
 async function download(f: { id: number; name: string }) {
     try {
-        const blob = await executionApi.download(f.id),
-            url = URL.createObjectURL(blob),
-            a = document.createElement('a')
-        a.href = url
-        a.download = f.name
-        a.click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        const blob = await executionApi.download(f.id)
+        saveDownload(blob, f.name)
     } catch {
         /* 请求层提示 */
     }

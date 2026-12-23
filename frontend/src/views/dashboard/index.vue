@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { positionLabel } from '@/constants/personnel'
-import { useMock } from '@/api/config'
+
 import PageHeader from '@/components/PageHeader.vue'
 import HeadquartersFollowups from '../analysis/components/HeadquartersFollowups.vue'
 import DutyPanel from './components/DutyPanel.vue'
@@ -65,14 +65,6 @@ const roleNames = computed(
             </div>
             <el-empty v-else description="暂无可用功能，请联系管理员配置权限。" />
         </section>
-
-        <el-alert
-            v-if="useMock"
-            type="info"
-            show-icon
-            :closable="false"
-            title="当前为演示环境，数据为模拟数据。"
-        />
     </div>
 </template>
 

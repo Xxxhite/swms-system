@@ -2,8 +2,7 @@ import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 
 import { createApiClient, createHttp } from '@/api/client'
-import { apiBaseUrl, useMock } from '@/api/config'
-import { mockAdapter } from '@/mock'
+import { apiBaseUrl } from '@/api/config'
 import {
     getToken,
     getDemoActor,
@@ -26,7 +25,6 @@ export function setupRequestAuth(
 
 const instance = createApiClient({
     baseURL: apiBaseUrl,
-    ...(useMock ? { adapter: mockAdapter } : {}),
     getToken,
     getDemoActor,
     getRequestEpoch,

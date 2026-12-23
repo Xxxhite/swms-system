@@ -175,7 +175,7 @@ export function registerExecutionTests(
     }
     beforeAll(async () => {
       const db = context().database
-      Object.assign(env, { devSuperadminUsername: "" })
+      Object.assign(env, { demoSuperadminUsername: "" })
       await grantExecutionPermissions(db, true)
       async function login(name: string) {
         const r = await request("/auth/login", "POST", "", {
@@ -564,11 +564,11 @@ export function registerExecutionTests(
           requestKey: key(),
           reason: "天气原因中止",
         }
-      Object.assign(env, { devSuperadminUsername: "admin" })
+      Object.assign(env, { demoSuperadminUsername: "admin" })
       try {
         expect((await request(`${base(id)}/stop`, "POST", admin, b)).code).toBe(2003)
       } finally {
-        Object.assign(env, { devSuperadminUsername: "" })
+        Object.assign(env, { demoSuperadminUsername: "" })
       }
       expect((await request(`${base(id)}/stop`, "POST", manager, b)).code).toBe(0)
       expect((await request(`${base(id)}/stop`, "POST", manager, b)).code).toBe(0)

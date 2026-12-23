@@ -22,6 +22,7 @@ import { auditActionLabel } from '@/constants/audit'
 import CooperationEvaluation from './components/CooperationEvaluation.vue'
 import { feedbackRatings } from '@/api/modules/service/feedback-types'
 import ResourceEditor from './components/ResourceEditor.vue'
+import ResourceMergeDialog from './components/ResourceMergeDialog.vue'
 defineOptions({ name: 'ResourceDetail' })
 const route = useRoute(),
     router = useRouter(),
@@ -80,19 +81,7 @@ const followup = reactive({
     nextDueDate: null as string | null,
     completed: false,
 })
-const mergeDialog = ref(false),
-    mergeTarget = ref<number>(),
-    mergeReason = ref(''),
-    mergeSummary = ref<Record<string, string | number>>()
-let mergePayload:
-    | {
-          sourceId: number
-          targetId: number
-          sourceVersion: number
-          targetVersion: number
-          reason: string
-      }
-    | undefined
+const mergeEditor = ref<InstanceType<typeof ResourceMergeDialog>>()
 async function load() {
     try {
         const d = await resourceApi.detail(Number(route.params.id))
@@ -130,7 +119,6 @@ async function operate(work: () => Promise<unknown>) {
     try {
         await work()
         dialog.value = ''
-        mergeDialog.value = false
         await load()
         ElMessage.closeAll()
         ElMessage.success('已保存')
@@ -271,37 +259,6 @@ async function archive() {
         /* 取消或请求层提示 */
     }
 }
-function openMerge() {
-    mergeTarget.value = undefined
-    mergeReason.value = ''
-    mergeSummary.value = undefined
-    mergePayload = undefined
-    mergeDialog.value = true
-}
-async function previewMerge() {
-    if (!mergeTarget.value || !mergeReason.value.trim())
-        return void ElMessage.warning('请选择目标资源并填写原因')
-    if (busy.value) return
-    busy.value = true
-    try {
-        const target = await resourceApi.detail(mergeTarget.value)
-        mergePayload = {
-            sourceId: resource.value!.id,
-            targetId: target.id,
-            sourceVersion: resource.value!.version,
-            targetVersion: target.version,
-            reason: mergeReason.value,
-        }
-        mergeSummary.value = await resourceApi.merge(mergePayload, true)
-    } catch {
-        /* 请求层提示 */
-    } finally {
-        busy.value = false
-    }
-}
-async function confirmMerge() {
-    if (mergePayload && mergeSummary.value) await operate(() => resourceApi.merge(mergePayload!))
-}
 watch(
     () => route.params.id,
     () => {
@@ -330,7 +287,7 @@ onMounted(load)
             <el-button
                 v-if="has('resource:record:merge') && has('resource:record:update')"
                 :disabled="busy"
-                @click="openMerge"
+                @click="mergeEditor?.openMerge()"
             >
                 合并到其他资源
             </el-button>
@@ -713,74 +670,13 @@ onMounted(load)
                 <el-button type="primary" :loading="busy" @click="saveChild">保存</el-button>
             </template>
         </el-dialog>
-        <el-dialog
-            v-model="mergeDialog"
-            title="合并资源"
-            width="600px"
-            :close-on-click-modal="false"
-        >
-            <el-alert
-                title="合并转移引用并保留原合同签约快照，请先预览"
-                type="info"
-                :closable="false"
-            />
-            <el-form label-width="100px">
-                <el-form-item label="目标资源">
-                    <el-select
-                        v-model="mergeTarget"
-                        placeholder="请选择目标资源"
-                        filterable
-                        @change="mergeSummary = undefined"
-                    >
-                        <el-option
-                            v-for="r in candidates.resources.filter((r) => r.id !== resource?.id)"
-                            :key="r.id"
-                            :value="r.id"
-                            :label="`${r.name}（${r.region}）`"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="合并原因">
-                    <el-input
-                        v-model="mergeReason"
-                        type="textarea"
-                        maxlength="1000"
-                        @input="mergeSummary = undefined"
-                    />
-                </el-form-item>
-            </el-form>
-            <el-descriptions v-if="mergeSummary" :column="1" border>
-                <el-descriptions-item
-                    v-for="(value, key) in mergeSummary"
-                    :key="key"
-                    :label="
-                        (
-                            {
-                                contacts: '联系人',
-                                cooperations: '合作事项',
-                                followups: '跟进记录',
-                                contracts: '合同',
-                                source: '来源单位',
-                                target: '目标单位',
-                            } as Record<string, string>
-                        )[key]
-                    "
-                >
-                    {{ value }}
-                </el-descriptions-item>
-            </el-descriptions>
-            <template #footer>
-                <el-button :loading="busy" @click="previewMerge">预览引用</el-button>
-                <el-button
-                    type="primary"
-                    :disabled="!mergeSummary"
-                    :loading="busy"
-                    @click="confirmMerge"
-                >
-                    确认合并
-                </el-button>
-            </template>
-        </el-dialog>
+        <ResourceMergeDialog
+            ref="mergeEditor"
+            :resource="resource"
+            :candidates="candidates.resources"
+            :refresh="load"
+            v-model:busy="busy"
+        />
     </div>
     <el-empty v-else description="资源资料暂未加载，请返回列表或刷新重试" />
     <el-dialog

@@ -1,42 +1,28 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { isTestDeployment, showTestAccounts, useMock } from '@/api/config'
-import { mockAccountsHint } from '@/mock/auth'
+import { showTestAccounts } from '@/api/config'
+
 import type { LoginPayload } from '@/api/types'
 
 defineProps<{ disabled?: boolean }>()
 const emit = defineEmits<{ select: [account: LoginPayload] }>()
 
-const accounts = computed(() => {
-    if (!showTestAccounts) return []
-    if (useMock) return mockAccountsHint
-
-    const administratorPassword =
-        (isTestDeployment
-            ? import.meta.env.VITE_TEST_ADMIN_PASSWORD
-            : import.meta.env.VITE_DEV_ADMIN_PASSWORD) || ''
-    const demoPassword =
-        (isTestDeployment
-            ? import.meta.env.VITE_TEST_DEMO_PASSWORD
-            : import.meta.env.VITE_DEV_DEMO_PASSWORD) || ''
-    return [
-        { username: 'admin', roleName: '机构管理员', password: administratorPassword },
-        { username: 'project_manager', roleName: '项目总监', password: demoPassword },
-        { username: 'supervisor', roleName: '高级主任（兼督导）', password: demoPassword },
-        { username: 'department', roleName: '部门总监', password: demoPassword },
-        { username: 'leader', roleName: '团队主任', password: demoPassword },
-        { username: 'social', roleName: '社工甲', password: demoPassword },
-        { username: 'other_social', roleName: '社工乙', password: demoPassword },
-        { username: 'intern', roleName: '实习生', password: demoPassword },
-        { username: 'pending', roleName: '待审核人员', password: demoPassword },
-    ]
-})
+const accounts = [
+    { username: 'admin', roleName: '机构管理员' },
+    { username: 'project_manager', roleName: '项目总监' },
+    { username: 'supervisor', roleName: '高级主任（兼督导）' },
+    { username: 'department', roleName: '部门总监' },
+    { username: 'leader', roleName: '团队主任' },
+    { username: 'social', roleName: '社工甲' },
+    { username: 'other_social', roleName: '社工乙' },
+    { username: 'intern', roleName: '实习生' },
+    { username: 'pending', roleName: '待审核人员' },
+]
 </script>
 
 <template>
-    <section v-if="accounts.length" class="test-accounts" aria-label="测试账号快捷填入">
+    <section v-if="showTestAccounts" class="test-accounts" aria-label="测试账号快捷填入">
         <h2 class="test-accounts__title">测试账号</h2>
-        <p class="test-accounts__tip">点击填入后登录；未预填密码时请手动输入。</p>
+        <p class="test-accounts__tip">点击填入虚构初始化账号和统一密码后登录。</p>
         <div class="test-accounts__grid">
             <el-button
                 v-for="account in accounts"
@@ -44,7 +30,7 @@ const accounts = computed(() => {
                 class="test-accounts__button"
                 :disabled="disabled"
                 native-type="button"
-                @click="emit('select', { username: account.username, password: account.password })"
+                @click="emit('select', { username: account.username, password: '12345678' })"
             >
                 <span class="test-accounts__label">
                     <span>{{ account.roleName }}</span>

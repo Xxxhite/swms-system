@@ -10,10 +10,11 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core"
 import { users } from "./identity"
-import { projectIndicators, monthlyReports } from "./indicator"
+import { projectIndicators } from "./contract/indicators"
+import { monthlyReports } from "./contract/records"
 import { serviceTasks } from "./task"
 import { approvalTasks } from "./approval"
-import { businessTimestamps } from "./project"
+import { businessTimestamps } from "./shared"
 
 export type CalculationMode = "MANUAL" | "SCENES" | "VISITS" | "PEOPLE" | "STAFF_HOURS"
 export interface OutcomeInterval {

@@ -10,7 +10,7 @@ import {
     type TaskInput,
     type Recurrence,
 } from '@/api/modules/service/task-types'
-import { useMock } from '@/api/config'
+
 const model = defineModel<TaskInput>({ required: true })
 const emit = defineEmits<{ change: [] }>()
 const props = defineProps<{ locked?: boolean }>()
@@ -31,7 +31,6 @@ const targets = computed(() =>
 )
 let generation = 0
 async function load() {
-    if (useMock) return
     const seq = ++generation
     loading.value = true
     try {

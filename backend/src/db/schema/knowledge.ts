@@ -11,7 +11,7 @@ import {
   mysqlEnum,
 } from "drizzle-orm/mysql-core"
 import { organizations, users } from "./identity"
-import { businessTimestamps } from "./project"
+import { businessTimestamps } from "./shared"
 
 export const knowledgeCategories = mysqlTable(
   "knowledge_categories",

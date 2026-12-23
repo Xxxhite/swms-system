@@ -11,7 +11,8 @@ import {
   index,
 } from "drizzle-orm/mysql-core"
 import { users, organizations } from "./identity"
-import { projects, businessTimestamps } from "./project"
+import { projects } from "./contract/project"
+import { businessTimestamps } from "./shared"
 export const managementFollowups = mysqlTable(
   "management_followups",
   {

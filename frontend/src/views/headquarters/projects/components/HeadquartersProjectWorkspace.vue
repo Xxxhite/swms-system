@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
-import { useMock } from '@/api/config'
+
 import {
     headquartersApi,
-    type HeadquartersDraft,
     type HeadquartersDimensionOptions,
     type HeadquartersQuery,
     type HeadquartersRow,
 } from '@/api/modules/headquarters/projects'
-import { formatDateTime } from '@/utils/dateTime'
 import HeadquartersInstallmentsDialog from '../../finance/components/HeadquartersInstallmentsDialog.vue'
 import HeadquartersDispositionDialog from '../../closure/components/HeadquartersDispositionDialog.vue'
 import HeadquartersClosureDialog from '../../closure/components/HeadquartersClosureDialog.vue'
@@ -24,10 +22,8 @@ import HeadquartersMetricsDialog from '../../delivery/components/HeadquartersMet
 import HeadquartersPlanDialog from '../../delivery/components/HeadquartersPlanDialog.vue'
 import HeadquartersDimensionsDialog from './HeadquartersDimensionsDialog.vue'
 import HeadquartersMembersDialog from './HeadquartersMembersDialog.vue'
-import {
-    headquartersApprovalApi,
-    type InitiationHistory,
-} from '@/api/modules/headquarters/approval'
+import HeadquartersDraftDialog from './HeadquartersDraftDialog.vue'
+import HeadquartersInitiationDialogs from './HeadquartersInitiationDialogs.vue'
 import { useUserStore } from '@/stores/user'
 import PageHeader from '@/components/PageHeader.vue'
 import FilterPanel from '@/components/FilterPanel.vue'
@@ -178,7 +174,7 @@ const canView = computed(() => store.hasPermission('headquarters:project:view'))
 let generation = 0
 
 async function load() {
-    if (useMock || !canView.value) return
+    if (!canView.value) return
     const request = ++generation
     loading.value = true
     loadError.value = false
@@ -231,148 +227,7 @@ function changeSize() {
 }
 
 const canDraft = computed(() => canView.value && store.hasPermission('headquarters:project:draft'))
-const canAmount = computed(() => store.hasPermission('headquarters:project:amount'))
-const canChoosePartner = computed(() => store.hasPermission('resource:view'))
-const partnerOptions = ref<{ id: number; name: string; region: string }[]>([])
-const partnerLinked = ref(false)
-const partnerId = ref<number>()
-const partnerChange = ref<number | null>()
-let partnerRequest = 0
-async function loadPartners(keyword?: string) {
-    if (!canChoosePartner.value) return
-    const id = ++partnerRequest
-    try {
-        const list = await headquartersApi.partnerOptions(keyword)
-        if (id === partnerRequest && dialog.value) partnerOptions.value = list
-    } catch {
-        /* 请求层提示 */
-    }
-}
-function choosePartner(id: number) {
-    const selected = partnerOptions.value.find((o) => o.id === id)
-    if (!selected) return
-    partnerChange.value = selected.id
-    partnerId.value = selected.id
-    partnerLinked.value = true
-    draft.value.partnerNameSnapshot = selected.name
-}
-function detachPartner() {
-    partnerId.value = undefined
-    partnerLinked.value = false
-    partnerChange.value = null
-}
-const blankDraft = (): HeadquartersDraft => ({
-    name: '',
-    category: 'HEADQUARTERS',
-    signingEntity: '',
-    partnerNameSnapshot: '',
-    districtCode: null,
-    startDate: null,
-    endDate: null,
-    purpose: '',
-})
-const draft = ref<HeadquartersDraft>(blankDraft())
-const editing = ref<{ id: number; version: number }>()
-const dialog = ref(false)
-const saving = ref(false)
-const opening = ref(false)
-const draftError = ref('')
-
-function newDraft() {
-    editing.value = undefined
-    draft.value = blankDraft()
-    partnerLinked.value = false
-    partnerId.value = undefined
-    partnerChange.value = undefined
-    partnerOptions.value = []
-    partnerRequest++
-    draftError.value = ''
-    dialog.value = true
-}
-
-async function openDraft(id: number) {
-    if (opening.value) return
-    opening.value = true
-    try {
-        const {
-            version,
-            code: _code,
-            id: projectId,
-            partnerId: savedPartner,
-            partnerLinked: linked,
-            ...data
-        } = await headquartersApi.draft(id)
-        partnerLinked.value = linked
-        partnerId.value = savedPartner ?? undefined
-        partnerOptions.value =
-            savedPartner && data.partnerNameSnapshot
-                ? [{ id: savedPartner, name: data.partnerNameSnapshot, region: '' }]
-                : []
-        partnerChange.value = undefined
-        partnerRequest++
-        void _code
-        editing.value = { id: projectId, version }
-        draft.value = data
-        draftError.value = ''
-        dialog.value = true
-    } catch {
-        /* 请求层已提示 */
-    } finally {
-        opening.value = false
-    }
-}
-
-async function saveDraft() {
-    if (saving.value) return
-    const { contractAmount, ...values } = draft.value
-    const name = values.name.trim()
-    if (!name) {
-        draftError.value = '请输入项目名称'
-        return
-    }
-    if (values.startDate && values.endDate && values.startDate > values.endDate) {
-        draftError.value = '开始日期不能晚于结束日期'
-        return
-    }
-    if (
-        canAmount.value &&
-        contractAmount &&
-        !/^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$/.test(contractAmount)
-    ) {
-        draftError.value = '合同金额最多 12 位整数、2 位小数'
-        return
-    }
-    const data: HeadquartersDraft = {
-        ...values,
-        name,
-        ...(partnerChange.value === undefined ? {} : { partnerId: partnerChange.value }),
-        districtCode: values.districtCode || null,
-        startDate: values.startDate || null,
-        endDate: values.endDate || null,
-        ...(canAmount.value ? { contractAmount: contractAmount || null } : {}),
-    }
-    draftError.value = ''
-    saving.value = true
-    try {
-        if (editing.value) {
-            await headquartersApi.updateDraft(editing.value.id, {
-                ...data,
-                version: editing.value.version,
-            })
-            dialog.value = false
-            void load()
-        } else {
-            await headquartersApi.createDraft(data)
-            dialog.value = false
-            reset()
-        }
-        ElMessage.success('草稿已保存')
-    } catch {
-        /* 保存失败时保留原表单，错误由请求层提示 */
-    } finally {
-        saving.value = false
-    }
-}
+const draftEditor = ref<InstanceType<typeof HeadquartersDraftDialog>>()
 
 const canSubmit = computed(
     () => canDraft.value && store.hasPermission('headquarters:project:submit'),
@@ -436,57 +291,7 @@ const historyStates = [
     'TERMINATION_PENDING',
     'TERMINATED',
 ]
-const submission = ref<{ id: number; name: string; version: number }>()
-const submitOpen = ref(false)
-const approvalCandidates = ref<{ id: number; name: string }[]>([])
-const approverId = ref<number>()
-const approving = ref(false)
-const historyOpen = ref(false)
-const historyRows = ref<InitiationHistory[]>([])
-const historyLabels = { IN_REVIEW: '待立项审批', APPROVED: '已通过', REJECTED: '已退回' }
-
-async function openSubmission(row: HeadquartersRow) {
-    if (approving.value) return
-    approving.value = true
-    try {
-        const candidates = await headquartersApprovalApi.candidates(row.id)
-        submission.value = { id: row.id, name: row.name, version: candidates.version }
-        approvalCandidates.value = candidates.list
-        approverId.value = undefined
-        submitOpen.value = true
-    } catch {
-        /* 请求层提示 */
-    } finally {
-        approving.value = false
-    }
-}
-async function submitInitiation() {
-    if (!submission.value || approving.value) return
-    if (!approverId.value) return ElMessage.warning('请选择符合资格的立项审批人')
-    approving.value = true
-    try {
-        await headquartersApprovalApi.submit(
-            submission.value.id,
-            approverId.value,
-            submission.value.version,
-        )
-        submitOpen.value = false
-        ElMessage.success('已提交立项审批')
-        void load()
-    } catch {
-        /* 请求层提示 */
-    } finally {
-        approving.value = false
-    }
-}
-async function openHistory(id: number) {
-    try {
-        historyRows.value = await headquartersApprovalApi.history(id)
-        historyOpen.value = true
-    } catch {
-        /* 请求层提示 */
-    }
-}
+const initiationEditor = ref<InstanceType<typeof HeadquartersInitiationDialogs>>()
 
 const canManageDimensions = computed(
     () => canView.value && store.hasPermission('headquarters:project:dimensions'),
@@ -612,7 +417,7 @@ watch(
 onMounted(() => {
     if (isLedger.value) parseLedger()
     void load()
-    if (!useMock && canView.value)
+    if (canView.value)
         void headquartersApi
             .dimensionOptions()
             .then((options) => {
@@ -631,23 +436,21 @@ onMounted(() => {
                 <el-button v-if="!isLedger" @click="backToLedger">{{ returnTitle }}</el-button>
                 <el-button v-if="!isLedger && detail" @click="refreshPanel">刷新本区</el-button>
 
-                <el-button v-if="isLedger && !useMock && canDraft" type="primary" @click="newDraft">
+                <el-button
+                    v-if="isLedger && canDraft"
+                    type="primary"
+                    @click="draftEditor?.newDraft()"
+                >
                     新建草稿
                 </el-button>
-                <el-button v-if="!useMock && approvalOptions.length" @click="navigateApprovals()">
+                <el-button v-if="approvalOptions.length" @click="navigateApprovals()">
                     审批中心
                 </el-button>
             </template>
         </PageHeader>
         <el-card v-if="isLedger">
             <el-alert
-                v-if="useMock"
-                title="总部项目台账请切换真实接口模式使用。"
-                type="info"
-                :closable="false"
-            />
-            <el-alert
-                v-else-if="!canView"
+                v-if="!canView"
                 title="当前账号没有总部项目台账权限。"
                 type="warning"
                 :closable="false"
@@ -892,22 +695,22 @@ onMounted(() => {
                                 <div class="hq-detail-actions">
                                     <el-button
                                         v-if="detail.editable"
-                                        :disabled="opening"
-                                        @click="openDraft(detail.id)"
+                                        :disabled="draftEditor?.opening"
+                                        @click="draftEditor?.openDraft(detail.id)"
                                     >
                                         编辑草稿
                                     </el-button>
                                     <el-button
                                         v-if="detail.editable && canSubmit"
                                         type="primary"
-                                        :disabled="approving"
-                                        @click="openSubmission(detail)"
+                                        :disabled="initiationEditor?.approving"
+                                        @click="initiationEditor?.openSubmission(detail)"
                                     >
                                         提交立项
                                     </el-button>
                                     <el-button
                                         v-if="detail.ownProject"
-                                        @click="openHistory(detail.id)"
+                                        @click="initiationEditor?.openHistory(detail.id)"
                                     >
                                         审批记录
                                     </el-button>
@@ -1053,166 +856,12 @@ onMounted(() => {
                 </div>
             </template>
         </template>
-        <el-dialog
-            v-model="dialog"
-            :title="editing ? '编辑草稿' : '新建草稿'"
-            width="min(560px, calc(100vw - 32px))"
-            :close-on-click-modal="!saving"
-            :close-on-press-escape="!saving"
-            :show-close="!saving"
-        >
-            <el-form label-position="top" :disabled="saving" @submit.prevent>
-                <el-alert
-                    v-if="draftError"
-                    :title="draftError"
-                    type="error"
-                    :closable="false"
-                    class="draft-error"
-                />
-                <el-form-item label="项目名称" required>
-                    <el-input v-model="draft.name" maxlength="150" />
-                </el-form-item>
-                <el-form-item label="分类" required>
-                    <el-select v-model="draft.category">
-                        <el-option
-                            v-for="(label, value) in categories"
-                            :key="value"
-                            :label="label"
-                            :value="value"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="签约主体">
-                    <el-input v-model="draft.signingEntity" maxlength="150" />
-                </el-form-item>
-                <el-form-item v-if="canChoosePartner" label="从单位资源选择合作方">
-                    <el-select
-                        :model-value="partnerId"
-                        filterable
-                        remote
-                        :remote-method="loadPartners"
-                        @visible-change="
-                            (open) => {
-                                if (open) void loadPartners()
-                            }
-                        "
-                        @change="choosePartner"
-                        placeholder="可选：搜索已授权单位"
-                    >
-                        <el-option
-                            v-for="item in partnerOptions"
-                            :key="item.id"
-                            :value="item.id"
-                            :label="item.region ? item.name + ' · ' + item.region : item.name"
-                        />
-                    </el-select>
-                    <el-button v-if="partnerLinked" link @click="detachPartner">改为手填</el-button>
-                </el-form-item>
-                <el-form-item :label="partnerLinked ? '合作方名称快照' : '合作方名称'">
-                    <el-input
-                        v-model="draft.partnerNameSnapshot"
-                        maxlength="150"
-                        :readonly="partnerLinked"
-                    />
-                </el-form-item>
-                <el-form-item label="服务区县">
-                    <RegionSelect v-model="draft.districtCode" terminal :disabled="saving" />
-                </el-form-item>
-                <el-form-item label="服务开始日期">
-                    <el-date-picker v-model="draft.startDate" value-format="YYYY-MM-DD" />
-                </el-form-item>
-                <el-form-item label="服务结束日期">
-                    <el-date-picker v-model="draft.endDate" value-format="YYYY-MM-DD" />
-                </el-form-item>
-                <el-form-item v-if="canAmount" label="合同金额（元）">
-                    <el-input v-model="draft.contractAmount" inputmode="decimal" maxlength="15" />
-                </el-form-item>
-                <el-form-item label="需求与目标">
-                    <el-input v-model="draft.purpose" type="textarea" maxlength="4000" />
-                </el-form-item>
-                <div class="draft-actions">
-                    <el-button :disabled="saving" @click="dialog = false">取消</el-button>
-                    <el-button type="primary" @click="saveDraft" :loading="saving">
-                        保存草稿
-                    </el-button>
-                </div>
-            </el-form>
-        </el-dialog>
-        <el-dialog
-            v-model="submitOpen"
-            title="提交立项"
-            width="min(480px, calc(100vw - 32px))"
-            :close-on-click-modal="!approving"
-        >
-            <el-form label-position="top" @submit.prevent>
-                <el-form-item label="项目">{{ submission?.name }}</el-form-item>
-                <el-form-item label="指定审批人" required>
-                    <el-select
-                        v-model="approverId"
-                        filterable
-                        :disabled="approving"
-                        placeholder="请选择独立审批人"
-                    >
-                        <el-option
-                            v-for="item in approvalCandidates"
-                            :key="item.id"
-                            :value="item.id"
-                            :label="item.name"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-alert
-                    v-if="!approvalCandidates.length"
-                    title="当前没有独立授权审批人，请补充所需职责和组织范围。"
-                    type="warning"
-                    :closable="false"
-                    class="draft-error"
-                />
-                <div class="draft-actions">
-                    <el-button :disabled="approving" @click="submitOpen = false">取消</el-button>
-                    <el-button
-                        type="primary"
-                        @click="submitInitiation"
-                        :loading="approving"
-                        :disabled="!approverId"
-                    >
-                        提交审批
-                    </el-button>
-                </div>
-            </el-form>
-        </el-dialog>
-        <el-dialog
-            v-model="historyOpen"
-            title="立项审批记录"
-            width="min(700px, calc(100vw - 32px))"
-        >
-            <el-empty v-if="!historyRows.length" description="暂无立项审批记录" />
-            <el-timeline v-else>
-                <el-timeline-item
-                    v-for="item in historyRows"
-                    :key="item.round"
-                    :timestamp="formatDateTime(item.submittedAt)"
-                >
-                    <strong>第 {{ item.round }} 轮 · {{ historyLabels[item.status] }}</strong>
-                    <div>申请人：{{ item.applicantName }}；审批人：{{ item.approverName }}</div>
-                    <div v-if="item.decidedAt">审批时间：{{ formatDateTime(item.decidedAt) }}</div>
-                    <div v-if="item.comment">意见：{{ item.comment }}</div>
-                    <div v-if="item.snapshot.purpose">申请目标：{{ item.snapshot.purpose }}</div>
-                </el-timeline-item>
-            </el-timeline>
-        </el-dialog>
+        <HeadquartersDraftDialog ref="draftEditor" @created="reset" @updated="load" />
+        <HeadquartersInitiationDialogs ref="initiationEditor" @submitted="load" />
     </section>
 </template>
 
 <style scoped>
-.draft-error {
-    margin-bottom: 12px;
-}
-
-.draft-actions {
-    display: flex;
-    justify-content: flex-end;
-}
 .hq-project-link {
     font-weight: 600;
     color: var(--el-color-primary);

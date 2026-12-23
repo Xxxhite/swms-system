@@ -6,7 +6,7 @@ import { executionApi } from '@/api/modules/service/execution'
 import type { FieldTask } from '@/api/modules/service/execution-types'
 import { taskForms, taskStatusLabel } from '@/api/modules/service/task-types'
 import { formatDateTime } from '@/utils/dateTime'
-import { useMock } from '@/api/config'
+
 const router = useRouter(),
     rows = ref<FieldTask[]>([]),
     total = ref(0),
@@ -16,7 +16,7 @@ let generation = 0
 async function load(reset = false) {
     const seq = ++generation
     if (reset) page.value = 1
-    if (useMock) return
+
     loading.value = true
     try {
         const r = await executionApi.mine(page.value)
@@ -42,7 +42,7 @@ onMounted(() => load(true))
             <h2>我的任务</h2>
             <el-button @click="load(true)">刷新</el-button>
         </div>
-        <el-alert v-if="useMock" title="演示模式下仅显示任务入口。" type="info" :closable="false" />
+
         <el-card v-for="t in rows" :key="t.id" class="field-tasks__card" shadow="never">
             <h3>{{ t.title }}</h3>
             <p>{{ t.projectName }}</p>

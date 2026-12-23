@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { outcomeApi } from '@/api/modules/service/outcome'
 import {
@@ -15,27 +15,58 @@ const rows = ref<CalculationRule[]>([]),
     mode = ref<CalculationMode>('MANUAL'),
     date = ref(businessDay(new Date())),
     reason = ref(''),
-    busy = ref(false)
-watch(open, async (value) => {
-    if (value && props.indicator) {
-        try {
-            rows.value = await outcomeApi.rules(props.indicator.id)
-            mode.value = rows.value[0]?.mode ?? 'MANUAL'
-            date.value = businessDay(new Date())
-            reason.value = ''
-        } catch {
-            open.value = false
-        }
+    busy = ref(false),
+    loading = ref(false),
+    loadedIndicator = ref<number>(),
+    loadFailed = ref(false)
+let generation = 0
+function isCurrent(version: number, id: number) {
+    return generation === version && open.value && props.indicator?.id === id
+}
+async function load() {
+    const version = ++generation,
+        id = props.indicator?.id
+    rows.value = []
+    mode.value = 'MANUAL'
+    date.value = businessDay(new Date())
+    reason.value = ''
+    loadedIndicator.value = undefined
+    loadFailed.value = false
+    busy.value = false
+    loading.value = open.value && id !== undefined
+    if (!open.value || id === undefined) return
+    try {
+        const result = await outcomeApi.rules(id)
+        if (!isCurrent(version, id)) return
+        rows.value = result
+        mode.value = result[0]?.mode ?? 'MANUAL'
+        loadedIndicator.value = id
+    } catch {
+        if (isCurrent(version, id)) loadFailed.value = true
+    } finally {
+        if (isCurrent(version, id)) loading.value = false
     }
-})
+}
+watch([open, () => props.indicator?.id], load, { immediate: true })
+const canEdit = computed(
+    () =>
+        open.value &&
+        props.indicator !== undefined &&
+        loadedIndicator.value === props.indicator.id &&
+        !loading.value &&
+        !busy.value,
+)
 async function save() {
-    if (!props.indicator || !reason.value.trim()) {
+    const id = props.indicator?.id,
+        version = generation
+    if (!canEdit.value || id === undefined) return
+    if (!reason.value.trim()) {
         ElMessage.warning('请填写口径设置原因')
         return
     }
     busy.value = true
     try {
-        await outcomeApi.saveRule(props.indicator.id, {
+        await outcomeApi.saveRule(id, {
             mode: mode.value,
             effectiveDate: date.value,
             revision: rows.value[0]?.revision ?? 0,
@@ -43,11 +74,11 @@ async function save() {
         })
         emit('saved')
         ElMessage.success('计算口径已保存')
-        open.value = false
+        if (isCurrent(version, id)) open.value = false
     } catch {
         /* 请求层提示 */
     } finally {
-        busy.value = false
+        if (isCurrent(version, id)) busy.value = false
     }
 }
 </script>
@@ -64,7 +95,16 @@ async function save() {
             :closable="false"
             type="info"
         />
-        <el-form label-position="top">
+        <el-alert v-if="loading" title="正在加载计算口径，请稍候" type="info" :closable="false" />
+        <el-alert
+            v-else-if="loadFailed"
+            title="计算口径加载失败，请重试后再编辑"
+            type="error"
+            :closable="false"
+        >
+            <el-button link type="primary" @click="load">重新加载</el-button>
+        </el-alert>
+        <el-form label-position="top" :disabled="!canEdit">
             <el-form-item label="计算方式" required>
                 <el-select v-model="mode">
                     <el-option
@@ -91,7 +131,9 @@ async function save() {
         </p>
         <template #footer>
             <el-button @click="open = false">关闭</el-button>
-            <el-button type="primary" :loading="busy" @click="save">保存新版本</el-button>
+            <el-button type="primary" :loading="busy" :disabled="!canEdit" @click="save">
+                保存新版本
+            </el-button>
         </template>
     </el-dialog>
 </template>

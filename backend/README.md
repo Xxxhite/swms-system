@@ -12,7 +12,7 @@ bun run db:reset:defense
 bun run dev
 ```
 
-重置会直接删除当前 swms 虚构数据和四类配置附件、重新执行正式迁移并生成完整样例，无须独立测试库及备份。正常监听 `http://127.0.0.1:6174`，健康检查 `/health`，接口文档 `/docs`；前端正常 6173。完整演示见 [DEMO-DEFENSE.md](DEMO-DEFENSE.md)。
+重置会直接删除当前 swms 虚构数据和四类配置附件、重新执行正式迁移并生成完整样例，无须独立测试库及备份。正常监听 `http://127.0.0.1:6174`，健康检查 `/health`，接口文档 `/docs`；前端正常 6173。详细答辩流程见本机毕设资料 `.docs/thesis/答辩演示说明.md`。
 
 如果只想建立空业务库，先执行 `bun run db:migrate` 再执行 `bun run db:seed`，后者一次初始化身份与全部权限目录、默认角色及 admin；完整演示空库直接执行 `bun run db:seed:demo --database=swms`。无需逐批补角色权限。
 

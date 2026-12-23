@@ -21,6 +21,13 @@ export const env = {
   devSuperadminUsername: process.env.DEV_SUPERADMIN_USERNAME?.trim() ?? "",
   // 显式测试授权仅作用于拥有启用管理员角色的指定账号，可用于生产部署的测试。
   testSuperadminUsername: process.env.TEST_SUPERADMIN_USERNAME?.trim() ?? "",
+  // 单会话代办仅允许显式指定的本机隔离虚构测试库；生产部署无条件关闭。
+  demoDelegationEnabled:
+    process.env.DEMO_DELEGATION_ENABLED === "1" &&
+    ["development", "test"].includes(process.env.NODE_ENV ?? "development") &&
+    ["localhost", "127.0.0.1", "::1"].includes(process.env.DB_HOST?.trim() ?? "") &&
+    /^swms_test_[a-zA-Z0-9_]+$/.test(process.env.DB_NAME ?? "") &&
+    process.env.DEMO_DELEGATION_DATABASE === process.env.DB_NAME,
   // 线上由本机 Nginx 转发；显式指定 HOST 可调整监听地址。
   host: process.env.HOST?.trim() || "127.0.0.1",
   port: toPositiveInt(process.env.PORT, 6174),

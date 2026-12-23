@@ -8,6 +8,7 @@ export interface InitiationSnapshot {
     signingEntity: string | null
     partnerNameSnapshot: string | null
     districtCode: string | null
+    districtName?: string | null
     startDate: string | null
     endDate: string | null
     purpose: string | null

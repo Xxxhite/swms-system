@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
+import 'element-plus/es/components/message/style/css'
 import HeadquartersSurface from '../../components/HeadquartersSurface.vue'
 import { computed, ref, watch } from 'vue'
 import {
@@ -84,7 +86,8 @@ function openCorrection(row: HeadquartersOutcomes['rows'][number]) {
 async function createCorrection() {
     const id = props.id
     const target = correction.value
-    if (!id || !target || !correctionReason.value.trim() || busy.value) return
+    if (!id || !target || busy.value) return
+    if (!correctionReason.value.trim()) return ElMessage.warning('请填写成果更正原因')
     busy.value = true
     try {
         const result = await headquartersApi.correctOutcome(
@@ -144,9 +147,11 @@ watch(
 )
 async function save() {
     const id = props.id
-    if (!id || !selected.value || busy.value) return
+    if (!id || busy.value) return
+    if (!selected.value) return ElMessage.warning('请选择成果指标')
     const { serviceDate, sourceDescription, sourceKey, quantity, description } = form.value
-    if (!serviceDate || !sourceDescription.trim()) return
+    if (!serviceDate || !sourceDescription.trim())
+        return ElMessage.warning('请填写服务日期与实际成果来源')
     const value =
         selected.value.kind === 'QUANTITATIVE'
             ? { quantity: quantity.trim() }
@@ -188,7 +193,7 @@ async function save() {
         width="min(780px, 94vw)"
     >
         <template v-if="data">
-            <el-form v-if="data.canCreate" label-position="top" @submit.prevent="save">
+            <el-form v-if="data.canCreate" label-position="top" @submit.prevent>
                 <el-form-item label="原项目指标">
                     <el-select
                         v-model="form.metricId"
@@ -237,7 +242,7 @@ async function save() {
                 </el-form-item>
                 <el-button
                     type="primary"
-                    native-type="submit"
+                    @click="save"
                     :loading="busy"
                     :disabled="
                         !selected ||
@@ -284,13 +289,13 @@ async function save() {
                 </li>
             </ul>
 
-            <el-form v-if="correction" label-position="top" @submit.prevent="createCorrection">
+            <el-form v-if="correction" label-position="top" @submit.prevent>
                 <el-form-item :label="'更正原成果 #' + correction.id + ' 的原因'">
                     <el-input v-model="correctionReason" type="textarea" maxlength="500" />
                 </el-form-item>
                 <el-button
                     type="primary"
-                    native-type="submit"
+                    @click="createCorrection"
                     :loading="busy"
                     :disabled="!correctionReason.trim()"
                 >

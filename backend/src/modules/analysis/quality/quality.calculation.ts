@@ -84,8 +84,9 @@ export function calculateQuality(
         continue
       try {
         feedbackTask(data, actor, t.id)
-      } catch {
-        continue
+      } catch (error) {
+        if (error instanceof AppError && [403, 404].includes(error.httpStatus)) continue
+        throw error
       }
       const date = businessDate(data.executions.sessions.find((s) => s.taskId === t.id)!.endedAt!)
       if ((input.dateFrom && date < input.dateFrom) || (input.dateTo && date > input.dateTo))

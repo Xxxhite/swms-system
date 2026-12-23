@@ -18,6 +18,7 @@ const store = useUserStore(),
     data = ref<QualityReport>(),
     loading = ref(false),
     failed = ref(false),
+    forbidden = ref(false),
     exporting = ref(false)
 const projects = ref<{ id: number; name: string }[]>([]),
     teams = ref<{ id: number; name: string }[]>([]),
@@ -50,6 +51,7 @@ async function load() {
     const current = ++generation
     loading.value = true
     failed.value = false
+    forbidden.value = false
     const sent = params()
     try {
         const result = await analysisApi.quality(kind.value, sent)
@@ -57,8 +59,9 @@ async function load() {
             data.value = result
             snapshot.value = sent
         }
-    } catch {
+    } catch (error) {
         if (current === generation) {
+            forbidden.value = (error as { response?: { status?: number } }).response?.status === 403
             failed.value = true
             data.value = undefined
         }
@@ -182,8 +185,13 @@ onMounted(async () => {
                 <el-button @click="reset">重置</el-button>
             </el-form-item>
         </FilterPanel>
-        <el-alert v-if="failed" type="error" title="质量报告读取失败" :closable="false" />
-        <el-button v-if="failed" @click="load">重试</el-button>
+        <el-alert
+            v-if="failed"
+            type="error"
+            :title="forbidden ? '当前权限不支持该质量报告' : '质量报告读取失败'"
+            :closable="false"
+        />
+        <el-button v-if="failed && !forbidden" @click="load">重试</el-button>
         <template v-if="data">
             <p>{{ data.meta.basis }}</p>
             <div class="quality-summary">

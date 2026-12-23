@@ -30,8 +30,13 @@ async function decide(id: number, decision: 'APPROVE' | 'RETURN') {
     try {
         await headquartersApi.decideReceipt(id, decision, comments.value[id] ?? '')
         await load()
-    } catch {
-        /* 请求层提示 */
+    } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status === 409) {
+            // 旧窗口的更正已经或可能被其他审批窗口处理；立即移除失效操作再核对真实列表。
+            rows.value = rows.value.filter((row) => row.id !== id)
+            delete comments.value[id]
+            await load().catch(() => {})
+        }
     } finally {
         busy.value = false
     }

@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs"
+import { excelDecimal, excelDecimalFormat, excelDecimalNote } from "@/modules/analysis/excel-number"
 import { db } from "@/db/index"
 import { requirePermission, type Actor } from "@/utils/authorization"
 import { AppError } from "@/utils/errors"
@@ -26,15 +27,18 @@ export async function exportHeadquarters(actor: Actor, kind: HeadquartersExportK
     "口径",
     "合同额按独立项目计；实际签约、服务、到账日期分开；定性不算百分比；未知不等于零。",
   ])
+  notes.addRow([excelDecimalNote])
   for (const [key, value] of Object.entries(query))
     if (value !== undefined && key !== "page") notes.addRow([key, String(value)])
-  const sheet = (name: string, head: string[], rows: Cell[][]) => {
+  const sheet = (name: string, head: string[], rows: Cell[][], decimalColumns: number[] = []) => {
     if (rows.length > 5000) throw AppError.badRequest("明细超过 5000 条，请缩小筛选再导出")
     const s = book.addWorksheet(name)
     s.addRow(head)
     s.getRow(1).font = { bold: true }
     s.views = [{ state: "frozen", ySplit: 1 }]
-    for (const row of rows) s.addRow(row.map((x) => x ?? ""))
+    for (const row of rows)
+      s.addRow(row.map((x, i) => (decimalColumns.includes(i + 1) ? excelDecimal(x) : x) ?? ""))
+    for (const column of decimalColumns) s.getColumn(column).numFmt = excelDecimalFormat
     s.columns.forEach((c) => (c.width = 22))
   }
   await db.transaction(
@@ -42,7 +46,10 @@ export async function exportHeadquarters(actor: Actor, kind: HeadquartersExportK
       if (kind === "distribution") {
         const data = await distributionDetails(tx, actor, query, true)
         notes.addRow(["项目数", data.total.count])
-        if (data.maySeeAmount) notes.addRow(["合同金额", data.total.amount ?? "待补录"])
+        if (data.maySeeAmount) {
+          const amountRow = notes.addRow(["合同金额", excelDecimal(data.total.amount) ?? "待补录"])
+          amountRow.getCell(2).numFmt = excelDecimalFormat
+        }
         sheet(
           "项目及签约",
           [
@@ -69,6 +76,7 @@ export async function exportHeadquarters(actor: Actor, kind: HeadquartersExportK
             r.signedOn,
             ...(data.maySeeAmount ? [r.amount] : []),
           ]),
+          data.maySeeAmount ? [10] : [],
         )
       } else if (kind === "outcomes") {
         const data = await headquartersProgress(tx, actor, query)
@@ -86,6 +94,7 @@ export async function exportHeadquarters(actor: Actor, kind: HeadquartersExportK
             r.rate,
             r.facts,
           ]),
+          [5, 6, 7, 8],
         )
         sheet(
           "定性",
@@ -127,6 +136,7 @@ export async function exportHeadquarters(actor: Actor, kind: HeadquartersExportK
             r.rate,
             r.differenceReason,
           ]),
+          [3, 4, 5, 6, 7, 8, 9, 10],
         )
         sheet(
           "分期账龄",
@@ -156,6 +166,7 @@ export async function exportHeadquarters(actor: Actor, kind: HeadquartersExportK
               i.settledDeltaDays,
             ]),
           ),
+          [5, 6, 7, 8],
         )
       }
     },

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox, type ButtonInstance } from 'element-plus'
+import { ElMessage, ElMessageBox, type ButtonInstance } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
 
+import { authApi } from '@/api/modules/auth'
+import { positionLabel } from '@/constants/personnel'
 import NavigationMenu from '@/layouts/components/NavigationMenu.vue'
 import { useViewport } from '@/composables/useViewport'
 import { useUserStore } from '@/stores/user'
@@ -61,6 +63,45 @@ const breadcrumb = computed(() =>
 )
 const userName = computed(() => userStore.profile?.name ?? '')
 const roleNames = computed(() => userStore.profile?.roleNames.join('/') ?? '')
+const position = computed(() => positionLabel(userStore.profile?.positionCode) || roleNames.value)
+const demoOpen = ref(false)
+const demoBusy = ref(false)
+const demoActors = ref<Awaited<ReturnType<typeof authApi.demoActors>>>([])
+const demoTarget = ref<number>()
+const delegating = computed(() => userStore.profile?.demo?.effectiveActorId != null)
+async function openDemo() {
+    demoOpen.value = true
+    demoTarget.value = userStore.profile?.demo?.effectiveActorId ?? undefined
+    demoBusy.value = true
+    try {
+        demoActors.value = await authApi.demoActors()
+    } catch {
+        demoActors.value = []
+    } finally {
+        demoBusy.value = false
+    }
+}
+async function switchActor(id: number | null) {
+    if (userStore.changingActor) return
+    try {
+        await ElMessageBox.confirm(
+            '切换业务责任人会关闭当前页面，未保存内容将丢失；登录账号不变。',
+            '演示代办',
+            { type: 'warning' },
+        )
+    } catch {
+        return
+    }
+    try {
+        await userStore.switchDemoActor(id, async () => {
+            demoOpen.value = false
+            await router.replace('/dashboard')
+        })
+        ElMessage.success(id === null ? '已恢复管理员身份' : '已切换演示代办责任人')
+    } catch {
+        /* 请求层提示 */
+    }
+}
 
 /** 处理用户菜单命令：确认退出并清理会话，或打开个人中心。 */
 async function handleCommand(command: string): Promise<void> {
@@ -79,7 +120,7 @@ async function handleCommand(command: string): Promise<void> {
         }
         return
     }
-    await router.push('/profile')
+    if (!delegating.value) await router.push('/profile')
 }
 </script>
 
@@ -143,6 +184,13 @@ async function handleCommand(command: string): Promise<void> {
                 </el-breadcrumb>
 
                 <div class="layout__actions">
+                    <el-button
+                        v-if="userStore.profile?.demo?.enabled"
+                        :loading="userStore.changingActor"
+                        @click="openDemo"
+                    >
+                        演示代办
+                    </el-button>
                     <!-- 展示当前用户的数据访问范围 -->
                     <el-tag v-if="!isNarrow" type="info" size="small" round>
                         {{
@@ -158,15 +206,17 @@ async function handleCommand(command: string): Promise<void> {
                         <button
                             type="button"
                             class="layout__user"
-                            :title="`${userName}（${roleNames}）`"
+                            :title="`${userName}（${position}）`"
                         >
                             {{ userName }}
-                            <template v-if="!isNarrow">（{{ roleNames }}）</template>
+                            <template v-if="!isNarrow">（{{ position }}）</template>
                             ▾
                         </button>
                         <template #dropdown>
                             <el-dropdown-menu>
-                                <el-dropdown-item command="profile">个人中心</el-dropdown-item>
+                                <el-dropdown-item v-if="!delegating" command="profile">
+                                    个人中心
+                                </el-dropdown-item>
                                 <el-dropdown-item command="logout" divided>
                                     退出登录
                                 </el-dropdown-item>
@@ -176,14 +226,73 @@ async function handleCommand(command: string): Promise<void> {
                 </div>
             </el-header>
 
+            <el-alert
+                v-if="delegating"
+                type="warning"
+                :closable="false"
+                show-icon
+                :title="
+                    '测试代办：真实登录 ' +
+                    userStore.profile?.demo?.realActor.name +
+                    '；当前业务责任人 ' +
+                    userName
+                "
+            >
+                <el-button link @click="switchActor(null)">恢复管理员身份</el-button>
+            </el-alert>
             <el-main class="layout__main">
                 <el-scrollbar class="layout__content-scrollbar" view-class="layout__content">
                     <div id="swms-main" ref="mainContent" tabindex="-1">
-                        <router-view />
+                        <router-view v-if="!userStore.changingActor" :key="userStore.profile?.id" />
                     </div>
                 </el-scrollbar>
             </el-main>
         </el-container>
+        <el-dialog v-model="demoOpen" title="测试演示代办责任人" width="min(520px, 94vw)">
+            <p>
+                真实登录账号保持不变。操作按所选责任人的正常职责与数据范围执行，审计保存真实操作人与责任人。
+            </p>
+            <el-select
+                v-model="demoTarget"
+                filterable
+                placeholder="请选择业务责任人"
+                :loading="demoBusy"
+                style="width: 100%"
+            >
+                <el-option
+                    v-for="actor in demoActors"
+                    :key="actor.id"
+                    :value="actor.id"
+                    :label="
+                        actor.name +
+                        ' · ' +
+                        positionLabel(actor.positionCode) +
+                        ' · ' +
+                        (actor.orgName ?? '未分配')
+                    "
+                />
+            </el-select>
+            <p v-if="!demoBusy && !demoActors.length">暂无可代办的有效账号。</p>
+            <template #footer>
+                <el-button
+                    v-if="delegating"
+                    :loading="userStore.changingActor"
+                    @click="switchActor(null)"
+                >
+                    恢复管理员身份
+                </el-button>
+                <el-button
+                    type="primary"
+                    :disabled="
+                        !demoTarget || demoTarget === userStore.profile?.demo?.effectiveActorId
+                    "
+                    :loading="userStore.changingActor"
+                    @click="demoTarget && switchActor(demoTarget)"
+                >
+                    切换责任人
+                </el-button>
+            </template>
+        </el-dialog>
     </el-container>
 </template>
 

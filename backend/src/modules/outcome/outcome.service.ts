@@ -85,12 +85,12 @@ export class OutcomeService {
       assertVersion(prior?.revision ?? 0, input.revision)
       if (
         !dateValid(input.effectiveDate) ||
-        input.effectiveDate < businessToday() ||
+        (prior && input.effectiveDate < businessToday()) ||
         input.effectiveDate < contract.startDate ||
         input.effectiveDate > contract.endDate ||
         (prior && input.effectiveDate < prior.effectiveDate)
       )
-        throw AppError.badRequest("启用日期须不早于今天及原规则，并处于合同期间")
+        throw AppError.badRequest("启用日期须处于合同期间，已有规则不得追溯调整历史")
       const units: Record<string, string[]> = {
         PEOPLE: ["人"],
         VISITS: ["人次"],

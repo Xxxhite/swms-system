@@ -14,7 +14,6 @@ import { ok } from "@/utils/response"
 import { headquartersReportGate, headquartersReportScope } from "./headquarters-analysis.service"
 import { headquartersProgress } from "./headquarters-analysis-progress"
 import { headquartersRisk } from "./headquarters-analysis-risk"
-import { utc8BusinessDate } from "../finance/headquarters-receivable-aging"
 import { decimalUnits } from "@/utils/decimal"
 import { hasStoredPermission } from "../shared/headquarters-lifecycle.authorization"
 import {
@@ -151,7 +150,6 @@ export function createHeadquartersFollowupRoutes() {
           notes = body.notes.trim(),
           financial = body.sourceKind === "RECEIVABLE"
         if (!title) throw AppError.badRequest("请填写跟进标题")
-        if (body.dueDate < utc8BusinessDate()) throw AppError.badRequest("期限不能早于当前业务日")
         if (financial && !hasFinance(actor)) throw AppError.forbidden()
         return ok(
           await db.transaction(async (tx) => {

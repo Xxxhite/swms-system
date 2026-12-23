@@ -83,8 +83,8 @@ async function decide(approved: boolean) {
         ElMessage.success(approved ? '已通过立项' : '已退回项目')
         emit('changed')
         await load()
-    } catch {
-        /* 请求层显示错误；用户可保留意见或重新加载 */
+    } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status === 409) await load()
     } finally {
         busy.value = false
     }
@@ -141,7 +141,7 @@ async function decide(approved: boolean) {
                 {{ selected.snapshot.partnerNameSnapshot }}
             </el-descriptions-item>
             <el-descriptions-item label="服务区县">
-                {{ selected.snapshot.districtCode }}
+                {{ selected.snapshot.districtName ?? selected.snapshot.districtCode ?? '—' }}
             </el-descriptions-item>
             <el-descriptions-item label="服务周期">
                 {{ selected.snapshot.startDate }} 至 {{ selected.snapshot.endDate }}

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
+import 'element-plus/es/components/message/style/css'
 import HeadquartersSurface from '../../components/HeadquartersSurface.vue'
 import { computed, ref, watch } from 'vue'
 import { headquartersApi, type HeadquartersClosure } from '@/api/modules/headquarters/projects'
@@ -59,7 +61,14 @@ watch(
 )
 async function submit() {
     const id = props.id
-    if (!id || !data.value?.canSubmit || blockers.value || !reviewerId.value || busy.value) return
+    if (!id || !data.value?.canSubmit || blockers.value || busy.value) return
+    if (
+        !reviewerId.value ||
+        !report.value.trim() ||
+        !actualDate.value ||
+        !actualAmount.value.trim()
+    )
+        return ElMessage.warning('请填写结项报告、实际日期、金额及验收人')
     busy.value = true
     try {
         await headquartersApi.submitClosure(id, {
@@ -81,6 +90,8 @@ async function submit() {
         })
         await load(id)
         emit('changed')
+        ElMessage.closeAll()
+        ElMessage.success('已提交结项验收')
     } catch {
         /* 请求层已提示，保留表单 */
     } finally {
@@ -122,7 +133,7 @@ async function submit() {
                     </li>
                 </ul>
             </template>
-            <el-form v-if="data.canSubmit" label-position="top" @submit.prevent="submit">
+            <el-form v-if="data.canSubmit" label-position="top" @submit.prevent>
                 <el-form-item label="结项报告">
                     <el-input v-model="report" type="textarea" maxlength="8000" />
                 </el-form-item>
@@ -164,10 +175,16 @@ async function submit() {
                             :label="candidate.name"
                         />
                     </el-select>
+                    <el-alert
+                        v-if="!(amountChanged ? data.financialCandidates : data.candidates).length"
+                        title="暂无符合资格的独立验收人，请核对责任人、验收和金额相关权限"
+                        type="warning"
+                        :closable="false"
+                    />
                 </el-form-item>
                 <el-button
                     type="primary"
-                    native-type="submit"
+                    @click="submit"
                     :loading="busy"
                     :disabled="
                         blockers ||

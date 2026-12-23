@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs"
+import { excelDecimal, excelDecimalFormat, excelDecimalNote } from "../excel-number"
 import { ratingLabels, type calculateQuality } from "./quality.calculation"
 export async function exportQuality(report: ReturnType<typeof calculateQuality>) {
   const book = new ExcelJS.Workbook(),
@@ -6,6 +7,7 @@ export async function exportQuality(report: ReturnType<typeof calculateQuality>)
   meta.addRow([report.title])
   meta.addRow([report.meta.basis])
   meta.addRow(["生成时间", report.meta.generatedAt])
+  meta.addRow([excelDecimalNote])
   const labels: Record<string, string> = {
     projectId: "项目",
     teamId: "团队",
@@ -33,13 +35,15 @@ export async function exportQuality(report: ReturnType<typeof calculateQuality>)
   totals.addRow([
     s.total,
     s.evaluated,
-    s.coverage ?? "—",
+    excelDecimal(s.coverage) ?? "—",
     s.samples,
     s.satisfied,
     s.neutral,
     s.dissatisfied,
-    s.satisfaction ?? "—",
+    excelDecimal(s.satisfaction) ?? "—",
   ])
+  totals.getColumn(3).numFmt = excelDecimalFormat
+  totals.getColumn(8).numFmt = excelDecimalFormat
   const sheet = book.addWorksheet("质量明细")
   sheet.addRow([
     "任务／合作事项",

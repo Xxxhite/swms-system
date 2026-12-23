@@ -1,5 +1,6 @@
 /** 审计动作编码沿用后端记录，中文字典同时用于表格显示和筛选选项。 */
 export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = Object.freeze({
+    'demo-delegated-request': '演示代办请求（不代表业务成功）',
     'create-feedback': '登记服务反馈',
     'correct-feedback': '更正服务反馈',
     'void-feedback': '作废服务反馈',

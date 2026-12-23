@@ -85,8 +85,11 @@ function reset() {
 async function open(row: ApprovalTask) {
     try {
         preview.value = undefined
-        selected.value = row
         detail.value = await approvalApi.detail(row.instanceId)
+        const latest = detail.value.tasks?.find((task) => task.id === row.id)
+        selected.value = latest
+            ? { ...row, ...latest, canDecide: row.canDecide && latest.status === 'PENDING' }
+            : { ...row, canDecide: false }
         comment.value = ''
         dialog.value = true
     } catch {
@@ -127,8 +130,17 @@ async function decide(approved: boolean) {
         ElMessage.success('审批已处理')
         const result = await load()
         if (result === 'failed') ElMessage.warning('审批已生效，列表刷新失败，请稍后刷新')
-    } catch {
-        /* 请求层提示 */
+    } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status === 409) {
+            selected.value = undefined
+            preview.value = undefined
+            dialog.value = false
+            // 即使网络刷新失败，也不继续显示这一份已冲突的旧操作。
+            rows.value = rows.value.map((row) =>
+                row.id === task.id ? { ...row, canDecide: false } : row,
+            )
+            await load()
+        }
     } finally {
         busy.value = false
     }

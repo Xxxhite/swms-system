@@ -125,7 +125,7 @@ async function save() {
                 {{ tailLabels[state.tailMaterials] }}。材料提示不代表已付款，也不阻止据实登记。
             </p>
             <p>分期合计须等于合同应收。没有约定日期时需注明支付条件，保留为待定，不记作逾期。</p>
-            <el-form v-if="state.canEdit" label-position="top" @submit.prevent="save">
+            <el-form v-if="state.canEdit" label-position="top" @submit.prevent>
                 <section v-for="(row, index) in rows" :key="row.id ?? 'new-' + index">
                     <h3>期次 {{ index + 1 }}</h3>
                     <el-form-item label="期次名称">
@@ -144,7 +144,7 @@ async function save() {
                     <el-button link @click="rows.splice(index, 1)">移除期次</el-button>
                 </section>
                 <el-button :disabled="rows.length >= 60" @click="append">添加期次</el-button>
-                <el-button type="primary" native-type="submit" :loading="busy">保存分期</el-button>
+                <el-button type="primary" @click="save" :loading="busy">保存分期</el-button>
             </el-form>
             <template v-else>
                 <el-empty v-if="!state.rows.length" description="尚无有效分期" />
@@ -181,12 +181,12 @@ async function save() {
                 </ul>
             </template>
         </template>
-        <el-form v-if="dating" label-position="top" @submit.prevent="confirmDate">
+        <el-form v-if="dating" label-position="top" @submit.prevent>
             <el-form-item label="条件期确定日期">
                 <el-input v-model="dating.dueDate" type="date" />
             </el-form-item>
             <el-button
-                native-type="submit"
+                @click="confirmDate"
                 type="primary"
                 :loading="busy"
                 :disabled="!dating.dueDate"

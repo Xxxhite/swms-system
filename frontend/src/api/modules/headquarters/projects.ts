@@ -43,8 +43,8 @@ export const headquartersApi = {
     ): Promise<unknown> => http.patch('/headquarters/projects/' + id + '/installments/date', input),
     receipts: (id: number): Promise<HeadquartersReceipt[]> =>
         http.get('/headquarters/projects/' + id + '/receipts'),
-    receiptReviewers: (id: number): Promise<{ id: number; name: string }[]> =>
-        http.get('/headquarters/projects/' + id + '/receipt-reviewers'),
+    receiptReviewers: (id: number, originalId?: number): Promise<{ id: number; name: string }[]> =>
+        http.get('/headquarters/projects/' + id + '/receipt-reviewers', { originalId }),
     recordReceipt: (id: number, input: ReceiptInput): Promise<unknown> =>
         http.post('/headquarters/projects/' + id + '/receipts', input),
     correctReceipt: (

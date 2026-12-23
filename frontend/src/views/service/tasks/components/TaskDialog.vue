@@ -76,6 +76,7 @@ async function review() {
     if (!editor.value?.valid()) return
     busy.value = true
     try {
+        await editor.value.refreshCandidates()
         preview.value = await taskApi.preview({
             ...taskPayload(model.value),
             recurrence: editor.value.recurrence(),

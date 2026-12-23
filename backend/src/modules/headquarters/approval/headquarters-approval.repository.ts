@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, ne, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/mysql-core"
 import { db } from "@/db/index"
 import {
+  administrativeRegions,
   approvalInstances,
   approvalRecords,
   approvalTasks,
@@ -43,6 +44,7 @@ type Snapshot = {
   signingEntity: string | null
   partnerNameSnapshot: string | null
   districtCode: string | null
+  districtName?: string | null
   startDate: string | null
   endDate: string | null
   purpose: string | null
@@ -89,7 +91,7 @@ function qualified(project: Project, applicantId: number) {
   )
 }
 
-function snapshotOf(project: Project): Snapshot {
+function snapshotOf(project: Project, districtName: string | null): Snapshot {
   return {
     version: project.version,
     code: project.code,
@@ -101,6 +103,7 @@ function snapshotOf(project: Project): Snapshot {
     signingEntity: project.signingEntity,
     partnerNameSnapshot: project.partnerNameSnapshot,
     districtCode: project.districtCode,
+    districtName,
     startDate: project.startDate,
     endDate: project.endDate,
     purpose: project.purpose,
@@ -108,8 +111,29 @@ function snapshotOf(project: Project): Snapshot {
   }
 }
 
-function maySeeAmount(snapshot: unknown, actor: Actor) {
+type Query = Database | Parameters<Parameters<Database["transaction"]>[0]>[0]
+
+async function districtNames(q: Query, snapshots: unknown[]) {
+  const codes = [
+    ...new Set(
+      snapshots
+        .map((s) => s as Snapshot)
+        .filter((s) => s.districtName === undefined && s.districtCode)
+        .map((s) => s.districtCode!),
+    ),
+  ]
+  if (!codes.length) return new Map<string, string>()
+  const rows = await q
+    .select({ code: administrativeRegions.code, name: administrativeRegions.name })
+    .from(administrativeRegions)
+    .where(inArray(administrativeRegions.code, codes))
+  return new Map(rows.map((r) => [r.code, r.name]))
+}
+
+function maySeeAmount(snapshot: unknown, actor: Actor, names: Map<string, string>) {
   const { contractAmount, ...safe } = snapshot as Snapshot
+  if (safe.districtName === undefined)
+    safe.districtName = safe.districtCode ? (names.get(safe.districtCode) ?? null) : null
   return actor.profile.permissions.includes(headquartersAmountPermission)
     ? { ...safe, contractAmount }
     : safe
@@ -179,6 +203,10 @@ export class HeadquartersApprovalRepository {
         .from(headquartersProjectTags)
         .where(eq(headquartersProjectTags.projectId, id))
         .orderBy(headquartersProjectTags.code)
+      const [district] = await tx
+        .select({ name: administrativeRegions.name })
+        .from(administrativeRegions)
+        .where(eq(administrativeRegions.code, project.districtCode))
       const [instance] = await tx
         .insert(approvalInstances)
         .values({
@@ -188,7 +216,7 @@ export class HeadquartersApprovalRepository {
           applicantId: actor.user.id,
           workflowSnapshot: { nodes: [{ approverIds: [approverId] }] },
           businessSnapshot: {
-            ...snapshotOf(project),
+            ...snapshotOf(project, district?.name ?? null),
             objectCodes: tags.filter((tag) => tag.kind === "OBJECT").map((tag) => tag.code),
             brandCodes: tags.filter((tag) => tag.kind === "BRAND").map((tag) => tag.code),
           },
@@ -247,7 +275,14 @@ export class HeadquartersApprovalRepository {
         ),
       )
       .orderBy(desc(approvalInstances.round))
-    return rows.map(({ snapshot, ...row }) => ({ ...row, snapshot: maySeeAmount(snapshot, actor) }))
+    const names = await districtNames(
+      this.database,
+      rows.map((row) => row.snapshot),
+    )
+    return rows.map(({ snapshot, ...row }) => ({
+      ...row,
+      snapshot: maySeeAmount(snapshot, actor, names),
+    }))
   }
 
   async inbox(actor: Actor, page: number, status: Task["status"]) {
@@ -301,10 +336,14 @@ export class HeadquartersApprovalRepository {
           .orderBy(desc(matching.id))
           .limit(pageSize)
           .offset((page - 1) * pageSize)
+        const names = await districtNames(
+          tx,
+          rows.map((row) => row.snapshot),
+        )
         return {
           list: rows.map(({ snapshot, ...row }) => ({
             ...row,
-            snapshot: maySeeAmount(snapshot, actor),
+            snapshot: maySeeAmount(snapshot, actor, names),
           })),
           total: total?.total ?? 0,
           page,

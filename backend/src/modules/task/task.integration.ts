@@ -551,11 +551,37 @@ export function registerTaskTests(
           { startDate: today, endDate: stop, targetValue: "5.01" },
         ],
       }
-      const r = await request(plans, "POST", manager, body)
+      const rules = `/service/indicators/${i.insertId}/calculation-rule`
+      const initialRule = {
+        mode: "SCENES",
+        effectiveDate: start,
+        revision: 0,
+        reason: "首次历史口径补录",
+      }
+      expect(
+        (
+          await request(rules, "PUT", manager, {
+            ...initialRule,
+            effectiveDate: nextDay(start, -1),
+          })
+        ).code,
+      ).toBe(1000)
+      expect((await request(rules, "PUT", manager, initialRule)).code).toBe(0)
+      expect(
+        (
+          await request(rules, "PUT", manager, {
+            ...initialRule,
+            effectiveDate: nextDay(today, -1),
+            revision: 1,
+          })
+        ).code,
+      ).toBe(1000)
+      const r = await request(plans, "POST", manager, { ...body, effectiveDate: start })
       expect(r.code).toBe(0)
       expect(
         (await request(`${plans}/${r.data.id}/publish`, "POST", manager, { version: 1 })).code,
       ).toBe(0)
+      expect((await request(`${plans}/${r.data.id}`)).data.effectiveDate).toBe(start)
       expect(
         (
           await request(plans, "POST", manager, {

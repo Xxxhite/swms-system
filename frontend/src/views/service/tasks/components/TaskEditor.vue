@@ -118,6 +118,7 @@ function valid() {
     return true
 }
 defineExpose({
+    refreshCandidates: load,
     valid,
     recurrence: (): Recurrence | undefined =>
         repeat.value

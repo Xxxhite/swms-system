@@ -7,7 +7,11 @@ interface ClientOptions {
     baseURL: string
     adapter?: AxiosAdapter
     getToken: () => string
-    onUnauthorized: () => void
+    getDemoActor?: () => number | null
+    getRequestEpoch?: () => number
+    isActorTransitioning?: () => boolean
+    onUnauthorized: (message?: string, code?: number) => boolean | void
+    onForbidden?: () => void
     onError: (message: string) => void
 }
 
@@ -33,29 +37,76 @@ export function createApiClient(options: ClientOptions): AxiosInstance {
     })
     // 会话清理后抑制后续重复的未授权处理与提示。
     let unauthorizedHandled = false
+    let lastError = ''
+    let lastErrorAt = 0
+    const epochs = new WeakMap<AxiosRequestConfig, number>()
 
     /** 统一报告请求错误；同一轮并发凭证失效只触发一次会话清理和提示。 */
-    function report(message: string, unauthorized = false): void {
+    function report(message: string, unauthorized = false, code?: number): void {
         if (unauthorized) {
             if (unauthorizedHandled) return
             unauthorizedHandled = true
-            options.onUnauthorized()
+            if (options.onUnauthorized(message, code)) return
         }
+        if (code === ErrorCode.FORBIDDEN) options.onForbidden?.()
+        // 同一页面的并发错误只显示一次；绑定到本次实际请求，不吞业务错误。
+        if (message === lastError && Date.now() - lastErrorAt < 1000) return
+        lastError = message
+        lastErrorAt = Date.now()
         options.onError(message)
     }
 
     instance.interceptors.request.use((config) => {
+        const profileRequest = config.url === '/auth/profile' && config.method === 'get'
+        if (options.isActorTransitioning?.() && !profileRequest)
+            throw new axios.CanceledError('业务身份切换中')
+        const selected = options.getDemoActor?.()
+        if (
+            selected &&
+            config.url?.startsWith('/auth/') &&
+            !profileRequest &&
+            !['/auth/demo-actors', '/auth/logout'].includes(config.url)
+        )
+            throw new axios.CanceledError('请恢复管理员身份后操作账号资料')
+        if (options.getRequestEpoch) epochs.set(config, options.getRequestEpoch())
         const token = options.getToken()
         if (token) {
             // 带凭证的新请求重新启用未授权处理，以覆盖再次登录后的会话失效。
             unauthorizedHandled = false
             config.headers.Authorization = `Bearer ${token}`
         }
+        const demo = options.getDemoActor?.()
+        const authPath = config.url?.startsWith('/auth/')
+        if (demo && (!authPath || (config.url === '/auth/profile' && config.method === 'get'))) {
+            config.headers['X-SWMS-Demo-Actor'] = String(demo)
+        }
         return config
     })
 
+    function stale(config: AxiosRequestConfig): boolean {
+        if (
+            options.getRequestEpoch &&
+            epochs.has(config) &&
+            epochs.get(config) !== options.getRequestEpoch()
+        )
+            return true
+        const sent = config.headers?.Authorization
+        const current = options.getToken()
+        if (typeof sent === 'string' && sent !== 'Bearer ' + current) return true
+        if (
+            !options.getDemoActor ||
+            (config.url?.startsWith('/auth/') && config.url !== '/auth/profile')
+        )
+            return false
+        return (
+            String(config.headers?.['X-SWMS-Demo-Actor'] ?? '') !==
+            String(options.getDemoActor() ?? '')
+        )
+    }
+
     instance.interceptors.response.use(
         async (response) => {
+            if (stale(response.config)) return Promise.reject(new Error('登录身份已变更'))
             if (response.config.responseType === 'blob' && response.data instanceof Blob) {
                 if (
                     [
@@ -77,6 +128,7 @@ export function createApiClient(options: ClientOptions): AxiosInstance {
                     /* 交给统一格式校验 */
                 }
             }
+            if (stale(response.config)) return Promise.reject(new Error('登录身份已变更'))
             const body: unknown = response.data
             if (!isApiResponse(body)) {
                 const message = '接口响应格式不正确'
@@ -88,7 +140,13 @@ export function createApiClient(options: ClientOptions): AxiosInstance {
                 const message = body.message || '请求失败'
                 report(
                     message,
-                    body.code === ErrorCode.UNAUTHORIZED || body.code === ErrorCode.TOKEN_EXPIRED,
+                    [
+                        ErrorCode.UNAUTHORIZED,
+                        ErrorCode.TOKEN_EXPIRED,
+                        ErrorCode.AUTHORIZATION_CHANGED,
+                        ErrorCode.ACCOUNT_DISABLED,
+                    ].some((code) => code === body.code),
+                    body.code,
                 )
                 return Promise.reject(new Error(message))
             }
@@ -111,6 +169,7 @@ export function createApiClient(options: ClientOptions): AxiosInstance {
                     /* 保留 HTTP 错误提示 */
                 }
             }
+            if (error.config && stale(error.config)) return Promise.reject(error)
             const body: unknown = error.response?.data
             const status = error.response?.status
             if (isApiResponse(body) && body.code !== ErrorCode.OK) {
@@ -118,12 +177,15 @@ export function createApiClient(options: ClientOptions): AxiosInstance {
                     body.message || '请求失败',
                     status === 401 ||
                         body.code === ErrorCode.UNAUTHORIZED ||
-                        body.code === ErrorCode.TOKEN_EXPIRED,
+                        body.code === ErrorCode.TOKEN_EXPIRED ||
+                        body.code === ErrorCode.AUTHORIZATION_CHANGED ||
+                        body.code === ErrorCode.ACCOUNT_DISABLED,
+                    body.code,
                 )
             } else if (status === 401) {
                 report('登录状态已失效，请重新登录', true)
             } else if (status === 403) {
-                report('没有权限执行该操作')
+                report('没有权限执行该操作', false, ErrorCode.FORBIDDEN)
             } else if (status !== undefined) {
                 report(`请求失败（HTTP ${status}）`)
             } else if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {

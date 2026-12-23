@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
+import 'element-plus/es/components/message/style/css'
 import HeadquartersSurface from '../../components/HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import {
@@ -41,7 +43,9 @@ watch(
 )
 async function add() {
     const id = props.id
-    if (!id || !responsibleId.value || !name.value.trim() || busy.value) return
+    if (!id || busy.value) return
+    if (!responsibleId.value || !name.value.trim())
+        return ElMessage.warning('请填写材料名称并指定责任人')
     busy.value = true
     try {
         await headquartersApi.addMaterial(id, {
@@ -93,7 +97,9 @@ function startReturn(row: HeadquartersMaterialItem) {
 }
 async function check(row: HeadquartersMaterialItem, decision: 'ACCEPTED' | 'RETURNED') {
     const id = props.id
-    if (!id || !row.file || busy.value || (decision === 'RETURNED' && !reason.value.trim())) return
+    if (!id || !row.file || busy.value) return
+    if (decision === 'RETURNED' && !reason.value.trim())
+        return ElMessage.warning('请填写材料退回原因')
     busy.value = true
     try {
         await headquartersApi.checkMaterial(id, row.id, {
@@ -103,8 +109,12 @@ async function check(row: HeadquartersMaterialItem, decision: 'ACCEPTED' | 'RETU
         })
         returning.value = undefined
         await load(id)
-    } catch {
-        /* 请求层已提示 */
+    } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status === 409) {
+            returning.value = undefined
+            data.value = undefined
+            await load(id).catch(() => {})
+        }
     } finally {
         busy.value = false
     }

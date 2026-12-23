@@ -41,8 +41,13 @@ async function decide(id: number, decision: 'CONFIRMED' | 'RETURNED') {
         returning.value = undefined
         reason.value = ''
         await load()
-    } catch {
-        /* 请求层已提示 */
+    } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status === 409) {
+            rows.value = rows.value.filter((item) => item.id !== id)
+            returning.value = undefined
+            reason.value = ''
+            await load().catch(() => {})
+        }
     } finally {
         busy.value = false
     }

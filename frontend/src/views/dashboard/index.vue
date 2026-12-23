@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { positionLabel } from '@/constants/personnel'
 import { useMock } from '@/api/config'
 import PageHeader from '@/components/PageHeader.vue'
 import HeadquartersFollowups from '../analysis/components/HeadquartersFollowups.vue'
@@ -12,7 +13,12 @@ const displayName = computed(() => userStore.profile?.name?.trim() || '用户')
 const teamName = computed(
     () => userStore.profile?.teamName?.trim() || userStore.profile?.orgName || '未设置',
 )
-const roleNames = computed(() => userStore.profile?.roleNames.join('、') || '未设置')
+const roleNames = computed(
+    () =>
+        positionLabel(userStore.profile?.positionCode) ||
+        userStore.profile?.roleNames.join('、') ||
+        '未设置',
+)
 </script>
 
 <template>

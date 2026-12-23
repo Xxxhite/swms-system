@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import { useMock } from '@/api/config'
-import { serviceFields } from '@/constants/personnel'
+import { positionLabel, serviceFields } from '@/constants/personnel'
 import { authApi } from '@/api/modules/auth'
 import type { PersonalProfile } from '@/api/types'
 import { useUserStore } from '@/stores/user'
@@ -85,7 +85,10 @@ const { isMobile } = useViewport()
             <el-descriptions-item label="所属组织">
                 {{ store.profile?.orgName ?? '未分配' }}
             </el-descriptions-item>
-            <el-descriptions-item label="角色">
+            <el-descriptions-item label="实际岗位">
+                {{ positionLabel(store.profile?.positionCode) || '未设置' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="系统角色">
                 {{ store.profile?.roleNames.join('、') }}
             </el-descriptions-item>
             <el-descriptions-item label="督导身份">

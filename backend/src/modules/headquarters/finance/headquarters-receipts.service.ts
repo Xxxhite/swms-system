@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, ne } from "drizzle-orm"
 import { t } from "elysia"
 import { db } from "@/db/index"
 import {
@@ -69,12 +69,33 @@ const reviewer = (p: Project, applicant: number) =>
     hasStoredPermission(headquartersAmountPermission),
     hasStoredPermission(headquartersReceivableViewPermission),
   )
-export async function receiptReviewers(p: Project, actor: Actor) {
+export async function receiptReviewers(p: Project, actor: Actor, originalId?: number) {
   requirePermission(actor, headquartersReceiptPermission)
+  let originalRecorder: number | undefined
+  if (originalId !== undefined) {
+    const [original] = await db
+      .select({ recordedBy: receipts.recordedBy })
+      .from(receipts)
+      .innerJoin(installments, eq(installments.id, receipts.installmentId))
+      .where(
+        and(
+          eq(receipts.id, originalId),
+          eq(installments.projectId, p.id),
+          eq(receipts.status, "EFFECTIVE"),
+        ),
+      )
+    if (!original) throw AppError.notFound("原到账记录不再有效或不可见")
+    originalRecorder = original.recordedBy
+  }
   return db
     .select({ id: users.id, name: users.name })
     .from(users)
-    .where(reviewer(p, actor.user.id))
+    .where(
+      and(
+        reviewer(p, actor.user.id),
+        originalRecorder === undefined ? undefined : ne(users.id, originalRecorder),
+      ),
+    )
     .orderBy(users.name, users.id)
 }
 export async function hasReceipts(q: Tx, projectId: number) {
@@ -120,10 +141,14 @@ export async function listAssignedReceiptReviews(actor: Actor) {
       .where(and(eq(users.id, actor.user.id), reviewer(project, row.recordedBy)))
     if (!eligible) continue
     const [previous] = await db
-      .select({ amount: receipts.amount, receivedDate: receipts.receivedDate })
+      .select({
+        amount: receipts.amount,
+        receivedDate: receipts.receivedDate,
+        recordedBy: receipts.recordedBy,
+      })
       .from(receipts)
       .where(eq(receipts.id, row.replacesId!))
-    if (!previous) continue
+    if (!previous || previous.recordedBy === actor.user.id) continue
     visible.push({
       id: row.id,
       amount: row.amount,
@@ -133,7 +158,7 @@ export async function listAssignedReceiptReviews(actor: Actor) {
       projectName: project.name,
       installmentName,
       operator,
-      previous,
+      previous: { amount: previous.amount, receivedDate: previous.receivedDate },
     })
   }
   return visible

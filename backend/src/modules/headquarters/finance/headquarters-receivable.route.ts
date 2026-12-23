@@ -141,9 +141,15 @@ export function createHeadquartersReceivableRoutes() {
     )
     .get(
       "/:id/receipt-reviewers",
-      async ({ actor, params: { id } }) =>
-        ok(await receiptReviewers(await financeProject(db, id, actor), actor)),
-      { auth: "active", params: headquartersId },
+      async ({ actor, params: { id }, query }) =>
+        ok(await receiptReviewers(await financeProject(db, id, actor), actor, query.originalId)),
+      {
+        auth: "active",
+        params: headquartersId,
+        query: t.Object({
+          originalId: t.Optional(t.Numeric({ minimum: 1, maximum: 4294967295, multipleOf: 1 })),
+        }),
+      },
     )
     .post(
       "/:id/receipts",

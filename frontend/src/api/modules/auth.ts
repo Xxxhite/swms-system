@@ -17,6 +17,11 @@ export const authApi = {
     profile(): Promise<CurrentUser> {
         return http.get<CurrentUser>('/auth/profile')
     },
+    demoActors(): Promise<
+        { id: number; name: string; positionCode: string | null; orgName: string | null }[]
+    > {
+        return http.get('/auth/demo-actors')
+    },
     /** 通知后端记录退出；本地凭证及路由由 store 负责清理。 */
     logout(): Promise<null> {
         return http.post<null>('/auth/logout')

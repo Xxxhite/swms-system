@@ -167,7 +167,7 @@ describe("声明式认证与兼容接口", () => {
       for (const path of ["/active", "/restricted"]) {
         const response = await request(path, await token())
         expect(response.status).toBe(401)
-        expect((await response.json()).code).toBe(2001)
+        expect((await response.json()).code).toBe(2005)
       }
     }
   })

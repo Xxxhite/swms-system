@@ -343,15 +343,19 @@ export function calculateReport(
       col("status", "状态"),
       col("hours", "等待／处理小时"),
     ]
-    basis =
-      "仅本人发起或实际审批任务；重提按轮次，撤回单列。待审等待计算至生成时间，已办计算至本轮决定，不混合样本。"
+    const allApprovals = !!actor.profile.isDevSuperadmin
+    basis = `${allApprovals ? "指定超级管理员全局只读审批统计" : "仅本人发起或实际审批任务"}；重提按轮次，撤回单列。待审等待计算至生成时间，已办计算至本轮决定，不混合样本。`
     for (const i of data.instances) {
       if (!isHandledApproval(data, i)) continue
       const canApplicant =
         i.applicantId === actor.user.id &&
         actor.profile.permissions.includes("service:monthly:view")
       const task = data.tasks.find((t) => t.instanceId === i.id && t.approverId === actor.user.id)
-      if (!canApplicant && !(task && actor.profile.permissions.includes("service:monthly:approve")))
+      if (
+        !allApprovals &&
+        !canApplicant &&
+        !(task && actor.profile.permissions.includes("service:monthly:approve"))
+      )
         continue
       const record =
         i.businessType === "SERVICE_SUBMISSION"

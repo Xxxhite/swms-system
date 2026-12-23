@@ -81,7 +81,7 @@ const followup = reactive({
     completed: false,
 })
 const mergeDialog = ref(false),
-    mergeTarget = ref(0),
+    mergeTarget = ref<number>(),
     mergeReason = ref(''),
     mergeSummary = ref<Record<string, string | number>>()
 let mergePayload:
@@ -132,6 +132,7 @@ async function operate(work: () => Promise<unknown>) {
         dialog.value = ''
         mergeDialog.value = false
         await load()
+        ElMessage.closeAll()
         ElMessage.success('已保存')
     } catch {
         /* 请求层提示 */
@@ -212,7 +213,18 @@ function openFollowup(row?: ResourceFollowup) {
 }
 async function saveChild() {
     const kind = dialog.value
-    if (!kind) return
+    if (!kind || busy.value) return
+    if (kind === 'followups') {
+        if (
+            !followup.occurredAt ||
+            Number.isNaN(new Date(followup.occurredAt).getTime()) ||
+            !followup.method.trim() ||
+            !followup.content.trim()
+        )
+            return ElMessage.warning('请填写有效联系时间、联系方法和沟通内容')
+        if (followup.nextAction.trim() && (!followup.nextOwnerId || !followup.nextDueDate))
+            return ElMessage.warning('填写下一步安排后，须选择下一步负责人及预计日期')
+    }
     const source = kind === 'contacts' ? contact : kind === 'cooperations' ? cooperation : followup
     const keys =
         kind === 'contacts'
@@ -260,7 +272,7 @@ async function archive() {
     }
 }
 function openMerge() {
-    mergeTarget.value = 0
+    mergeTarget.value = undefined
     mergeReason.value = ''
     mergeSummary.value = undefined
     mergePayload = undefined
@@ -670,8 +682,12 @@ onMounted(load)
                     >
                         <el-input v-model="followup[key]" type="textarea" />
                     </el-form-item>
-                    <el-form-item label="下一步负责人">
-                        <el-select v-model="followup.nextOwnerId" clearable>
+                    <el-form-item label="下一步负责人" :required="!!followup.nextAction.trim()">
+                        <el-select
+                            v-model="followup.nextOwnerId"
+                            clearable
+                            placeholder="请选择下一步负责人"
+                        >
                             <el-option
                                 v-for="u in candidates.users"
                                 :key="u.id"
@@ -680,8 +696,12 @@ onMounted(load)
                             />
                         </el-select>
                     </el-form-item>
-                    <el-form-item label="预计日期">
-                        <el-date-picker v-model="followup.nextDueDate" value-format="YYYY-MM-DD" />
+                    <el-form-item label="预计日期" :required="!!followup.nextAction.trim()">
+                        <el-date-picker
+                            v-model="followup.nextDueDate"
+                            value-format="YYYY-MM-DD"
+                            placeholder="请选择预计日期"
+                        />
                     </el-form-item>
                     <el-form-item label="后续事项已处理">
                         <el-switch v-model="followup.completed" />
@@ -706,7 +726,12 @@ onMounted(load)
             />
             <el-form label-width="100px">
                 <el-form-item label="目标资源">
-                    <el-select v-model="mergeTarget" filterable @change="mergeSummary = undefined">
+                    <el-select
+                        v-model="mergeTarget"
+                        placeholder="请选择目标资源"
+                        filterable
+                        @change="mergeSummary = undefined"
+                    >
                         <el-option
                             v-for="r in candidates.resources.filter((r) => r.id !== resource?.id)"
                             :key="r.id"

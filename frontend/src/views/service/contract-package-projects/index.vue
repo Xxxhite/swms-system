@@ -117,14 +117,23 @@ async function create() {
         const managers = candidates.value.users.filter((user) =>
             canSupervise(user.positionCode ?? null),
         )
-        const manager = managers.find((user) => user.id === store.profile?.id) ?? managers[0]
+        const manager =
+            managers.find(
+                (user) => user.positionCode === 'position-6' && user.id === store.profile?.id,
+            ) ??
+            managers.find((user) => user.positionCode === 'position-6') ??
+            managers.find((user) => user.id === store.profile?.id) ??
+            managers[0]
+        const senior = managers.find(
+            (user) => user.positionCode === 'position-8' && user.id !== manager?.id,
+        )
         form.value = {
             code: '',
             name: '',
             category: 'CONTRACT_PACKAGE',
             ownerOrgId: candidates.value.organizations[0]?.id ?? 0,
             directorId: manager?.id ?? 0,
-            seniorDirectorId: manager?.id ?? 0,
+            seniorDirectorId: senior?.id ?? 0,
             supervisorId: null,
             subFieldCodes: [],
             brandCodes: [],

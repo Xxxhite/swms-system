@@ -10,6 +10,8 @@ import {
 } from '@/api/modules/service/feedback-types'
 import { auditActionLabel } from '@/constants/audit'
 import { formatDateTime } from '@/utils/dateTime'
+import { useUserStore } from '@/stores/user'
+const store = useUserStore()
 const props = defineProps<{ resourceId: number; cooperationId: number }>(),
     emit = defineEmits<{ saved: []; followup: [] }>()
 const data = ref<EvaluationDetail>(),
@@ -84,6 +86,12 @@ watch(() => [props.resourceId, props.cooperationId], load, { immediate: true })
                     : '未评价'
             }}
         </p>
+        <el-alert
+            v-if="!data.canEdit"
+            type="info"
+            title="当前仅可查阅评价。仅具备评价权限的有效合作实际负责人或资源维护人可登记、更正评价。"
+            :closable="false"
+        />
         <el-form label-position="top" :disabled="!data.canEdit || busy" @submit.prevent="save">
             <el-form-item label="合作评价">
                 <el-select v-model="model.feedbackRating">
@@ -108,7 +116,9 @@ watch(() => [props.resourceId, props.cooperationId], load, { immediate: true })
                 保存评价
             </el-button>
         </el-form>
-        <el-button @click="emit('followup')">进入合作跟进</el-button>
+        <el-button v-if="store.hasPermission('resource:followup:manage')" @click="emit('followup')">
+            进入合作跟进
+        </el-button>
         <el-collapse v-if="data.history.length">
             <el-collapse-item title="评价历史">
                 <p v-for="h in data.history" :key="h.id">

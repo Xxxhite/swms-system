@@ -9,6 +9,11 @@ export interface CurrentUser {
   isSupervisor?: boolean
   isDevSuperadmin?: boolean
   superadminMode?: "development" | "testing" | null
+  demo?: {
+    enabled: true
+    realActor: { id: number; name: string; username: string }
+    effectiveActorId: number | null
+  }
   serviceFieldCodes?: string[]
   id: number
   username: string

@@ -461,7 +461,8 @@ async function openSubmission(row: HeadquartersRow) {
     }
 }
 async function submitInitiation() {
-    if (!submission.value || !approverId.value || approving.value) return
+    if (!submission.value || approving.value) return
+    if (!approverId.value) return ElMessage.warning('请选择符合资格的立项审批人')
     approving.value = true
     try {
         await headquartersApprovalApi.submit(
@@ -1060,7 +1061,7 @@ onMounted(() => {
             :close-on-press-escape="!saving"
             :show-close="!saving"
         >
-            <el-form label-position="top" :disabled="saving" @submit.prevent="saveDraft">
+            <el-form label-position="top" :disabled="saving" @submit.prevent>
                 <el-alert
                     v-if="draftError"
                     :title="draftError"
@@ -1131,7 +1132,7 @@ onMounted(() => {
                 </el-form-item>
                 <div class="draft-actions">
                     <el-button :disabled="saving" @click="dialog = false">取消</el-button>
-                    <el-button type="primary" native-type="submit" :loading="saving">
+                    <el-button type="primary" @click="saveDraft" :loading="saving">
                         保存草稿
                     </el-button>
                 </div>
@@ -1143,7 +1144,7 @@ onMounted(() => {
             width="min(480px, calc(100vw - 32px))"
             :close-on-click-modal="!approving"
         >
-            <el-form label-position="top" @submit.prevent="submitInitiation">
+            <el-form label-position="top" @submit.prevent>
                 <el-form-item label="项目">{{ submission?.name }}</el-form-item>
                 <el-form-item label="指定审批人" required>
                     <el-select
@@ -1171,7 +1172,7 @@ onMounted(() => {
                     <el-button :disabled="approving" @click="submitOpen = false">取消</el-button>
                     <el-button
                         type="primary"
-                        native-type="submit"
+                        @click="submitInitiation"
                         :loading="approving"
                         :disabled="!approverId"
                     >

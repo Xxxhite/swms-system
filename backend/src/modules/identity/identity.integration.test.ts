@@ -367,7 +367,7 @@ describe.skipIf(!testDatabase)("独立 MySQL 身份集成", () => {
       (await database.select().from(schema.users).where(eq(schema.users.username, "registered")))
         .length,
     ).toBe(1)
-    expect((await request("/auth/profile", "GET", pendingToken)).body.code).toBe(2001)
+    expect((await request("/auth/profile", "GET", pendingToken)).body.code).toBe(2004)
     expect(
       (
         await request(`/registrations/${target.id}/approve`, "POST", adminToken, {
@@ -646,7 +646,7 @@ describe.skipIf(!testDatabase)("独立 MySQL 身份集成", () => {
         })
       ).body.code,
     ).toBe(0)
-    expect((await request("/auth/profile", "GET", tokenA)).body.code).toBe(2001)
+    expect((await request("/auth/profile", "GET", tokenA)).body.code).toBe(2005)
     expect(
       (await request("/auth/login", "POST", "", { username: "registered", password: demoPassword }))
         .body.code,

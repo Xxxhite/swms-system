@@ -41,8 +41,11 @@ const sources = computed(() =>
         props.candidates.sources.filter((s) => s.projectId === model.projectId),
     ),
     sourceKey = computed({
-        get: () => `${model.sourceType}-${model.sourceId}-${model.teamId ?? 0}`,
-        set: (key: string) => {
+        get: () =>
+            model.sourceId
+                ? `${model.sourceType}-${model.sourceId}-${model.teamId ?? 0}`
+                : undefined,
+        set: (key: string | undefined) => {
             const s = sources.value.find(
                 (s) => `${s.sourceType}-${s.sourceId}-${s.teamId ?? 0}` === key,
             )
@@ -67,6 +70,8 @@ const owners = computed(
 )
 function chooseProject() {
     model.sourceId = 0
+    model.sourceType = 'PROJECT'
+    model.teamId = null
     model.ownerId = 0
 }
 let lastContent = ''
@@ -112,10 +117,12 @@ async function save() {
 }
 </script>
 <template>
-    <el-form label-position="top" @submit.prevent="save">
+    <el-form label-position="top" @submit.prevent>
         <el-form-item label="项目" required>
             <el-select
-                v-model="model.projectId"
+                :model-value="model.projectId || undefined"
+                @update:model-value="model.projectId = $event ?? 0"
+                placeholder="请选择项目"
                 :disabled="!!row"
                 filterable
                 @change="chooseProject"
@@ -129,7 +136,12 @@ async function save() {
             </el-select>
         </el-form-item>
         <el-form-item label="原业务来源" required>
-            <el-select v-model="sourceKey" :disabled="!!row" filterable>
+            <el-select
+                v-model="sourceKey"
+                :disabled="!!row || !model.projectId"
+                filterable
+                placeholder="请选择业务来源"
+            >
                 <el-option
                     v-for="s in sources"
                     :key="`${s.sourceType}-${s.sourceId}-${s.teamId ?? 0}`"
@@ -151,7 +163,13 @@ async function save() {
             />
         </el-form-item>
         <el-form-item label="负责人" required>
-            <el-select v-model="model.ownerId" filterable>
+            <el-select
+                :model-value="model.ownerId || undefined"
+                @update:model-value="model.ownerId = $event ?? 0"
+                filterable
+                placeholder="请选择负责人"
+                :disabled="!model.sourceId"
+            >
                 <el-option v-for="u in owners" :key="u.id" :label="u.name" :value="u.id" />
             </el-select>
         </el-form-item>
@@ -162,7 +180,7 @@ async function save() {
             <el-input v-model="reason" type="textarea" maxlength="1000" />
         </el-form-item>
         <div class="page-actions">
-            <el-button type="primary" native-type="submit" :loading="busy">保存</el-button>
+            <el-button type="primary" @click="save" :loading="busy">保存</el-button>
             <el-button :disabled="busy" @click="emit('cancel')">取消</el-button>
         </div>
     </el-form>

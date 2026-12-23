@@ -330,7 +330,17 @@ onMounted(async () => {
                     :label="c.label"
                     min-width="130"
                 >
-                    <template #default="{ row }">{{ row[c.key] ?? '—' }}</template>
+                    <template #default="{ row }">
+                        {{
+                            ['submittedAt', 'decidedAt'].includes(c.key)
+                                ? formatDateTime(
+                                      typeof row[c.key] === 'string'
+                                          ? (row[c.key] as string)
+                                          : undefined,
+                                  )
+                                : (row[c.key] ?? '—')
+                        }}
+                    </template>
                 </el-table-column>
                 <el-table-column label="操作" width="130">
                     <template #default="{ row }">

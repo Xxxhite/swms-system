@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/utils/dateTime'
 import HeadquartersSurface from '../../components/HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import {
@@ -82,8 +83,13 @@ async function decide(row: HeadquartersDispositionTask, decision: 'APPROVED' | '
         returnId.value = undefined
         await load()
         emit('changed')
-    } catch {
-        /* 请求层已提示 */
+    } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status === 409) {
+            queue.value = queue.value.filter((item) => item.id !== row.id)
+            returnId.value = undefined
+            reviewReason.value = ''
+            await load().catch(() => {})
+        }
     } finally {
         busy.value = false
     }
@@ -164,6 +170,12 @@ async function decide(row: HeadquartersDispositionTask, decision: 'APPROVED' | '
                             :label="item.name"
                         />
                     </el-select>
+                    <el-alert
+                        v-if="!data.candidates.length"
+                        title="暂无符合资格的独立审批人，请核对项目责任及审批权限"
+                        type="warning"
+                        :closable="false"
+                    />
                 </el-form-item>
                 <el-button
                     type="primary"
@@ -179,7 +191,7 @@ async function decide(row: HeadquartersDispositionTask, decision: 'APPROVED' | '
                 <h3>终止 #{{ row.id }} · {{ labels[row.status] }}</h3>
                 <p>原因：{{ row.reason }}</p>
                 <p v-if="row.reviewReason">审批意见：{{ row.reviewReason }}</p>
-                <p v-if="row.decidedAt">{{ new Date(row.decidedAt).toLocaleString() }}</p>
+                <p v-if="row.decidedAt">{{ formatDateTime(row.decidedAt) }}</p>
             </section>
         </template>
     </HeadquartersSurface>

@@ -159,8 +159,13 @@ async function decide(id: number, decision: 'APPROVED' | 'RETURNED') {
         returning.value = undefined
         await load()
         emit('changed')
-    } catch {
-        /* 请求层已提示 */
+    } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status === 409) {
+            rows.value = rows.value.filter((row) => row.id !== id)
+            returning.value = undefined
+            reviewReason.value = ''
+            await load().catch(() => {})
+        }
     } finally {
         busy.value = false
     }

@@ -35,13 +35,14 @@ function fillTestAccount(account: LoginPayload) {
 
 /** 校验表单并登录，受限账号进入审核页，启用账号恢复合法站内目标或工作台。 */
 async function submit(): Promise<void> {
+    if (submitting.value) return
     const valid = await formRef.value?.validate().catch(() => false)
     if (!valid) return
 
     submitting.value = true
     try {
         await userStore.login({ username: form.username, password: form.password })
-        ElMessage.success('登录成功')
+        ElMessage.closeAll()
         const target = typeof route.query.redirect === 'string' ? route.query.redirect : ''
         const redirect = userStore.restricted
             ? '/account-status'
@@ -51,6 +52,7 @@ async function submit(): Promise<void> {
               ? target
               : '/dashboard'
         await router.replace(redirect)
+        ElMessage.success('登录成功')
     } catch {
         // 失败提示由响应拦截器统一给出，这里不重复弹
     } finally {
@@ -75,6 +77,13 @@ async function submit(): Promise<void> {
                 show-icon
             />
 
+            <el-alert
+                v-if="typeof route.query.reason === 'string'"
+                :title="route.query.reason"
+                type="info"
+                :closable="false"
+                show-icon
+            />
             <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="submit">
                 <el-form-item prop="username">
                     <el-input v-model="form.username" placeholder="账号" clearable />

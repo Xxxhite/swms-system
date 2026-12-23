@@ -33,6 +33,11 @@ export interface CurrentUser {
     orgId: number | null
     orgName: string | null
     isSupervisor?: boolean
+    demo?: {
+        enabled: true
+        realActor: { id: number; name: string; username: string }
+        effectiveActorId: number | null
+    }
     isDevSuperadmin?: boolean
     superadminMode?: 'development' | 'testing' | null
     serviceFieldCodes?: string[]

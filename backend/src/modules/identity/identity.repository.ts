@@ -365,6 +365,28 @@ export class IdentityRepository {
       .where(where)
     return { list, total: total.count, page: query.page, pageSize: query.pageSize }
   }
+  /** 先持锁核对代办授权并留痕，再交回正常业务事务；此记录只表示代办请求。 */
+  async recordDelegation<T>(
+    realId: number,
+    effectiveId: number,
+    method: string,
+    path: string,
+    prepare: (state: IdentityState) => T,
+  ): Promise<T> {
+    return this.database.transaction(async (tx) => {
+      const state = await loadState(tx, true)
+      const actor = prepare(state)
+      await audit(tx, realId, "demo-delegated-request", "user", effectiveId, null, {
+        requestId: crypto.randomUUID(),
+        effectiveActorId: effectiveId,
+        method,
+        path,
+        // 不记录请求正文、查询参数、凭证；实际业务结果保留原审计与审批记录。
+      })
+      return actor
+    })
+  }
+
   /** 记录登录、退出等没有业务字段变更的账号事件。 */
   async record(actorId: number, action: string) {
     await this.database.transaction((tx) => audit(tx, actorId, action, "user", actorId, null, null))

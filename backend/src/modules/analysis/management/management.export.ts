@@ -1,4 +1,22 @@
 import ExcelJS from "exceljs"
+import { excelDecimal, excelDecimalFormat, excelDecimalNote } from "../excel-number"
+
+const numericColumns = new Set([
+  "targetValue",
+  "cumulative",
+  "expected",
+  "currentTarget",
+  "difference",
+  "stageRate",
+  "hours",
+])
+function businessTime(value: string | number | null | undefined) {
+  if (typeof value !== "string" || !value.includes("T")) return value
+  const time = new Date(value)
+  return Number.isNaN(time.getTime())
+    ? value
+    : new Date(time.getTime() + 8 * 3600000).toISOString().slice(0, 19).replace("T", " ")
+}
 import type { calculateReport } from "./management.calculation"
 export async function exportManagement(report: ReturnType<typeof calculateReport>) {
   const book = new ExcelJS.Workbook(),
@@ -57,18 +75,35 @@ export async function exportManagement(report: ReturnType<typeof calculateReport
           ? "待审批"
           : (states[String(value)] ?? String(value)),
     ])
-  meta.addRow(["生成时间", report.meta.generatedAt])
-  meta.addRow(["时效参考时间", report.meta.referenceTime])
+  meta.addRow(["生成时间（UTC+8）", businessTime(report.meta.generatedAt)])
+  meta.addRow(["时效参考时间（UTC+8）", businessTime(report.meta.referenceTime)])
+  meta.addRow([excelDecimalNote])
   const sheet = book.addWorksheet("报告明细")
   sheet.addRow(report.columns.map((c) => c.label))
-  for (const row of report.rows) sheet.addRow(report.columns.map((c) => row[c.key] ?? "—"))
+  for (const row of report.rows)
+    sheet.addRow(
+      report.columns.map((c) => {
+        const value = row[c.key]
+        return (
+          (numericColumns.has(c.key)
+            ? excelDecimal(value)
+            : ["submittedAt", "decidedAt"].includes(c.key)
+              ? businessTime(value)
+              : value) ?? "—"
+        )
+      }),
+    )
   sheet.getRow(1).font = { bold: true }
   sheet.views = [{ state: "frozen", ySplit: 1 }]
   sheet.columns.forEach((c) => (c.width = 22))
+  report.columns.forEach((c, i) => {
+    if (numericColumns.has(c.key)) sheet.getColumn(i + 1).numFmt = excelDecimalFormat
+  })
   const groups = book.addWorksheet("图表依据")
   groups.addRow(["状态", "条数"])
   for (const g of report.groups) groups.addRow([g.name, g.value])
-  for (const a of report.averages) groups.addRow([a.name, a.samples, a.hours ?? "—"])
+  for (const a of report.averages) groups.addRow([a.name, a.samples, excelDecimal(a.hours) ?? "—"])
+  groups.getColumn(3).numFmt = excelDecimalFormat
   if (Object.keys(report.details).length) {
     const sources = book.addWorksheet("来源档案")
     sources.addRow(["报告行", "来源", "日期", "申报／档案值", "状态", "说明"])
@@ -82,11 +117,12 @@ export async function exportManagement(report: ReturnType<typeof calculateReport
           label,
           row.source,
           row.date,
-          row.value,
+          excelDecimal(row.value),
           states[row.status] ?? row.status,
           row.note,
         ])
     }
+    sources.getColumn(4).numFmt = excelDecimalFormat
   }
   return new Uint8Array(await book.xlsx.writeBuffer())
 }

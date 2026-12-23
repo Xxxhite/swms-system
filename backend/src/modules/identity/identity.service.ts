@@ -103,6 +103,42 @@ export function actorFrom(state: IdentityState, user: User): Actor {
     },
   }
 }
+/** 代办是独立的本机演示能力，不等同于普通的数据范围超级管理员。 */
+export function canDemoDelegate(actor: Actor): boolean {
+  return (
+    env.demoDelegationEnabled &&
+    actor.user.status === "ACTIVE" &&
+    !!actor.profile.isDevSuperadmin &&
+    actor.profile.roles.includes("admin")
+  )
+}
+
+/** 仅认证接口返回该标记；不改变责任人的正常岗位、角色或数据范围。 */
+export function withDemoProfile(actor: Actor, real = actor): Actor {
+  if (!canDemoDelegate(real)) return actor
+  return {
+    ...actor,
+    profile: {
+      ...actor.profile,
+      demo: {
+        enabled: true,
+        realActor: { id: real.user.id, name: real.user.name, username: real.user.username },
+        effectiveActorId: actor.user.id === real.user.id ? null : actor.user.id,
+      },
+    },
+  }
+}
+
+function demoCandidate(actor: Actor) {
+  return (
+    actor.user.status === "ACTIVE" &&
+    !actor.profile.isDevSuperadmin &&
+    !actor.profile.roles.includes("admin") &&
+    !!actor.profile.orgId &&
+    !!actor.profile.positionCode
+  )
+}
+
 /** 写事务内再次授权，避免请求鉴权通过后、等待锁期间账号状态或角色已被更改。 */
 function fresh(state: IdentityState, actor: Actor, permission: string): Actor {
   const user = state.users.find((item) => item.id === actor.user.id)
@@ -218,6 +254,40 @@ export class IdentityService {
     if (!user) throw AppError.unauthorized()
     return actorFrom(state, user)
   }
+  /** 每次从当前身份快照校验真实管理员，只列可用的普通业务责任人。 */
+  async demoActors(real: Actor) {
+    if (!canDemoDelegate(real)) throw AppError.forbidden("未启用演示代办")
+    const state = await this.repository.state()
+    const current = state.users.find((u) => u.id === real.user.id)
+    if (!current || current.authVersion !== real.user.authVersion) throw AppError.tokenExpired()
+    if (!canDemoDelegate(actorFrom(state, current))) throw AppError.forbidden("未启用演示代办")
+    return state.users
+      .map((user) => actorFrom(state, user))
+      .filter(demoCandidate)
+      .map(({ profile }) => ({
+        id: profile.id,
+        name: profile.name,
+        positionCode: profile.positionCode,
+        orgName: profile.orgName,
+      }))
+  }
+
+  /** 验证实际登录人和代办目标，不使用目标登录凭证，不授予目标额外权限。 */
+  async delegate(real: Actor, id: number, method: string, path: string) {
+    if (!canDemoDelegate(real)) throw AppError.forbidden("未启用演示代办")
+    return this.repository.recordDelegation(real.user.id, id, method, path, (state) => {
+      const realUser = state.users.find((u) => u.id === real.user.id)
+      if (!realUser || realUser.authVersion !== real.user.authVersion) throw AppError.tokenExpired()
+      const current = actorFrom(state, realUser)
+      if (!canDemoDelegate(current)) throw AppError.forbidden("未启用演示代办")
+      const user = state.users.find((u) => u.id === id)
+      if (!user) throw AppError.forbidden("代办人员不存在或不可用")
+      const target = actorFrom(state, user)
+      if (!demoCandidate(target)) throw AppError.forbidden("代办人员已停用或不具备代办资格")
+      return withDemoProfile(target, current)
+    })
+  }
+
   /** 返回当前范围内的组织平面列表，修整不可见父节点，供前端组装树。 */
   async orgs(actor: Actor) {
     const state = await this.repository.state()

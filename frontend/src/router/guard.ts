@@ -47,6 +47,8 @@ export function setupRouterGuard(targetRouter: Router = router): void {
         // 深链接或手工输入业务地址也经过此分流，避免受限账号进入主布局。
         if (userStore.restricted && to.path !== '/account-status')
             return { path: '/account-status', replace: true }
+        if (userStore.profile?.demo?.effectiveActorId != null && to.path === '/profile')
+            return { path: '/dashboard', replace: true }
         if (!userStore.restricted && to.path === '/account-status')
             return { path: '/dashboard', replace: true }
 

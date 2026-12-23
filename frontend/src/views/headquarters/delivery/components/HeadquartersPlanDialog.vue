@@ -67,6 +67,7 @@ async function save() {
         })
         await load(id)
         emit('changed')
+        ElMessage.closeAll()
         ElMessage.success('实施计划草稿已保存')
     } catch {
         /* 保留未保存内容 */
@@ -146,7 +147,7 @@ async function startProject() {
                     v-if="detail.canEdit"
                     label-position="top"
                     :disabled="busy"
-                    @submit.prevent="save"
+                    @submit.prevent
                 >
                     <el-form-item label="实施方案">
                         <el-input v-model="summary" type="textarea" maxlength="4000" />
@@ -172,7 +173,7 @@ async function startProject() {
                         >
                             添加里程碑
                         </el-button>
-                        <el-button native-type="submit" :loading="busy">保存计划</el-button>
+                        <el-button @click="save" :loading="busy">保存计划</el-button>
                         <el-button
                             :disabled="
                                 dirty || !detail.plan?.summary || !detail.plan?.milestones?.length

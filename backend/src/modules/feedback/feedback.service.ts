@@ -33,25 +33,32 @@ export class FeedbackService {
       const current = data.actor!,
         task = feedbackTask(data, current, id),
         row = data.feedback.find((f) => f.taskId === id)
+      const session = data.executions.sessions.find((s) => s.taskId === id)
+      const taskStart = session?.startedAt ?? task.startAt
+      const taskDay = businessDate(taskStart)
       let canEdit = applicableFeedback(data, task, this.now())
       try {
         feedbackOwner(data, current, task, this.now())
-      } catch {
+      } catch (error) {
+        if (!(error instanceof AppError) || ![403, 404].includes(error.httpStatus)) throw error
         canEdit = false
       }
       const followups = data.management.filter(
         (m) => m.sourceType === "TASK" && m.sourceId === id && canReadFollowup(data, current, m),
       )
       const related = data.feedback
-        .filter((f) => f.taskId !== id && f.status === "ACTIVE")
+        .filter((f) => f.taskId !== id && f.status === "ACTIVE" && f.feedbackDate <= taskDay)
         .flatMap((f) => {
           const t = data.scheduling.tasks.find(
             (t) => t.id === f.taskId && t.projectId === task.projectId && t.teamId === task.teamId,
           )
           if (!t || !applicableFeedback(data, t, this.now())) return []
+          const endedAt = data.executions.sessions.find((s) => s.taskId === t.id)?.endedAt
+          if (!endedAt || endedAt > taskStart) return []
           try {
             feedbackTask(data, current, t.id)
-          } catch {
+          } catch (error) {
+            if (!(error instanceof AppError) || ![403, 404].includes(error.httpStatus)) throw error
             return []
           }
           return [
@@ -85,7 +92,7 @@ export class FeedbackService {
         feedback: row ?? null,
         canEdit,
         applicable: !!applicableFeedback(data, task, this.now()),
-        endedAt: data.executions.sessions.find((s) => s.taskId === id)?.endedAt ?? null,
+        endedAt: session?.endedAt ?? null,
         summary: data.outcomes.outcomes.find((o) => o.taskId === id)?.summary ?? "",
         history: row ? qualityHistory(data, "task_feedback", row.id) : [],
         followups: followups.map((m) => ({

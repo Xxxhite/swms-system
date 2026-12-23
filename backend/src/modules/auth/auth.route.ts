@@ -1,6 +1,7 @@
 import { Elysia } from "elysia"
 import { createAuthentication } from "@/plugins/auth"
 import { authService, type AuthService } from "./auth.service"
+import { withDemoProfile } from "@/modules/identity/identity.service"
 import { env } from "@/utils/env"
 import { AppError } from "@/utils/errors"
 import { ok } from "@/utils/response"
@@ -27,16 +28,20 @@ export function createAuthRoutes(service: AuthService = authService) {
         const token = await jwt.sign({
           sub: String(actor.user.id),
           authVersion: actor.user.authVersion,
+          loginStatus: actor.user.status as "ACTIVE" | "PENDING" | "REJECTED",
           exp: Math.floor(Date.now() / 1000) + env.jwtExpiresSeconds,
           iat: true,
         })
-        return ok({ token, user: actor.profile })
+        return ok({ token, user: withDemoProfile(actor).profile })
       },
       {
         body: loginBody,
       },
     )
     .get("/profile", ({ actor }) => ok(service.profile(actor)), { auth: "restricted" })
+    .get("/demo-actors", async ({ actor }) => ok(await service.identities.demoActors(actor)), {
+      auth: "active",
+    })
     .put("/profile", async ({ actor, body }) => ok(await service.updateProfile(actor, body)), {
       auth: "restricted",
       body: profileBody,

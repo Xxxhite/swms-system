@@ -56,7 +56,7 @@ export function registerFeedbackTests(
       dissatisfiedCount: 0,
       source: "PAPER",
       sourceNote: "",
-      feedbackDate: today,
+      feedbackDate: day,
       suggestions: "下次增加讨论",
     })
     beforeAll(async () => {
@@ -99,8 +99,8 @@ export function registerFeedbackTests(
           id: undefined,
           taskId: r.insertId,
           status: "ENDED",
-          startedAt: new Date(`${day}T09:00:00+08:00`),
-          endedAt: new Date(`${day}T11:00:00+08:00`),
+          startedAt: new Date(`${i === 2 ? day : nextDay(day, -1)}T09:00:00+08:00`),
+          endedAt: new Date(`${i === 2 ? day : nextDay(day, -1)}T11:00:00+08:00`),
         })
       }
       const [r] = await db.insert(s.resources).values({

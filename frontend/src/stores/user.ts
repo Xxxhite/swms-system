@@ -1,11 +1,18 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import { authApi } from '@/api/modules/auth'
 import type { CurrentUser, DataScope, LoginPayload } from '@/api/types'
 import { clearLayout, installLayout } from '@/router'
 import { filterMenuTree, menuTree } from '@/router/routes'
-import { getToken, removeToken, setToken } from '@/utils/auth'
+import {
+    getToken,
+    getDemoActor,
+    setDemoActor,
+    setActorTransitioning,
+    removeToken,
+    setToken,
+} from '@/utils/auth'
 
 /** 数据范围编码对应的界面展示文本 */
 const dataScopeLabels: Record<DataScope, string> = {
@@ -20,6 +27,8 @@ export const useUserStore = defineStore('user', () => {
     const profile = ref<CurrentUser | null>(null)
     /** 用户资料加载标志；路由守卫据此决定是否恢复资料与权限路由 */
     const loaded = ref(false)
+    const changingActor = ref(false)
+    let profileLoad: Promise<void> | undefined
 
     // 账号能登录不一定已获业务访问资格，待审核和被驳回账号统一进入审核状态页。
     const restricted = computed(() => profile.value !== null && profile.value.status !== 'ACTIVE')
@@ -43,8 +52,15 @@ export const useUserStore = defineStore('user', () => {
 
     /** 应用用户资料时同步安装权限路由，避免资料与可访问页面不一致。 */
     function applyProfile(user: CurrentUser): void {
+        const previous = profile.value
+        const changed =
+            !previous ||
+            previous.id !== user.id ||
+            previous.status !== user.status ||
+            [...previous.permissions].sort().join('|') !== [...user.permissions].sort().join('|')
         profile.value = user
         loaded.value = true
+        if (!changed) return
         // 资料刷新也可能使账号转为受限状态，此时需移除上一份身份安装的业务路由。
         if (user.status === 'ACTIVE') installLayout(user.permissions)
         else clearLayout()
@@ -53,6 +69,7 @@ export const useUserStore = defineStore('user', () => {
     /** 登录成功后先保存凭证，再应用身份资料并装配对应权限路由。 */
     async function login(payload: LoginPayload): Promise<void> {
         const result = await authApi.login(payload)
+        setDemoActor(null)
         setToken(result.token)
         token.value = result.token
         applyProfile(result.user)
@@ -60,17 +77,57 @@ export const useUserStore = defineStore('user', () => {
 
     /** 刷新页面后用本地 token 恢复登录态 */
     async function loadProfile(): Promise<void> {
+        if (profileLoad) return profileLoad
         const currentToken = token.value
-        const user = await authApi.profile()
-        // 防止退出或切换账号时，旧请求重新恢复上一份用户资料。
-        if (!token.value || token.value !== currentToken) throw new Error('登录状态已变更')
-        applyProfile(user)
+        const currentActor = getDemoActor()
+        const load = (async () => {
+            const user = await authApi.profile()
+            if (!token.value || token.value !== currentToken || getDemoActor() !== currentActor)
+                throw new Error('登录状态已变更')
+            applyProfile(user)
+        })()
+        profileLoad = load
+        try {
+            await load
+        } finally {
+            if (profileLoad === load) profileLoad = undefined
+        }
+    }
+
+    /** 仅服务端允许的测试超管可切换；不签发他人凭证，始终以当前登录票据请求。 */
+    async function switchDemoActor(
+        id: number | null,
+        afterProfile?: () => Promise<unknown>,
+    ): Promise<void> {
+        if (!profile.value?.demo?.enabled || changingActor.value) return
+        changingActor.value = true
+        setActorTransitioning(true)
+        // 卸载旧责任人的页面，使身份更新过程不能发出旧页面业务请求。
+        await nextTick()
+        const previous = getDemoActor()
+        try {
+            if (profileLoad) await profileLoad
+            setDemoActor(id)
+            await loadProfile()
+        } catch (error) {
+            if (token.value) setDemoActor(previous)
+            setActorTransitioning(false)
+            changingActor.value = false
+            throw error
+        }
+        try {
+            await afterProfile?.()
+        } finally {
+            setActorTransitioning(false)
+            changingActor.value = false
+        }
     }
 
     /** 清理本地凭证、用户资料与动态路由，供会话失效和主动退出共用。 */
     function resetSession(): void {
         removeToken()
         token.value = ''
+        profileLoad = undefined
         profile.value = null
         loaded.value = false
         clearLayout()
@@ -98,6 +155,8 @@ export const useUserStore = defineStore('user', () => {
         hasPermission,
         login,
         loadProfile,
+        changingActor,
+        switchDemoActor,
         resetSession,
         logout,
     }

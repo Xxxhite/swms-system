@@ -213,7 +213,12 @@ onMounted(load)
                     <!-- @vue-generic {AuditLog} -->
                     <el-table-column label="操作" width="110" fixed="right">
                         <template #default="{ row }">
-                            <el-button link type="primary" @click="showDetail(row)">
+                            <el-button
+                                link
+                                v-if="row.beforeData != null || row.afterData != null"
+                                type="primary"
+                                @click="showDetail(row)"
+                            >
                                 查看变更
                             </el-button>
                         </template>
@@ -233,9 +238,17 @@ onMounted(load)
             <el-dialog v-model="dialog" title="脱敏变更记录" width="700px">
                 <template v-if="selected">
                     <h3>变更前</h3>
-                    <pre>{{ JSON.stringify(selected.beforeData, null, 2) }}</pre>
+                    <pre>{{
+                        selected.beforeData == null
+                            ? '无变更前记录'
+                            : JSON.stringify(selected.beforeData, null, 2)
+                    }}</pre>
                     <h3>变更后</h3>
-                    <pre>{{ JSON.stringify(selected.afterData, null, 2) }}</pre>
+                    <pre>{{
+                        selected.afterData == null
+                            ? '无变更后记录'
+                            : JSON.stringify(selected.afterData, null, 2)
+                    }}</pre>
                 </template>
             </el-dialog>
         </el-card>

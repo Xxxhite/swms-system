@@ -16,6 +16,7 @@ const props = defineProps<{ taskId: number }>(),
 const data = ref<FeedbackDetail>(),
     busy = ref(false),
     failed = ref(false),
+    forbidden = ref(false),
     editing = ref(false)
 const model = reactive(emptyFeedback()),
     request = { content: '', key: '' }
@@ -24,14 +25,16 @@ let generation = 0
 async function load() {
     const current = ++generation
     failed.value = false
+    forbidden.value = false
     try {
         const result = await feedbackApi.detail(props.taskId)
         if (current === generation) {
             data.value = result
             editing.value = false
         }
-    } catch {
+    } catch (error) {
         if (current === generation) {
+            forbidden.value = (error as { response?: { status?: number } }).response?.status === 403
             failed.value = true
             data.value = undefined
         }
@@ -118,8 +121,12 @@ watch(
                 <el-button @click="load">刷新反馈</el-button>
             </div>
         </template>
-        <el-result v-if="failed" icon="error" title="反馈读取失败">
-            <template #extra><el-button @click="load">重试</el-button></template>
+        <el-result
+            v-if="failed"
+            icon="error"
+            :title="forbidden ? '当前职责无权查看反馈' : '反馈读取失败'"
+        >
+            <template #extra><el-button v-if="!forbidden" @click="load">重试</el-button></template>
         </el-result>
         <template v-else-if="data">
             <p v-if="!data.applicable">
@@ -241,7 +248,7 @@ watch(
                 </el-collapse-item>
             </el-collapse>
             <template v-if="data.related.length">
-                <h4>此前反馈与改进结果</h4>
+                <h4>此前反馈与当前改进进展</h4>
                 <div v-for="r in data.related" :key="r.taskId">
                     <router-link :to="`/activity/${r.taskId}`">{{ r.title }}</router-link>
                     <p>{{ r.date }} · {{ r.suggestions || '暂无建议' }}</p>

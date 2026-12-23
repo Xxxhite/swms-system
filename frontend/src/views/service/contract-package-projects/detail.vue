@@ -72,6 +72,16 @@ const contract = reactive<ContractInput>({
 const members = ref<Project['members']>([])
 const teams = ref<Array<{ teamId?: number; reporterId?: number }>>([]),
     points = ref<Project['servicePoints']>([])
+const configurationGaps = computed(() => {
+    const p = project.value
+    if (!p || p.statisticsScope !== 'PROJECT') return []
+    return [
+        ...(!p.members.length ? ['尚未配置服务成员'] : []),
+        ...(!p.indicators.some((i) => i.status === 'ACTIVE' && i.allocations.length)
+            ? ['尚未配置已启用及分配的指标']
+            : []),
+    ]
+})
 const categories = computed(() =>
     Array.from(
         new Set(project.value?.indicators.flatMap((row) => (row.category ? [row.category] : []))),
@@ -380,6 +390,13 @@ const { isMobile } = useViewport()
         <el-alert
             :title="`项目${businessStatus[project.status]}；${project.statisticsScope === 'PROJECT' ? '可查看完整项目配置和统计' : '仅查看授权团队，其他团队和合同目标不展示'}`"
             :type="project.statisticsScope === 'PROJECT' ? 'info' : 'warning'"
+            :closable="false"
+            class="notice"
+        />
+        <el-alert
+            v-if="project.status === 'ACTIVE' && configurationGaps.length"
+            :title="'项目已启用，但尚不具备完整填报条件：' + configurationGaps.join('；')"
+            type="warning"
             :closable="false"
             class="notice"
         />

@@ -18,6 +18,11 @@ const busy = ref(false)
 async function load() {
     try {
         detail.value = await authApi.detail()
+        if (detail.value.status === 'ACTIVE') {
+            await store.loadProfile()
+            await router.replace('/dashboard')
+            return
+        }
         Object.assign(
             form,
             Object.fromEntries(

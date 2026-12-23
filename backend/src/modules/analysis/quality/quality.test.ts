@@ -50,5 +50,7 @@ describe("质量报告统计与导出", () => {
     expect(book.getWorksheet("质量明细")!.getCell("A2").value).toBe("=1+1")
     expect(book.getWorksheet("质量明细")!.getCell("J2").value).toBe("+建议")
     expect(book.getWorksheet("汇总")!.getCell("D2").value).toBe(10)
+    expect(book.getWorksheet("汇总")!.getCell("H2").value).toBe(80)
+    expect(book.getWorksheet("汇总")!.getCell("H2").numFmt).toBe("0.00")
   })
 })

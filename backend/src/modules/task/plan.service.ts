@@ -57,6 +57,14 @@ export function planDto(data: BusinessState, actor: Actor, id: number) {
     })(),
   }
 }
+function minimumEffectiveDate(data: BusinessState, targetId: number, contractStart: string) {
+  const today = businessDate()
+  const published = data.scheduling.plans.some(
+    (p) => p.targetId === targetId && p.status === "PUBLISHED",
+  )
+  // 首版允许补录历史合同计划；已发布计划的后续版本仍从当前业务日开始，保护历史。
+  return !published && contractStart < today ? contractStart : today
+}
 function lockedPeriods(
   data: BusinessState,
   targetId: number,
@@ -121,10 +129,10 @@ export class PlanService {
         throw AppError.conflict("请先启用项目及指标")
       if (
         !dateValid(input.effectiveDate) ||
-        input.effectiveDate < businessDate() ||
+        input.effectiveDate < minimumEffectiveDate(data, target.id, contract.startDate) ||
         input.effectiveDate > contract.endDate
       )
-        throw AppError.badRequest("生效日须在今天至合同结束日之间")
+        throw AppError.badRequest("首版生效日可补录合同期间；已有发布版不得追溯调整历史")
       const old = id ? data.scheduling.plans.find((p) => p.id === id) : undefined
       if (id && (!old || old.targetId !== input.targetId)) throw AppError.notFound()
       if (old) {
@@ -205,8 +213,11 @@ export class PlanService {
         indicator.status !== "ACTIVE"
       )
         throw AppError.conflict("草稿或团队目标已变化，请复制或重新保存计划")
-      if (p.effectiveDate < businessDate() || p.effectiveDate > contract.endDate)
-        throw AppError.conflict("生效日已过期或超出合同")
+      if (
+        p.effectiveDate < minimumEffectiveDate(data, target.id, contract.startDate) ||
+        p.effectiveDate > contract.endDate
+      )
+        throw AppError.conflict("生效日超出合同或会追溯调整已发布历史")
       const periods = data.scheduling.periods.filter((r) => r.planId === id)
       validatePeriods(periods, contract.startDate, contract.endDate, target.targetValue)
       lockedPeriods(data, target.id, p.effectiveDate, periods)

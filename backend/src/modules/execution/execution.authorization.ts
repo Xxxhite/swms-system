@@ -78,6 +78,7 @@ export function assigned(
 }
 export function canDetail(data: BusinessState, actor: Actor, task: ExecutionTask) {
   return (
+    (!!actor.profile.isDevSuperadmin && taskReadable(data, actor, task.projectId, task.teamId)) ||
     actualArranger(data, actor, task) ||
     data.scheduling.staff.some((s) => s.taskId === task.id && s.userId === actor.user.id)
   )

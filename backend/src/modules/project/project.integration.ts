@@ -587,7 +587,8 @@ export function registerProjectTests(
         >[0],
       )
       expect(book.getWorksheet("团队指标")!.rowCount).toBe(3)
-      expect(book.getWorksheet("团队指标")!.getCell("H2").value).toBe("4.40")
+      expect(book.getWorksheet("团队指标")!.getCell("H2").value).toBe(4.4)
+      expect(book.getWorksheet("团队指标")!.getCell("H2").numFmt).toBe("0.00")
     })
     test("权限验收：开发业务维护独立启用，普通管理员无全局业务例外", async () => {
       const original = env.devSuperadminUsername

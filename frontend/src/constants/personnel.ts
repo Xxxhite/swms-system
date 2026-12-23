@@ -32,5 +32,19 @@ export const managementPositions = [
     'position-10',
     'position-11',
 ]
+const positionNames: Record<string, string> = {
+    'position-1': '实习生',
+    'position-2': '助理',
+    'position-3': '社工',
+    'position-4': '团队主任',
+    'position-6': '项目总监',
+    'position-7': '总部专员',
+    'position-8': '高级主任',
+    'position-9': '部门总监',
+    'position-10': '高管',
+    'position-11': '机构负责人',
+    'position-12': '机构管理员',
+}
+export const positionLabel = (code?: string | null) => positionNames[code ?? ''] ?? ''
 export const canSupervise = (positionCode: string | null) =>
     managementPositions.includes(positionCode ?? '')

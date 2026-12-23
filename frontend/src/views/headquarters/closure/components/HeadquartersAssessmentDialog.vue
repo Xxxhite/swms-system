@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
+import 'element-plus/es/components/message/style/css'
 import HeadquartersSurface from '../../components/HeadquartersSurface.vue'
 import { ref, watch } from 'vue'
 import { headquartersApi, type HeadquartersAssessments } from '@/api/modules/headquarters/projects'
@@ -38,14 +40,9 @@ watch(
 )
 async function record() {
     const id = props.id
-    if (
-        !id ||
-        busy.value ||
-        !subject.value.trim() ||
-        !conclusion.value.trim() ||
-        !assessmentDate.value
-    )
-        return
+    if (!id || busy.value) return
+    if (!subject.value.trim() || !conclusion.value.trim() || !assessmentDate.value)
+        return ElMessage.warning('请填写评估主体、日期及结论')
     busy.value = true
     try {
         await headquartersApi.recordAssessment(id, {
@@ -58,6 +55,8 @@ async function record() {
         })
         reset()
         await load(id)
+        ElMessage.closeAll()
+        ElMessage.success('评估已登记')
     } catch {
         /* 请求层已提示 */
     } finally {
@@ -96,7 +95,7 @@ async function download(evaluationId: number) {
     >
         <template v-if="data">
             <p>评估可不填；不会更改项目基线、目标或结项条件。</p>
-            <el-form v-if="data.canRecord" label-position="top" @submit.prevent="record">
+            <el-form v-if="data.canRecord" label-position="top" @submit.prevent>
                 <el-form-item label="评估阶段">
                     <el-radio-group v-model="phase">
                         <el-radio value="MIDTERM">中期</el-radio>
@@ -127,7 +126,7 @@ async function download(evaluationId: number) {
                 </el-form-item>
                 <el-button
                     type="primary"
-                    native-type="submit"
+                    @click="record"
                     :loading="busy"
                     :disabled="!subject.trim() || !assessmentDate || !conclusion.trim()"
                 >

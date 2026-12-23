@@ -14,6 +14,8 @@ export const ErrorCode = {
   UNAUTHORIZED: 2000,
   TOKEN_EXPIRED: 2001,
   FORBIDDEN: 2003,
+  AUTHORIZATION_CHANGED: 2004,
+  ACCOUNT_DISABLED: 2005,
 
   /** 3000 ~ 3999：资源 */
   NOT_FOUND: 3000,
@@ -67,6 +69,16 @@ export class AppError extends Error {
   /** 创建凭证失效错误，供客户端清理会话并重新登录。 */
   static tokenExpired(message = "登录状态已过期，请重新登录"): AppError {
     return new AppError(ErrorCode.TOKEN_EXPIRED, message)
+  }
+
+  /** 受限登录已获批准，必须重新登录获取正式凭证。 */
+  static authorizationChanged(): AppError {
+    return new AppError(ErrorCode.AUTHORIZATION_CHANGED, "审核已通过，请重新登录")
+  }
+
+  /** 停用或离职凭证失效，不提示普通登录过期。 */
+  static accountDisabled(): AppError {
+    return new AppError(ErrorCode.ACCOUNT_DISABLED, "账号已停用或离职，请联系管理员")
   }
 
   /** 创建已无操作权限的错误，默认映射为 HTTP 403。 */

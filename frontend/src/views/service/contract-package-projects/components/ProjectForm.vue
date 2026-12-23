@@ -67,7 +67,12 @@ defineExpose({ validate: () => validateForm(formRef.value) })
             </el-select>
         </el-form-item>
         <el-form-item label="项目总监" prop="directorId" required>
-            <el-select v-model="model.directorId" filterable>
+            <el-select
+                :model-value="model.directorId || undefined"
+                @update:model-value="model.directorId = $event ?? 0"
+                placeholder="请选择项目总监"
+                filterable
+            >
                 <el-option
                     v-for="u in candidates.users.filter((u) =>
                         canSupervise(u.positionCode ?? null),
@@ -79,7 +84,12 @@ defineExpose({ validate: () => validateForm(formRef.value) })
             </el-select>
         </el-form-item>
         <el-form-item label="高级主任" prop="seniorDirectorId" required>
-            <el-select v-model="model.seniorDirectorId" filterable>
+            <el-select
+                :model-value="model.seniorDirectorId || undefined"
+                @update:model-value="model.seniorDirectorId = $event ?? 0"
+                placeholder="请选择高级主任"
+                filterable
+            >
                 <el-option
                     v-for="u in candidates.users.filter((u) =>
                         canSupervise(u.positionCode ?? null),

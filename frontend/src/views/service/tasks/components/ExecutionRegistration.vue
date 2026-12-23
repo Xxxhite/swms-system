@@ -36,10 +36,12 @@ const pendingSave = ref<RegistrationInput>(),
     revision = ref(0)
 const personOpen = ref(false),
     personName = ref(''),
-    personKey = ref('')
+    personKey = ref(''),
+    personIndicator = ref<number>()
 const rulesBusy = ref(false),
     rulesFailed = ref(false),
-    loadFailed = ref(false)
+    loadFailed = ref(false),
+    forbidden = ref(false)
 const needsEvidence = computed(() =>
     data.value?.rules.some(
         (rule) =>
@@ -64,6 +66,7 @@ async function load() {
     rulesBusy.value = false
     rulesFailed.value = false
     loadFailed.value = false
+    forbidden.value = false
     loading.value = true
     try {
         const d = await executionApi.registration(props.taskId)
@@ -95,8 +98,10 @@ async function load() {
         pendingSave.value = undefined
         revision.value++
         return true
-    } catch {
+    } catch (error) {
         if (seq === generation) {
+            forbidden.value = (error as { response?: { status?: number } }).response?.status === 403
+            data.value = undefined
             loadFailed.value = true
         }
         return false
@@ -275,7 +280,8 @@ function files(event: Event) {
 function rotatePersonKey() {
     personKey.value = crypto.randomUUID()
 }
-function newPerson() {
+function newPerson(indicatorId: number) {
+    personIndicator.value = indicatorId
     personName.value = ''
     personKey.value = crypto.randomUUID()
     personOpen.value = true
@@ -297,7 +303,10 @@ async function addPerson() {
         })
         const refreshed = await executionApi.registration(props.taskId)
         data.value!.participants = refreshed.participants
-        ElMessage.success(`对象已建档，请在对应指标选择（${result.id}）`)
+        const metric = metrics.value.find((item) => item.indicatorId === personIndicator.value)
+        if (metric && !metric.participantIds.includes(result.id))
+            metric.participantIds.push(result.id)
+        ElMessage.success(metric ? '对象已建档并选入当前指标' : '对象已建档，请选择对应指标')
         personOpen.value = false
     } catch {
         /* 取消或请求层已提示 */
@@ -310,11 +319,15 @@ async function addPerson() {
     <section v-loading="loading" class="execution-registration">
         <div class="page-actions">
             <h3>执行登记</h3>
-            <el-button :disabled="busy || !!pendingSubmit" @click="load">刷新登记</el-button>
+            <el-button :disabled="busy || !!pendingSubmit" v-if="!forbidden" @click="load">
+                刷新登记
+            </el-button>
         </div>
         <el-alert
             v-if="loadFailed"
-            title="执行登记加载失败，请点击刷新登记重试。"
+            :title="
+                forbidden ? '当前职责无权查看执行登记。' : '执行登记加载失败，请点击刷新登记重试。'
+            "
             type="error"
             :closable="false"
         />
@@ -490,7 +503,7 @@ async function addPerson() {
                                 </el-button>
                                 <el-button
                                     v-if="store.hasPermission('service:participant:manage')"
-                                    @click="newPerson"
+                                    @click="newPerson(metrics[index]!.indicatorId)"
                                 >
                                     新增服务对象
                                 </el-button>

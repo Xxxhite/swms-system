@@ -1,5 +1,5 @@
 import { seedRegions } from "@/modules/region/region.seed"
-import { eq, getTableName } from "drizzle-orm"
+import { count, eq, getTableName } from "drizzle-orm"
 import { dirname, resolve } from "node:path"
 import { unlink } from "node:fs/promises"
 import * as s from "./schema"
@@ -412,6 +412,8 @@ export interface DemoDataInput {
   adminPassword: string
   demoPassword: string
   uploadDir: string
+  /** 答辩新库初始化：不删现有记录，不创建旧版待补总部占位。 */
+  freshOnly?: boolean
 }
 
 /** 清理及创建共用一个外层事务；业务服务使用同连接保存点，失败回滚旧数据。 */
@@ -419,20 +421,27 @@ export async function rebuildDemoData(database: Database, input: DemoDataInput) 
   if ([input.adminPassword, input.demoPassword].some((p) => p.length < 8 || p.length > 128))
     throw new Error("测试密码须为8—128字符")
   const createdKeys: string[] = []
-  const oldFiles = await database.select().from(s.contractFiles)
+  const oldFiles = input.freshOnly ? [] : await database.select().from(s.contractFiles)
   const oldPaths = oldFiles.map((f) => filePath(input.uploadDir, f.storageKey))
   let result
   try {
     result = await database.transaction(async (transaction) => {
       // 服务和初始化只使用查询及嵌套transaction；MySQL事务对象提供相同接口。
       const tx = transaction as unknown as Database
-      await tx.update(s.users).set({ supervisorId: null, reviewedBy: null })
-      await tx.update(s.organizations).set({ parentId: null })
-      for (const table of demoResetTables) {
-        if (table === s.administrativeRegions) {
-          for (const level of [3, 2, 1])
-            await tx.delete(table).where(eq(s.administrativeRegions.level, level))
-        } else await tx.delete(table)
+      if (input.freshOnly) {
+        for (const table of demoResetTables) {
+          const [row] = await tx.select({ total: count() }).from(table)
+          if (row!.total !== 0) throw new Error("新库初始化拒绝已有数据：" + getTableName(table))
+        }
+      } else {
+        await tx.update(s.users).set({ supervisorId: null, reviewedBy: null })
+        await tx.update(s.organizations).set({ parentId: null })
+        for (const table of demoResetTables) {
+          if (table === s.administrativeRegions) {
+            for (const level of [3, 2, 1])
+              await tx.delete(table).where(eq(s.administrativeRegions.level, level))
+          } else await tx.delete(table)
+        }
       }
       await seedRegions(tx)
       await seedIdentity(tx, { adminUsername: "admin", adminPassword: input.adminPassword })
@@ -791,24 +800,25 @@ export async function rebuildDemoData(database: Database, input: DemoDataInput) 
         })
         if (item.decision !== null) await decide(original.id, original.username, item.decision)
       }
-      await tx.insert(s.headquartersProjects).values([
-        {
-          code: "DEMO3-HQ",
-          name: "机构能力建设总部项目（测试）",
-          category: "HEADQUARTERS",
-          ownerOrgId: orgs.get("headquarters")!,
-          directorId: ids.get("executive")!,
-        },
-        {
-          code: "DEMO3-FUND",
-          name: "社区公益基金项目（测试）",
-          category: "FUND",
-          ownerOrgId: orgs.get("headquarters")!,
-          directorId: ids.get("chief")!,
-        },
-      ])
+      if (!input.freshOnly)
+        await tx.insert(s.headquartersProjects).values([
+          {
+            code: "DEMO3-HQ",
+            name: "机构能力建设总部项目（测试）",
+            category: "HEADQUARTERS",
+            ownerOrgId: orgs.get("headquarters")!,
+            directorId: ids.get("executive")!,
+          },
+          {
+            code: "DEMO3-FUND",
+            name: "社区公益基金项目（测试）",
+            category: "FUND",
+            ownerOrgId: orgs.get("headquarters")!,
+            directorId: ids.get("chief")!,
+          },
+        ])
       await reconcileInstitutionAdmin(tx, true)
-      return inspectDemoData(tx)
+      return inspectDemoData(tx, input.freshOnly ? 0 : 2)
     })
   } catch (error) {
     for (const key of createdKeys) await unlink(filePath(input.uploadDir, key)).catch(() => {})
@@ -822,7 +832,7 @@ export async function rebuildDemoData(database: Database, input: DemoDataInput) 
 }
 
 /** 对完整数据集复核业务一致性，并返回不含密码哈希的人员目录。 */
-export async function inspectDemoData(database: Database) {
+export async function inspectDemoData(database: Database, expectedHeadquarters = 2) {
   const users = await database.select().from(s.users)
   const memberships = await database.select().from(s.projectMemberships)
   if (users.length !== 24 || new Set(users.map((u) => u.phone)).size !== 24)
@@ -864,7 +874,7 @@ export async function inspectDemoData(database: Database) {
     counts.service_records !== 60 ||
     counts.contract_indicators !== 14 ||
     counts.contract_files !== 8 ||
-    counts.headquarters_projects !== 2 ||
+    counts.headquarters_projects !== expectedHeadquarters ||
     counts.service_record_changes !== 8
   )
     throw new Error("测试业务数量不符")

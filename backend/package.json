@@ -20,6 +20,7 @@
     "db:seed:demo": "bun src/db/seed.ts --demo",
     "db:seed:demo:features": "bun src/db/seed-demo-features.ts",
     "db:seed:demo:reset": "bun src/db/seed-demo.ts",
+    "db:seed:demo:defense": "bun src/db/seed-demo-defense.ts",
     "test:demo-data": "bun test src/db/demo-data.integration.test.ts",
     "test:integration": "bun test src/modules/identity/identity.integration.test.ts",
     "db:seed:projects": "bun src/db/seed.ts --demo --projects",
